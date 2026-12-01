@@ -141,6 +141,141 @@ fn extract_json_text_field(haystack: &str, key: &str) -> Option<String> {
     None
 }
 
+fn is_non_media_placeholder_image(candidate: &str) -> bool {
+    let lower = candidate.to_ascii_lowercase();
+    lower.contains("rsrc.php")
+        || lower.contains("static.cdninstagram.com/rsrc")
+        || lower.contains("/images/instagram/")
+        || lower.contains("/s150x150/")
+        || lower.contains("/p150x150/")
+}
+
+fn looks_like_image_url(candidate: &str) -> bool {
+    let Ok(parsed) = Url::parse(candidate.trim()) else {
+        return false;
+    };
+    let path = parsed.path().to_ascii_lowercase();
+    [".jpg", ".jpeg", ".png", ".webp", ".gif", ".avif"]
+        .iter()
+        .any(|ext| path.ends_with(ext))
+}
+
+pub fn is_video_only_social_url(raw_url: &str) -> bool {
+    let Ok(url) = Url::parse(raw_url.trim()) else {
+        return false;
+    };
+    let host = url.host_str().unwrap_or("").to_ascii_lowercase();
+    let segs: Vec<String> = url
+        .path_segments()
+        .map(|s| s.filter(|p| !p.is_empty()).map(str::to_ascii_lowercase).collect())
+        .unwrap_or_default();
+
+    if host == "instagram.com" || host.ends_with(".instagram.com") || host == "instagr.am" {
+        return segs.iter().any(|s| matches!(s.as_str(), "reel" | "reels" | "tv"));
+    }
+    if host == "fb.watch" || host.ends_with(".fb.watch") {
+        return true;
+    }
+    if host == "facebook.com" || host.ends_with(".facebook.com") || host == "fb.com" || host.ends_with(".fb.com") {
+        if segs.iter().any(|s| matches!(s.as_str(), "reel" | "reels" | "watch" | "videos")) {
+            return true;
+        }
+        let path_lower = url.path().to_ascii_lowercase();
+        return path_lower.contains("/share/r/") || path_lower.contains("/share/v/");
+    }
+    false
+}
+
+/// Scans HTML/JS payloads for JSON arrays like `"video_versions":[{..."url":"https://..."}]`
+/// (both raw and backslash-escaped) and extracts the inner `"url"` fields.
+pub fn extract_urls_inside_json_array(haystack: &str, array_key: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    for needle in [format!("\"{array_key}\":"), format!("\\\"{array_key}\\\":")] {
+        let mut offset = 0usize;
+        while let Some(pos) = haystack[offset..].find(&needle) {
+            let after_key = offset + pos + needle.len();
+            let rest = &haystack[after_key..];
+            let trimmed_offset = rest.len() - rest.trim_start().len();
+            let bracket_start = after_key + trimmed_offset;
+            if !haystack[bracket_start..].starts_with('[') {
+                offset = after_key;
+                continue;
+            }
+            let mut depth = 0usize;
+            let mut in_string = false;
+            let mut escape = false;
+            let mut end_idx = None;
+            for (rel_idx, ch) in haystack[bracket_start..].char_indices() {
+                if escape {
+                    escape = false;
+                    continue;
+                }
+                if ch == '\\' && in_string {
+                    escape = true;
+                    continue;
+                }
+                if ch == '"' {
+                    in_string = !in_string;
+                    continue;
+                }
+                if !in_string {
+                    if ch == '[' {
+                        depth += 1;
+                    } else if ch == ']' {
+                        depth -= 1;
+                        if depth == 0 {
+                            end_idx = Some(bracket_start + rel_idx + 1);
+                            break;
+                        }
+                    }
+                }
+            }
+            if let Some(end) = end_idx {
+                let array_slice = &haystack[bracket_start..end];
+                for u in extract_json_url_fields(array_slice, &["url"]) {
+                    if !looks_like_image_url(&u) {
+                        push_unique_url(&mut found, u);
+                    }
+                }
+                offset = end;
+            } else {
+                break;
+            }
+        }
+    }
+    found
+}
+
+fn extract_html_video_srcs(html: &str) -> Vec<String> {
+    let mut found = Vec::new();
+    let lower = html.to_ascii_lowercase();
+    for tag in ["<video", "<source"] {
+        let mut pos = 0usize;
+        while let Some(rel) = lower[pos..].find(tag) {
+            let tag_start = pos + rel;
+            let Some(tag_end_rel) = lower[tag_start..].find('>') else {
+                break;
+            };
+            let tag_slice = &html[tag_start..tag_start + tag_end_rel + 1];
+            let tag_lower = &lower[tag_start..tag_start + tag_end_rel + 1];
+            for attr in ["src=\"", "src='"] {
+                if let Some(idx) = tag_lower.find(attr) {
+                    let quote = attr.as_bytes()[attr.len() - 1] as char;
+                    let rest = &tag_slice[idx + attr.len()..];
+                    if let Some(end_q) = rest.find(quote) {
+                        let val = unescape_media_url(&rest[..end_q]);
+                        if !looks_like_image_url(&val) {
+                            push_unique_url(&mut found, val);
+                        }
+                    }
+                }
+            }
+            pos = tag_start + tag_end_rel + 1;
+        }
+    }
+    found
+}
+
 /// Scans HTML/JS payloads for both raw `"key":"url"` and escaped `\"key\":\"url\"` values.
 pub fn extract_json_url_fields(haystack: &str, keys: &[&str]) -> Vec<String> {
     let mut found = Vec::new();
@@ -214,6 +349,16 @@ async fn fetch_text(
     user_agent: &str,
     referer: Option<&str>,
 ) -> Result<(String, String), String> {
+    fetch_text_with_headers(client, url, user_agent, referer, &[]).await
+}
+
+async fn fetch_text_with_headers(
+    client: &Client,
+    url: &str,
+    user_agent: &str,
+    referer: Option<&str>,
+    extra_headers: &[(&str, &str)],
+) -> Result<(String, String), String> {
     let mut req = client
         .get(url)
         .header("User-Agent", user_agent)
@@ -222,6 +367,9 @@ async fn fetch_text(
         .header("Accept-Encoding", "identity");
     if let Some(r) = referer {
         req = req.header("Referer", r);
+    }
+    for (k, v) in extra_headers {
+        req = req.header(*k, *v);
     }
     let resp = tokio::time::timeout(Duration::from_secs(18), req.send())
         .await
@@ -517,34 +665,61 @@ pub fn extract_instagram_shortcode(raw_url: &str) -> Option<String> {
 }
 
 pub fn parse_instagram_html(html: &str) -> Option<SocialMediaBundle> {
-    let mut urls = extract_json_url_fields(
+    parse_instagram_html_with_mode(html, true)
+}
+
+pub fn parse_instagram_html_with_mode(
+    html: &str,
+    allow_photo_fallback: bool,
+) -> Option<SocialMediaBundle> {
+    let mut urls = Vec::new();
+    for u in extract_json_url_fields(
         html,
         &[
             "video_url",
             "playback_url",
+            "playable_url_quality_hd",
             "playable_url",
+            "browser_native_hd_url",
+            "browser_native_sd_url",
             "contentUrl",
-            "video_dash_manifest",
         ],
-    );
+    ) {
+        if !looks_like_image_url(&u) {
+            push_unique_url(&mut urls, u);
+        }
+    }
+    for u in extract_urls_inside_json_array(html, "video_versions") {
+        push_unique_url(&mut urls, u);
+    }
+    for u in extract_html_video_srcs(html) {
+        push_unique_url(&mut urls, u);
+    }
     for meta_key in [
         "og:video:secure_url",
+        "og:video:url",
         "og:video",
         "twitter:player:stream",
     ] {
         if let Some(u) = extract_meta_content(html, meta_key) {
-            push_unique_url(&mut urls, u);
+            if !looks_like_image_url(&u) {
+                push_unique_url(&mut urls, u);
+            }
         }
     }
 
     let mut is_photo = false;
-    if urls.is_empty() {
+    if urls.is_empty() && allow_photo_fallback {
         let img_fields = extract_json_url_fields(html, &["display_url", "display_src"]);
         for u in img_fields {
-            push_unique_url(&mut urls, u);
+            if !is_non_media_placeholder_image(&u) {
+                push_unique_url(&mut urls, u);
+            }
         }
         if let Some(og_img) = extract_meta_content(html, "og:image") {
-            push_unique_url(&mut urls, og_img);
+            if !is_non_media_placeholder_image(&og_img) {
+                push_unique_url(&mut urls, og_img);
+            }
         }
         if !urls.is_empty() {
             is_photo = true;
@@ -574,7 +749,7 @@ pub fn parse_instagram_html(html: &str) -> Option<SocialMediaBundle> {
         raw_title
     };
     let uploader = extract_json_text_field(html, "username");
-    let thumbnail = extract_meta_content(html, "og:image");
+    let thumbnail = extract_meta_content(html, "og:image").filter(|u| !is_non_media_placeholder_image(u));
 
     let mut headers = HashMap::new();
     headers.insert("Referer".into(), "https://www.instagram.com/".into());
@@ -625,7 +800,11 @@ pub fn parse_instagram_html(html: &str) -> Option<SocialMediaBundle> {
 
 async fn extract_instagram(client: &Client, raw_url: &str) -> Result<SocialMediaBundle, String> {
     let mut canonical = raw_url.to_owned();
-    if extract_instagram_shortcode(&canonical).is_none() {
+    let needs_redirect_resolution = extract_instagram_shortcode(&canonical).is_none()
+        || canonical.contains("/share/")
+        || canonical.contains("instagr.am")
+        || canonical.contains("ig.me");
+    if needs_redirect_resolution {
         if let Ok((resolved, _)) = fetch_text(client, raw_url, CHROME_UA, None).await {
             if !resolved.is_empty() {
                 canonical = resolved;
@@ -633,40 +812,93 @@ async fn extract_instagram(client: &Client, raw_url: &str) -> Result<SocialMedia
         }
     }
 
-    let mut candidates = Vec::new();
+    let is_reel = is_video_only_social_url(&canonical) || is_video_only_social_url(raw_url);
+    let mut candidates: Vec<(String, &str, Vec<(&str, &str)>)> = Vec::new();
     if let Some(code) = extract_instagram_shortcode(&canonical) {
         candidates.push((
             format!("https://www.instagram.com/reel/{code}/embed/"),
             IPHONE_UA,
+            vec![],
         ));
         candidates.push((
-            format!("https://www.instagram.com/p/{code}/embed/"),
-            IPHONE_UA,
+            format!("https://www.instagram.com/reel/{code}/embed/captioned/"),
+            CHROME_UA,
+            vec![],
         ));
         candidates.push((
             format!("https://www.instagram.com/p/{code}/embed/captioned/"),
             CHROME_UA,
+            vec![],
+        ));
+        candidates.push((
+            format!("https://www.instagram.com/p/{code}/embed/"),
+            IPHONE_UA,
+            vec![],
+        ));
+        candidates.push((
+            format!("https://www.instagram.com/api/v1/media/shortcode/{code}/web_info/"),
+            CHROME_UA,
+            vec![
+                ("X-IG-App-ID", "936619743392459"),
+                ("X-Requested-With", "XMLHttpRequest"),
+            ],
+        ));
+        candidates.push((
+            format!(
+                "https://www.instagram.com/graphql/query/?query_hash=b3055c01b4b222b8a47dc12b090e4e64&variables={}",
+                url_encode_component(&format!(r#"{{"shortcode":"{code}"}}"#))
+            ),
+            CHROME_UA,
+            vec![
+                ("X-IG-App-ID", "936619743392459"),
+                ("X-Requested-With", "XMLHttpRequest"),
+            ],
         ));
         candidates.push((
             format!("https://www.instagram.com/reel/{code}/"),
             IPHONE_UA,
+            vec![],
         ));
         candidates.push((
             format!("https://www.instagram.com/p/{code}/"),
             CHROME_UA,
+            vec![],
         ));
     } else {
-        candidates.push((canonical.clone(), IPHONE_UA));
+        candidates.push((canonical.clone(), IPHONE_UA, vec![]));
     }
 
-    for (target, ua) in candidates {
-        if let Ok((_, html)) = fetch_text(client, &target, ua, Some("https://www.instagram.com/")).await {
-            if let Some(bundle) = parse_instagram_html(&html) {
-                return Ok(bundle);
+    let mut photo_fallback: Option<SocialMediaBundle> = None;
+    for (target, ua, extra_headers) in candidates {
+        if let Ok((_, html)) = fetch_text_with_headers(
+            client,
+            &target,
+            ua,
+            Some("https://www.instagram.com/"),
+            &extra_headers,
+        )
+        .await
+        {
+            if let Some(bundle) = parse_instagram_html_with_mode(&html, !is_reel) {
+                if bundle.formats.iter().any(|f| f.has_video) {
+                    return Ok(bundle);
+                }
+                if !is_reel && photo_fallback.is_none() {
+                    photo_fallback = Some(bundle);
+                }
             }
         }
     }
-    Err("تعذر استخراج وسائط Instagram (قد يكون الحساب خاصاً أو يتطلب تسجيل الدخول؛ يمكنك استخدام إضافة المتصفح أو وضع ملف cookies.txt في مجلد أدوات التطبيق)".into())
+
+    if let Some(bundle) = photo_fallback {
+        return Ok(bundle);
+    }
+
+    if is_reel {
+        Err("تعذر استخراج فيديو Reel من Instagram بدون تسجيل دخول (يمكنك استخدام إضافة المتصفح أو لصق الكوكيز في الإعدادات)".into())
+    } else {
+        Err("تعذر استخراج وسائط Instagram (قد يكون الحساب خاصاً أو يتطلب تسجيل الدخول؛ يمكنك استخدام إضافة المتصفح أو وضع ملف cookies.txt في مجلد أدوات التطبيق)".into())
+    }
 }
 
 pub fn extract_tiktok_video_id(raw_url: &str) -> Option<String> {
@@ -1229,62 +1461,70 @@ async fn extract_twitter(client: &Client, url: &str) -> Result<SocialMediaBundle
     Err("لا يحتوي هذا المنشور على وسائط أو يتعذر الوصول إليه".into())
 }
 
+fn collect_facebook_video_urls(html: &str, out: &mut Vec<String>) {
+    for u in extract_json_url_fields(
+        html,
+        &[
+            "hd_src",
+            "sd_src",
+            "hd_src_no_ratelimit",
+            "sd_src_no_ratelimit",
+            "browser_native_hd_url",
+            "playable_url_quality_hd",
+            "browser_native_sd_url",
+            "playable_url",
+            "video_url",
+        ],
+    ) {
+        if !looks_like_image_url(&u) {
+            push_unique_url(out, u);
+        }
+    }
+    for u in extract_urls_inside_json_array(html, "video_versions") {
+        push_unique_url(out, u);
+    }
+    for u in extract_html_video_srcs(html) {
+        push_unique_url(out, u);
+    }
+    for meta in ["og:video:secure_url", "og:video:url", "og:video"] {
+        if let Some(u) = extract_meta_content(html, meta) {
+            if !looks_like_image_url(&u) {
+                push_unique_url(out, u);
+            }
+        }
+    }
+}
+
 async fn extract_facebook(client: &Client, url: &str) -> Result<SocialMediaBundle, String> {
+    let mut canonical = url.to_owned();
+    if canonical.contains("fb.watch") || canonical.contains("/share/") {
+        if let Ok((resolved, _)) = fetch_text(client, url, CHROME_UA, None).await {
+            if !resolved.is_empty() {
+                canonical = resolved;
+            }
+        }
+    }
+    let is_video_only = is_video_only_social_url(&canonical) || is_video_only_social_url(url);
+
     let mut urls = Vec::new();
     let mut title = None;
     let mut thumbnail = None;
 
     // 1. Query Facebook's official video plugin embed endpoint.
-    // Zero login redirect wall for public videos, reels, and watch clips!
     let plugin_url = format!(
         "https://www.facebook.com/plugins/video.php?href={}&show_text=0",
-        url_encode_component(url)
+        url_encode_component(&canonical)
     );
     if let Ok((_, p_html)) = fetch_text(client, &plugin_url, CHROME_UA, Some("https://www.facebook.com/")).await {
-        let p_urls = extract_json_url_fields(
-            &p_html,
-            &[
-                "hd_src",
-                "sd_src",
-                "hd_src_no_ratelimit",
-                "sd_src_no_ratelimit",
-                "browser_native_hd_url",
-                "playable_url_quality_hd",
-                "browser_native_sd_url",
-                "playable_url",
-                "video_url",
-            ],
-        );
-        for u in p_urls {
-            push_unique_url(&mut urls, u);
-        }
+        collect_facebook_video_urls(&p_html, &mut urls);
         title = extract_meta_content(&p_html, "og:title").or_else(|| extract_html_title(&p_html));
         thumbnail = extract_meta_content(&p_html, "og:image");
     }
 
     // 2. Try desktop HTML if plugin didn't yield video URLs
     if urls.is_empty() {
-        if let Ok((_, html)) = fetch_text(client, url, CHROME_UA, Some("https://www.facebook.com/")).await {
-            let d_urls = extract_json_url_fields(
-                &html,
-                &[
-                    "browser_native_hd_url",
-                    "playable_url_quality_hd",
-                    "hd_src",
-                    "browser_native_sd_url",
-                    "playable_url",
-                    "sd_src",
-                    "video_url",
-                ],
-            );
-            for u in d_urls {
-                push_unique_url(&mut urls, u);
-            }
-            for meta in ["og:video:secure_url", "og:video"] {
-                if let Some(u) = extract_meta_content(&html, meta) {
-                    push_unique_url(&mut urls, u);
-                }
-            }
+        if let Ok((_, html)) = fetch_text(client, &canonical, CHROME_UA, Some("https://www.facebook.com/")).await {
+            collect_facebook_video_urls(&html, &mut urls);
             if title.is_none() {
                 title = extract_meta_content(&html, "og:title").or_else(|| extract_html_title(&html));
             }
@@ -1296,30 +1536,11 @@ async fn extract_facebook(client: &Client, url: &str) -> Result<SocialMediaBundl
 
     // 3. Try mobile HTML if desktop had no video URLs
     if urls.is_empty() {
-        let mobile_url = url
+        let mobile_url = canonical
             .replace("www.facebook.com", "m.facebook.com")
             .replace("web.facebook.com", "m.facebook.com");
         if let Ok((_, m_html)) = fetch_text(client, &mobile_url, IPHONE_UA, Some("https://m.facebook.com/")).await {
-            let m_urls = extract_json_url_fields(
-                &m_html,
-                &[
-                    "browser_native_hd_url",
-                    "playable_url_quality_hd",
-                    "hd_src",
-                    "browser_native_sd_url",
-                    "playable_url",
-                    "sd_src",
-                    "video_url",
-                ],
-            );
-            for u in m_urls {
-                push_unique_url(&mut urls, u);
-            }
-            for meta in ["og:video:secure_url", "og:video"] {
-                if let Some(u) = extract_meta_content(&m_html, meta) {
-                    push_unique_url(&mut urls, u);
-                }
-            }
+            collect_facebook_video_urls(&m_html, &mut urls);
             if title.is_none() {
                 title = extract_meta_content(&m_html, "og:title").or_else(|| extract_html_title(&m_html));
             }
@@ -1351,10 +1572,10 @@ async fn extract_facebook(client: &Client, url: &str) -> Result<SocialMediaBundl
         });
     }
 
-    // 4. Fallback for photo posts
-    if formats.is_empty() {
+    // 4. Fallback for photo posts ONLY when the URL is not explicitly a Reel/Watch/Video URL
+    if formats.is_empty() && !is_video_only {
         if let Some(ref img_url) = thumbnail {
-            if is_valid_http_url(img_url) {
+            if is_valid_http_url(img_url) && !is_non_media_placeholder_image(img_url) {
                 formats.push(SocialFormat {
                     id: "fb-img-1".into(),
                     ext: "jpg".into(),
@@ -2129,6 +2350,57 @@ mod tests {
         assert_eq!(
             extract_tiktok_video_id("https://www.tiktok.com/@user/video/7106594312292453675?is_from_webapp=1"),
             Some("7106594312292453675".into())
+        );
+    }
+
+    #[test]
+    fn reels_never_fall_back_to_thumbnail_image_and_extract_video_versions() {
+        assert!(is_video_only_social_url("https://www.instagram.com/reel/C8r_6oIuGZz/"));
+        assert!(is_video_only_social_url("https://www.instagram.com/reels/C8r_6oIuGZz/"));
+        assert!(is_video_only_social_url("https://www.instagram.com/share/reel/C8r_6oIuGZz/"));
+        assert!(is_video_only_social_url("https://www.facebook.com/reel/123456789/"));
+        assert!(is_video_only_social_url("https://www.facebook.com/share/r/abc123/"));
+        assert!(is_video_only_social_url("https://fb.watch/abc123/"));
+        assert!(!is_video_only_social_url("https://www.instagram.com/p/C8r_6oIuGZz/"));
+
+        // Embed page with only og:image thumbnail must return None when photo fallback is disabled (Reels)
+        let thumb_only_html = r#"
+            <html><head>
+            <meta property="og:title" content="Instagram Reel">
+            <meta property="og:image" content="https://scontent.cdninstagram.com/v/thumb.jpg">
+            </head><body><script>{"display_url":"https:\/\/scontent.cdninstagram.com\/v\/thumb.jpg"}</script></body></html>
+        "#;
+        assert!(parse_instagram_html_with_mode(thumb_only_html, false).is_none());
+        let photo_post = parse_instagram_html_with_mode(thumb_only_html, true).unwrap();
+        assert_eq!(photo_post.formats[0].ext, "jpg");
+
+        // Modern Instagram JSON with video_versions array and JSON-LD image contentUrl
+        let video_versions_html = r#"
+            <html><head>
+            <meta property="og:image" content="https://scontent.cdninstagram.com/v/thumb.jpg">
+            </head><body><script type="application/ld+json">{"contentUrl":"https://scontent.cdninstagram.com/v/poster.jpg"}</script>
+            <script>{"xdt_shortcode_media":{"video_versions":[{"type":101,"width":1080,"height":1920,"url":"https:\/\/scontent.cdninstagram.com\/v\/reel_hd.mp4?token=1\u0026v=2"}]}}</script>
+            </body></html>
+        "#;
+        let reel = parse_instagram_html_with_mode(video_versions_html, false)
+            .expect("video_versions should extract reel mp4");
+        assert_eq!(reel.formats.len(), 1);
+        assert!(reel.formats[0].has_video);
+        assert_eq!(reel.formats[0].ext, "mp4");
+        assert_eq!(
+            reel.formats[0].url,
+            "https://scontent.cdninstagram.com/v/reel_hd.mp4?token=1&v=2"
+        );
+
+        // <video src="..."> fallback
+        let html_video_tag = r#"
+            <html><body><video playsinline src="https://scontent.cdninstagram.com/v/direct_reel.mp4?a=1&amp;b=2"></video></body></html>
+        "#;
+        let tag_reel = parse_instagram_html_with_mode(html_video_tag, false).unwrap();
+        assert!(tag_reel.formats[0].has_video);
+        assert_eq!(
+            tag_reel.formats[0].url,
+            "https://scontent.cdninstagram.com/v/direct_reel.mp4?a=1&b=2"
         );
     }
 }

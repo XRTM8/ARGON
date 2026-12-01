@@ -21,6 +21,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ lang, requestedTab }
   const [s, setS] = useState<AppSettings>(() => downloadManager.getSettings());
   const [tab, setTab] = useState<SettingsTab>(requestedTab?.tab ?? 'general');
   const [directoryDraft, setDirectoryDraft] = useState(s.defaultDirectory);
+  const [directoryDirty, setDirectoryDirty] = useState(false);
   const [directoryMessage, setDirectoryMessage] = useState<string | null>(null);
   const [debridKeyDraft, setDebridKeyDraft] = useState(s.debridApiKey ?? '');
   const [mediaTools, setMediaTools] = useState<MediaToolsStatus | null>(null);
@@ -38,8 +39,12 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ lang, requestedTab }
     return downloadManager.subscribe(() => {
       const latest = downloadManager.getSettings();
       setS(latest);
+      if (!directoryDirty) {
+        setDirectoryDraft(latest.defaultDirectory);
+      }
+      setDebridKeyDraft((prev) => (prev === '' && latest.debridApiKey ? latest.debridApiKey : prev));
     });
-  }, []);
+  }, [directoryDirty]);
 
   useEffect(() => {
     if (android || typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) return;
@@ -133,7 +138,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ lang, requestedTab }
                     dir="ltr"
                     value={directoryDraft}
                     placeholder={s.defaultDirectory || 'Downloads'}
-                    onChange={(e) => setDirectoryDraft(e.target.value)}
+                    onChange={(e) => {
+                      setDirectoryDirty(true);
+                      setDirectoryDraft(e.target.value);
+                    }}
                     className="argon-input"
                     style={{ flex: 1, minWidth: 200, fontFamily: 'monospace' }}
                   />
@@ -142,6 +150,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ lang, requestedTab }
                     onClick={async () => {
                       try {
                         await patch({ defaultDirectory: directoryDraft });
+                        setDirectoryDirty(false);
                         setDirectoryMessage(ar ? 'تم حفظ المجلد والتحقق من صلاحية الكتابة.' : 'Directory saved.');
                       } catch (error) {
                         setDirectoryMessage(String(error));

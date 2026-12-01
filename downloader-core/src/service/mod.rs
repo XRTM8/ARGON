@@ -87,7 +87,7 @@ pub struct DownloaderService {
     pub(super) config: Config,
     pub(super) emit: Arc<dyn Fn(DownloadEvent) + Send + Sync>,
     pub(super) media: Option<Arc<dyn MediaExtractor>>,
-    pub(super) http_client: Client,
+    pub(super) http_client: std::sync::RwLock<Client>,
     pub(super) state: RwLock<EngineState>,
     pub(super) active_runs: Mutex<HashMap<String, ActiveRun>>,
     pub(super) telemetry: TelemetryTracker,
@@ -169,7 +169,7 @@ impl DownloaderService {
             config,
             emit: Arc::new(emit),
             media,
-            http_client,
+            http_client: std::sync::RwLock::new(http_client),
             state: RwLock::new(EngineState {
                 tasks: tasks_map,
                 settings,
@@ -202,8 +202,11 @@ impl DownloaderService {
         Ok(service)
     }
 
-    pub fn http_client(&self) -> &Client {
-        &self.http_client
+    pub fn http_client(&self) -> Client {
+        self.http_client
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     pub fn telemetry(&self) -> &TelemetryTracker {
@@ -246,6 +249,10 @@ impl DownloaderService {
                 let _ = self.save_allowed_roots(roots).await;
             }
         }
+    }
+
+    pub async fn allowed_roots(&self) -> Vec<PathBuf> {
+        self.state.read().await.allowed_roots.clone()
     }
 
     pub async fn snapshot(&self) -> DownloaderSnapshot {
@@ -399,11 +406,23 @@ impl DownloaderService {
             if let Some(v) = patch.completion_action {
                 state.settings.completion_action = v;
             }
-            if let Some(v) = patch.proxy_mode {
-                state.settings.proxy_mode = v;
-            }
-            if let Some(v) = patch.proxy_url {
-                state.settings.proxy_url = if v.trim().is_empty() { None } else { Some(v) };
+            let proxy_changed = patch.proxy_mode.is_some() || patch.proxy_url.is_some();
+            if proxy_changed {
+                let next_mode = patch
+                    .proxy_mode
+                    .clone()
+                    .unwrap_or_else(|| state.settings.proxy_mode.clone());
+                let next_url = match patch.proxy_url.clone() {
+                    Some(v) => (!v.trim().is_empty()).then_some(v),
+                    None => state.settings.proxy_url.clone(),
+                };
+                let rebuilt = crate::transfer::build_http_client_with_proxy(
+                    &next_mode,
+                    next_url.as_deref(),
+                )?;
+                *self.http_client.write().unwrap_or_else(|e| e.into_inner()) = rebuilt;
+                state.settings.proxy_mode = next_mode;
+                state.settings.proxy_url = next_url;
             }
             if let Some(v) = patch.antivirus_enabled {
                 state.settings.antivirus_enabled = v;

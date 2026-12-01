@@ -250,6 +250,9 @@ async fn run_ytdlp_json(
                     "--js-runtimes",
                     &node_retry,
                 ]);
+                if let Some(cookies_path) = find_cookies_file(app) {
+                    retry_cmd.arg("--cookies").arg(cookies_path);
+                }
                 if let Some(fmt) = format_arg {
                     retry_cmd.args(["--format", fmt]);
                 }
@@ -382,6 +385,9 @@ async fn download_with_ytdlp_internal(
         "-o",
         &working_dir.join("media.%(ext)s").to_string_lossy(),
     ]);
+    if let Some(cookies_path) = find_cookies_file(app) {
+        command.arg("--cookies").arg(cookies_path);
+    }
     if let Some(ff) = ffmpeg {
         if let Some(dir) = ff.parent() {
             command.args(["--ffmpeg-location", &dir.to_string_lossy()]);
@@ -838,7 +844,8 @@ pub async fn list_media_formats(app: AppHandle, url: String) -> Result<MediaMeta
         );
         if prefer_rust_social {
             if let Ok(bundle) = social::fetch_social_bundle(&client, &url).await {
-                if !bundle.formats.is_empty() {
+                let has_playable_av = bundle.formats.iter().any(|f| f.has_video || f.has_audio);
+                if has_playable_av {
                     return Ok(from_social_bundle(bundle, has_ffmpeg));
                 }
             }
@@ -970,11 +977,22 @@ pub async fn resolve_media(
                     | "snapchat"
             );
 
+        let mut rust_social_tried = false;
         if prefer_rust_first {
-            if let Ok(resolved) =
-                social::resolve_social_media(&client, &url, audio_only, None).await
-            {
-                return Ok(to_resolved(resolved));
+            rust_social_tried = true;
+            if let Ok(bundle) = social::fetch_social_bundle(&client, &url).await {
+                let has_playable = if audio_only {
+                    bundle.formats.iter().any(|f| f.has_audio)
+                } else {
+                    bundle.formats.iter().any(|f| f.has_video)
+                };
+                if has_playable {
+                    if let Ok(resolved) =
+                        social::resolve_social_media(&client, &url, audio_only, None).await
+                    {
+                        return Ok(to_resolved(resolved));
+                    }
+                }
             }
         }
 
@@ -1015,7 +1033,7 @@ pub async fn resolve_media(
                         }
                     }
                 }
-                if !prefer_rust_first {
+                if !rust_social_tried || !social::is_video_only_social_url(&url) {
                     if let Ok(resolved) =
                         social::resolve_social_media(&client, &url, audio_only, None).await
                     {
@@ -1025,7 +1043,7 @@ pub async fn resolve_media(
                 Err("لم تتوفر صيغة تنزيل مباشر لهذا الرابط".into())
             }
             Err(yt_err) => {
-                if !prefer_rust_first {
+                if !rust_social_tried || !social::is_video_only_social_url(&url) {
                     if let Ok(resolved) =
                         social::resolve_social_media(&client, &url, audio_only, None).await
                     {

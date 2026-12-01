@@ -7,9 +7,9 @@ export function platformVideo(value, title) {
   let platform;
   if ((host === 'youtube.com' && ((url.pathname === '/watch' && url.searchParams.has('v')) || url.pathname.startsWith('/shorts/') || url.pathname.startsWith('/live/'))) || (host === 'youtu.be' && url.pathname.length > 1)) platform = 'YouTube';
   else if ((host === 'tiktok.com' || host.endsWith('.tiktok.com')) && (url.pathname.includes('/video/') || url.pathname.startsWith('/@') || host.startsWith('vt.'))) platform = 'TikTok';
-  else if ((host === 'instagram.com' || host.endsWith('.instagram.com')) && /^\/(reel|reels|p|tv|stories)\//.test(url.pathname)) platform = 'Instagram';
+  else if ((host === 'instagram.com' || host.endsWith('.instagram.com') || host === 'instagr.am' || host === 'ig.me') && (/^\/(?:[^/]+\/)?(reel|reels|p|tv|stories)\//.test(url.pathname) || /^\/share\/(?:reel|p)\//.test(url.pathname))) platform = 'Instagram';
   else if (['x.com', 'twitter.com', 't.co'].includes(host) && (url.pathname.includes('/status/') || host === 't.co')) platform = 'X';
-  else if (['facebook.com', 'fb.watch', 'fb.com'].some(h => host === h || host.endsWith('.' + h)) && (url.pathname.includes('/watch') || url.pathname.includes('/reel') || url.pathname.includes('/videos') || url.pathname.includes('/story.php') || host === 'fb.watch')) platform = 'Facebook';
+  else if (['facebook.com', 'fb.watch', 'fb.com'].some(h => host === h || host.endsWith('.' + h)) && (url.pathname.includes('/watch') || url.pathname.includes('/reel') || url.pathname.includes('/videos') || url.pathname.includes('/story.php') || url.pathname.includes('/share/r/') || url.pathname.includes('/share/v/') || host === 'fb.watch')) platform = 'Facebook';
   else if (['reddit.com', 'redd.it', 'v.redd.it'].some(h => host === h || host.endsWith('.' + h)) && (url.pathname.includes('/comments/') || host === 'v.redd.it')) platform = 'Reddit';
   else if (['pinterest.com', 'pin.it'].some(h => host === h || host.endsWith('.' + h) || host.includes('pinterest.')) && (url.pathname.includes('/pin/') || host === 'pin.it')) platform = 'Pinterest';
   else if (host === 'snapchat.com' && (url.pathname.includes('/spotlight/') || url.pathname.includes('/p/'))) platform = 'Snapchat';

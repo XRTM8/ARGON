@@ -6,6 +6,7 @@ import {
   Loader2,
   Film,
   Music,
+  Image as ImageIcon,
   Sparkles,
   CheckCircle2,
   AlertCircle,
@@ -54,17 +55,24 @@ export function QuickAddBar({ lang, onAdd, detectedClipboardUrl, intakeKey, onCl
   const [probingMedia, setProbingMedia] = useState(false);
   const [mediaMeta, setMediaMeta] = useState<MediaMetadataInfo | null>(null);
   const [selectedFormatId, setSelectedFormatId] = useState<string>('');
-  const [mediaTab, setMediaTab] = useState<'video' | 'audio'>('video');
+  const [mediaTab, setMediaTab] = useState<'video' | 'audio' | 'image'>('video');
   const [torrentMeta, setTorrentMeta] = useState<TorrentMetadata | null>(null);
   const [showHfModal, setShowHfModal] = useState(false);
 
-  const { videoFormats, audioFormats, bestVideoId, bestAudioId } = useMemo(() => {
+  const { videoFormats, audioFormats, imageFormats, bestVideoId, bestAudioId } = useMemo(() => {
     if (!mediaMeta || !mediaMeta.formats.length) {
-      return { videoFormats: [] as MediaFormatInfo[], audioFormats: [] as MediaFormatInfo[], bestVideoId: '', bestAudioId: '' };
+      return {
+        videoFormats: [] as MediaFormatInfo[],
+        audioFormats: [] as MediaFormatInfo[],
+        imageFormats: [] as MediaFormatInfo[],
+        bestVideoId: '',
+        bestAudioId: ''
+      };
     }
 
     const videos = mediaMeta.formats.filter((f) => f.hasVideo);
     const audios = mediaMeta.formats.filter((f) => !f.hasVideo && f.hasAudio);
+    const images = mediaMeta.formats.filter((f) => !f.hasVideo && !f.hasAudio);
 
     const rankVideo = (f: MediaFormatInfo) => {
       let score = 0;
@@ -111,6 +119,7 @@ export function QuickAddBar({ lang, onAdd, detectedClipboardUrl, intakeKey, onCl
     return {
       videoFormats: videos,
       audioFormats: audios,
+      imageFormats: images,
       bestVideoId: bestV,
       bestAudioId: bestA
     };
@@ -118,6 +127,7 @@ export function QuickAddBar({ lang, onAdd, detectedClipboardUrl, intakeKey, onCl
   const [isDragOver, setIsDragOver] = useState(false);
   const input = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const inspectSeqRef = useRef(0);
 
   const handleTorrentFile = async (file: File) => {
     setError('');
@@ -181,6 +191,8 @@ export function QuickAddBar({ lang, onAdd, detectedClipboardUrl, intakeKey, onCl
 
   useEffect(() => {
     if (!singleUrl || !isMediaPlatform) {
+      inspectSeqRef.current += 1;
+      setProbingMedia(false);
       setMediaMeta(null);
       setSelectedFormatId('');
       return;
@@ -193,10 +205,12 @@ export function QuickAddBar({ lang, onAdd, detectedClipboardUrl, intakeKey, onCl
 
   const inspectMedia = async () => {
     if (!singleUrl) return;
+    const seq = ++inspectSeqRef.current;
     setProbingMedia(true);
     setError('');
     try {
       const info = await listMediaFormats(singleUrl);
+      if (seq !== inspectSeqRef.current) return;
       setMediaMeta(info);
       const hasV = info.formats.some((f) => f.hasVideo);
       const hasA = info.formats.some((f) => !f.hasVideo && f.hasAudio);
@@ -209,13 +223,17 @@ export function QuickAddBar({ lang, onAdd, detectedClipboardUrl, intakeKey, onCl
         const best = info.formats.find((f) => !f.hasVideo && f.hasAudio);
         setSelectedFormatId(best?.id || info.formats[0]?.id || '');
       } else {
+        setMediaTab('image');
         setSelectedFormatId(info.formats[0]?.id || '');
       }
     } catch (err) {
+      if (seq !== inspectSeqRef.current) return;
       setError(String(err));
       setMediaMeta(null);
     } finally {
-      setProbingMedia(false);
+      if (seq === inspectSeqRef.current) {
+        setProbingMedia(false);
+      }
     }
   };
 
@@ -610,52 +628,80 @@ export function QuickAddBar({ lang, onAdd, detectedClipboardUrl, intakeKey, onCl
                 <span className="queue-pill">FFmpeg HD</span>
               )}
             </div>
-            {videoFormats.length > 0 && audioFormats.length > 0 && (
+            {[videoFormats.length > 0, audioFormats.length > 0, imageFormats.length > 0].filter(Boolean).length > 1 && (
               <div className="media-category-tabs" role="tablist">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mediaTab === 'video'}
-                  className={`media-tab-btn ${mediaTab === 'video' ? 'is-active' : ''}`}
-                  onClick={() => {
-                    setMediaTab('video');
-                    if (bestVideoId && !videoFormats.some((f) => f.id === selectedFormatId)) {
-                      setSelectedFormatId(bestVideoId);
-                    }
-                  }}
-                >
-                  <Film size={13} />
-                  <span>{ar ? 'فيديو' : 'Video'}</span>
-                  <span className="media-tab-count">{videoFormats.length}</span>
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={mediaTab === 'audio'}
-                  className={`media-tab-btn ${mediaTab === 'audio' ? 'is-active' : ''}`}
-                  onClick={() => {
-                    setMediaTab('audio');
-                    if (bestAudioId && !audioFormats.some((f) => f.id === selectedFormatId)) {
-                      setSelectedFormatId(bestAudioId);
-                    }
-                  }}
-                >
-                  <Music size={13} />
-                  <span>{ar ? 'صوت' : 'Audio'}</span>
-                  <span className="media-tab-count">{audioFormats.length}</span>
-                </button>
+                {videoFormats.length > 0 && (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mediaTab === 'video'}
+                    className={`media-tab-btn ${mediaTab === 'video' ? 'is-active' : ''}`}
+                    onClick={() => {
+                      setMediaTab('video');
+                      if (bestVideoId && !videoFormats.some((f) => f.id === selectedFormatId)) {
+                        setSelectedFormatId(bestVideoId);
+                      }
+                    }}
+                  >
+                    <Film size={13} />
+                    <span>{ar ? 'فيديو' : 'Video'}</span>
+                    <span className="media-tab-count">{videoFormats.length}</span>
+                  </button>
+                )}
+                {audioFormats.length > 0 && (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mediaTab === 'audio'}
+                    className={`media-tab-btn ${mediaTab === 'audio' ? 'is-active' : ''}`}
+                    onClick={() => {
+                      setMediaTab('audio');
+                      if (bestAudioId && !audioFormats.some((f) => f.id === selectedFormatId)) {
+                        setSelectedFormatId(bestAudioId);
+                      }
+                    }}
+                  >
+                    <Music size={13} />
+                    <span>{ar ? 'صوت' : 'Audio'}</span>
+                    <span className="media-tab-count">{audioFormats.length}</span>
+                  </button>
+                )}
+                {imageFormats.length > 0 && (
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={mediaTab === 'image'}
+                    className={`media-tab-btn ${mediaTab === 'image' ? 'is-active' : ''}`}
+                    onClick={() => {
+                      setMediaTab('image');
+                      if (!imageFormats.some((f) => f.id === selectedFormatId)) {
+                        setSelectedFormatId(imageFormats[0]?.id || '');
+                      }
+                    }}
+                  >
+                    <ImageIcon size={13} />
+                    <span>{ar ? 'صور' : 'Images'}</span>
+                    <span className="media-tab-count">{imageFormats.length}</span>
+                  </button>
+                )}
               </div>
             )}
 
             <div className="media-format-grid">
-              {(mediaTab === 'video' ? (videoFormats.length ? videoFormats : audioFormats) : (audioFormats.length ? audioFormats : videoFormats))
+              {(mediaTab === 'video'
+                ? (videoFormats.length ? videoFormats : (audioFormats.length ? audioFormats : imageFormats))
+                : mediaTab === 'audio'
+                  ? (audioFormats.length ? audioFormats : (videoFormats.length ? videoFormats : imageFormats))
+                  : (imageFormats.length ? imageFormats : (videoFormats.length ? videoFormats : audioFormats)))
                 .slice(0, 16)
                 .map((fmt) => {
                   const isBest = (mediaTab === 'video' && fmt.id === bestVideoId) || (mediaTab === 'audio' && fmt.id === bestAudioId);
                   const isSelected = selectedFormatId === fmt.id;
                   const resText = fmt.hasVideo
                     ? fmt.resolution
-                    : (fmt.resolution !== 'Audio' ? fmt.resolution : fmt.ext.toUpperCase());
+                    : fmt.hasAudio
+                      ? (fmt.resolution !== 'Audio' ? fmt.resolution : fmt.ext.toUpperCase())
+                      : (fmt.label || (ar ? 'صورة' : 'Image'));
                   return (
                     <button
                       key={fmt.id}

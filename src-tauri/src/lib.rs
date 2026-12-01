@@ -425,8 +425,9 @@ async fn zip_peek_list(
     custom_headers: Option<HashMap<String, String>>,
 ) -> Result<Vec<argon_downloader_core::zip_peek::RemoteZipEntry>, String> {
     let svc = ensure_downloader(&app).await?;
+    let client = svc.http_client();
     argon_downloader_core::zip_peek::list_remote_zip(
-        svc.http_client(),
+        &client,
         &url,
         custom_headers.as_ref(),
     )
@@ -442,6 +443,7 @@ async fn zip_peek_extract(
     custom_headers: Option<HashMap<String, String>>,
 ) -> Result<u64, String> {
     let svc = ensure_downloader(&app).await?;
+    let client = svc.http_client();
     let raw_dest = std::path::PathBuf::from(&dest_path);
     let leaf = raw_dest
         .file_name()
@@ -450,12 +452,11 @@ async fn zip_peek_extract(
         .unwrap_or_else(|| format!("extracted_{}.bin", entry.index));
     let base_dir = {
         let dir = svc.settings().await.default_directory;
-        if dir.trim().is_empty() {
-            app.path()
-                .download_dir()
-                .unwrap_or_else(|_| std::env::temp_dir())
+        let candidate = std::path::PathBuf::from(dir.trim());
+        if dir.trim().is_empty() || !candidate.is_absolute() {
+            get_resolved_download_dir(&app)
         } else {
-            std::path::PathBuf::from(dir)
+            candidate
         }
     };
     let dest = base_dir.join(leaf);
@@ -463,7 +464,7 @@ async fn zip_peek_extract(
         return Err("Refusing to write into a protected system path".into());
     }
     argon_downloader_core::zip_peek::extract_remote_zip_entry(
-        svc.http_client(),
+        &client,
         &url,
         custom_headers.as_ref(),
         &entry,
@@ -480,8 +481,9 @@ async fn hf_fetch_repo(
     token: Option<String>,
 ) -> Result<argon_downloader_core::huggingface::HfRepoSummary, String> {
     let svc = ensure_downloader(&app).await?;
+    let client = svc.http_client();
     argon_downloader_core::huggingface::fetch_hf_repo(
-        svc.http_client(),
+        &client,
         &input,
         use_mirror,
         token.as_deref(),
@@ -522,7 +524,8 @@ async fn probe_url(
     custom_headers: Option<HashMap<String, String>>,
 ) -> Result<UrlProbeResult, String> {
     let svc = ensure_downloader(&app).await?;
-    argon_downloader_core::probe_resource(svc.http_client(), &url, custom_headers.as_ref()).await
+    let client = svc.http_client();
+    argon_downloader_core::probe_resource(&client, &url, custom_headers.as_ref()).await
 }
 
 #[tauri::command]
@@ -648,18 +651,71 @@ fn parse_torrent_info(
     }
 }
 
+async fn allowed_download_roots(app: &AppHandle) -> Vec<std::path::PathBuf> {
+    let mut allowed = Vec::new();
+    let mut push_unique = |p: std::path::PathBuf| {
+        if !allowed.iter().any(|existing| existing == &p) {
+            allowed.push(p);
+        }
+    };
+    if let Ok(d) = get_resolved_download_dir(app).canonicalize() {
+        push_unique(d);
+    }
+    if let Ok(d) = app.path().download_dir().and_then(|p| p.canonicalize().map_err(Into::into)) {
+        push_unique(d);
+    }
+    if let Ok(dl) = ensure_downloader(app).await {
+        for r in dl.allowed_roots().await {
+            push_unique(r);
+        }
+        let snap = dl.snapshot().await;
+        if !snap.settings.default_directory.trim().is_empty() {
+            if let Ok(c) = std::path::PathBuf::from(&snap.settings.default_directory).canonicalize() {
+                push_unique(c);
+            }
+        }
+        for dir in snap.settings.category_directories.values() {
+            let trimmed = dir.trim();
+            if !trimmed.is_empty() {
+                if let Ok(c) = std::path::PathBuf::from(trimmed).canonicalize() {
+                    push_unique(c);
+                }
+            }
+        }
+    }
+    allowed
+}
+
+async fn resolve_safe_user_file(app: &AppHandle, file_path: &str) -> Result<std::path::PathBuf, String> {
+    let target = resolve_destination_path(app, file_path);
+    if !target.exists() {
+        return Err("File does not exist on disk".to_string());
+    }
+    let meta = tokio::fs::symlink_metadata(&target)
+        .await
+        .map_err(|_| "File does not exist on disk".to_string())?;
+    let canonical = tokio::fs::canonicalize(&target)
+        .await
+        .map_err(|e| e.to_string())?;
+    if !meta.is_file() || disk::is_forbidden_system_path(&canonical) {
+        return Err("Security violation: access to this path is restricted".into());
+    }
+    let allowed = allowed_download_roots(app).await;
+    if !allowed.iter().any(|root| canonical.starts_with(root)) {
+        return Err("Security violation: target file is outside user download directories".into());
+    }
+    Ok(canonical)
+}
+
 #[tauri::command]
 async fn verify_file_sha256(app: AppHandle, file_path: String) -> Result<String, String> {
-    let resolved = resolve_destination_path(&app, &file_path);
+    let resolved = resolve_safe_user_file(&app, &file_path).await?;
     disk::verify_file_sha256(&resolved).await
 }
 
 #[tauri::command]
 async fn open_destination_folder(app: AppHandle, file_path: String) -> Result<(), String> {
-    let target = resolve_destination_path(&app, &file_path);
-    if !target.exists() {
-        return Err("Destination path does not exist".to_string());
-    }
+    let target = resolve_safe_user_file(&app, &file_path).await?;
     let target_str = target.to_string_lossy().to_string();
     #[cfg(target_os = "android")]
     {
@@ -681,10 +737,7 @@ async fn open_destination_folder(app: AppHandle, file_path: String) -> Result<()
 
 #[tauri::command]
 async fn share_file_item(app: AppHandle, file_path: String) -> Result<(), String> {
-    let target = resolve_destination_path(&app, &file_path);
-    if !target.exists() {
-        return Err("File does not exist on disk".to_string());
-    }
+    let target = resolve_safe_user_file(&app, &file_path).await?;
     let target_str = target.to_string_lossy().to_string();
     #[cfg(target_os = "android")]
     {
@@ -777,10 +830,7 @@ async fn request_battery_exemption(app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 async fn open_file_item(app: AppHandle, file_path: String) -> Result<(), String> {
-    let target = resolve_destination_path(&app, &file_path);
-    if !target.exists() {
-        return Err("File does not exist on disk".to_string());
-    }
+    let target = resolve_safe_user_file(&app, &file_path).await?;
     let target_str = target.to_string_lossy().to_string();
     #[cfg(not(target_os = "android"))]
     {
@@ -807,31 +857,7 @@ async fn delete_file_item(app: AppHandle, file_path: String) -> Result<(), Strin
         return Ok(());
     }
     let target_path = resolve_destination_path(&app, clean);
-    let mut allowed = Vec::new();
-    if let Ok(d) = get_resolved_download_dir(&app).canonicalize() {
-        allowed.push(d);
-    }
-    if let Ok(d) = app.path().download_dir().and_then(|p| p.canonicalize().map_err(Into::into)) {
-        allowed.push(d);
-    }
-    if let Ok(h) = app.path().home_dir().and_then(|p| p.canonicalize().map_err(Into::into)) {
-        allowed.push(h);
-    }
-    if let Ok(l) = app
-        .path()
-        .app_local_data_dir()
-        .and_then(|p| p.canonicalize().map_err(Into::into))
-    {
-        allowed.push(l);
-    }
-    if let Ok(dl) = ensure_downloader(&app).await {
-        let snap = dl.snapshot().await;
-        if !snap.settings.default_directory.is_empty() {
-            if let Ok(c) = std::path::PathBuf::from(&snap.settings.default_directory).canonicalize() {
-                allowed.push(c);
-            }
-        }
-    }
+    let allowed = allowed_download_roots(&app).await;
     disk::delete_safe_file(&target_path, &allowed).await
 }
 

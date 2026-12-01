@@ -28,6 +28,7 @@ impl DownloaderService {
         cancel_rx: watch::Receiver<bool>,
     ) -> Result<DownloadTask, String> {
         let task_id = task.id.clone();
+        let http_client = self.http_client();
         let pacer = self
             .throttle
             .get_or_create_task_pacer(&task_id, task.speed_limit_bytes_per_sec);
@@ -41,14 +42,14 @@ impl DownloaderService {
                 {
                     let debrid_res = if crate::torrent::is_magnet_uri(&task.original_url) {
                         crate::debrid::unrestrict_magnet(
-                            &self.http_client,
+                            &http_client,
                             api_key,
                             &task.original_url,
                         )
                         .await
                     } else {
                         crate::debrid::unrestrict_link(
-                            &self.http_client,
+                            &http_client,
                             api_key,
                             &task.original_url,
                             None,
@@ -166,7 +167,7 @@ impl DownloaderService {
                     });
                     if auto_hd_mux && !task.custom_filename && !task.file_prepared {
                         if let Ok(meta) = crate::social::resolve_social_media(
-                            &self.http_client,
+                            &http_client,
                             &task.original_url,
                             false,
                             None,
@@ -263,7 +264,7 @@ impl DownloaderService {
                     .as_ref()
                     .and_then(|m| m.selected_format_id.as_deref());
                 let resolved = crate::social::resolve_social_media(
-                    &self.http_client,
+                    &http_client,
                     &task.original_url,
                     audio_only,
                     fmt_id,
@@ -315,7 +316,7 @@ impl DownloaderService {
         } else {
             let mut probe_cancel_rx = cancel_rx.clone();
             let p = tokio::select! {
-                res = probe_resource(&self.http_client, &effective_url, Some(&task.headers)) => res?,
+                res = probe_resource(&http_client, &effective_url, Some(&task.headers)) => res?,
                 _ = crate::throttle::wait_cancelled(&mut probe_cancel_rx, &cancel_flag) => {
                     return Err("CANCELLED".into());
                 }
@@ -581,7 +582,7 @@ impl DownloaderService {
         let spawn_chunk = |join_set: &mut JoinSet<Result<SegmentOutcome, String>>,
                            chunk: &DownloadChunk| {
             let service = self.clone();
-            let client = self.http_client.clone();
+            let client = self.http_client();
             let disk = disk.clone();
             let pacer = pacer.clone();
             let af = attempt_flag.clone();

@@ -110,7 +110,13 @@ pub async fn scan_file(kind: &str, custom_cmd: Option<&str>, file: &Path) -> Sca
             if cmd.is_empty() {
                 return ScanResult::Skipped;
             }
-            (PathBuf::from(cmd), vec![file.to_string_lossy().into_owned()])
+            let path = PathBuf::from(cmd);
+            if !path.is_absolute() || !path.is_file() {
+                return ScanResult::Error {
+                    detail: "Custom scanner must be an existing absolute executable path".into(),
+                };
+            }
+            (path, vec![file.to_string_lossy().into_owned()])
         }
         _ => return ScanResult::Skipped,
     };
@@ -166,5 +172,15 @@ mod tests {
         assert!(should_scan(&exts, Path::new("archive.zip")));
         assert!(!should_scan(&exts, Path::new("readme.txt")));
         assert!(should_scan(&[], Path::new("anything.bin")));
+    }
+
+    #[tokio::test]
+    async fn custom_scanner_rejects_relative_or_missing_binary() {
+        let dir = std::env::temp_dir();
+        let file = dir.join(format!("argon_av_test_{}.tmp", uuid::Uuid::new_v4()));
+        std::fs::write(&file, b"ok").unwrap();
+        let res = scan_file("custom", Some("cmd.exe"), &file).await;
+        let _ = std::fs::remove_file(&file);
+        assert!(matches!(res, ScanResult::Error { .. }));
     }
 }

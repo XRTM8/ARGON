@@ -13,6 +13,10 @@ describe('browser capture eligibility', () => {
   });
   it('uses the platform page for supported videos rather than separate CDN audio/video tracks', () => {
     expect(platformVideo('https://www.youtube.com/watch?v=abc', 'My video')).toMatchObject({ type: 'YouTube', platform: true, filename: 'My video' });
+    expect(platformVideo('https://www.instagram.com/reel/C8r_6oIuGZz/', 'Reel')).toMatchObject({ type: 'Instagram', platform: true });
+    expect(platformVideo('https://www.instagram.com/share/reel/C8r_6oIuGZz/', 'Shared Reel')).toMatchObject({ type: 'Instagram', platform: true });
+    expect(platformVideo('https://www.instagram.com/creator/reel/C8r_6oIuGZz/', 'Creator Reel')).toMatchObject({ type: 'Instagram', platform: true });
+    expect(platformVideo('https://www.facebook.com/share/r/abc123/', 'FB Reel')).toMatchObject({ type: 'Facebook', platform: true });
     expect(platformVideo('https://youtube.com/@channel')).toBeNull();
     expect(platformVideo('https://notyoutube.com/watch?v=abc')).toBeNull();
     expect(mediaDescriptor('https://cdn.example.com/part.m4s', 'video/mp4')).toBeNull();
