@@ -34,9 +34,23 @@
     video = element; clearTimeout(timer);
     void refresh().then(() => { if (available) { host.style.display = 'block'; position(); timer = setTimeout(() => { host.style.display = 'none'; }, 4000); } });
   }
-  document.addEventListener('pointerover', event => { if (event.target instanceof HTMLVideoElement) show(event.target); }, { passive: true });
+  function findVideoAtPoint(event) {
+    if (event.target instanceof HTMLVideoElement) return event.target;
+    if (typeof document.elementsFromPoint === 'function') {
+      const hit = document.elementsFromPoint(event.clientX, event.clientY).find((el) => el instanceof HTMLVideoElement);
+      if (hit) return hit;
+    }
+    return null;
+  }
+  document.addEventListener('pointerover', event => { const v = findVideoAtPoint(event); if (v) show(v); }, { passive: true });
   document.addEventListener('play', event => { if (event.target instanceof HTMLVideoElement) show(event.target); }, true);
   document.addEventListener('loadedmetadata', event => { if (event.target instanceof HTMLVideoElement) show(event.target); }, true);
+  const checkPlaying = () => {
+    const active = [...document.querySelectorAll('video')].find((el) => !el.paused && el.readyState > 0);
+    if (active) show(active);
+  };
+  window.addEventListener('popstate', () => setTimeout(checkPlaying, 400));
+  window.addEventListener('yt-navigate-finish', () => setTimeout(checkPlaying, 400));
   for (const event of ['scroll', 'resize']) window.addEventListener(event, () => { if (!frame) frame = requestAnimationFrame(() => { frame = null; position(); }); }, { passive: true, capture: true });
   host.addEventListener('pointerenter', () => clearTimeout(timer));
   host.addEventListener('pointerleave', () => { timer = setTimeout(() => { host.style.display = 'none'; }, 1500); });

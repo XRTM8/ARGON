@@ -1,8 +1,10 @@
+import { useEffect, useRef } from 'react';
 import { ArrowDownToLine, Maximize2, Moon, Pause, Play, Sun } from 'lucide-react';
 import { ArgonMark } from './ArgonMark';
 import { ThroughputSparkline } from './ThroughputSparkline';
 import { downloadManager } from '../core/downloadManager';
 import { formatSpeed } from '../core/segmentation';
+import { telemetryStore } from '../core/telemetryStore';
 import type { DownloadStats, DownloadTask } from '../types/downloader';
 
 interface Props {
@@ -27,10 +29,29 @@ export function MiniWidget({
   const ar = lang === 'ar';
   const activeTasks = tasks.filter((t) => t.status === 'downloading' || t.status === 'queued');
   const firstActive = activeTasks[0];
+  const progressFillRef = useRef<HTMLDivElement | null>(null);
+  const percentRef = useRef<HTMLSpanElement | null>(null);
   const totalProgress =
     firstActive && firstActive.totalBytes > 0
       ? Math.min(100, Math.max(0, Math.round((firstActive.downloadedBytes / firstActive.totalBytes) * 100)))
       : 0;
+
+  useEffect(() => {
+    const taskId = firstActive?.id;
+    if (!taskId) return;
+    telemetryStore.registerTaskDom(taskId, {
+      progressBar: null,
+      progressWidthBar: progressFillRef.current,
+      percentText: percentRef.current,
+      bytesText: null,
+      speedText: null,
+      etaText: null,
+      compactRateText: null
+    });
+    return () => {
+      telemetryStore.unregisterTaskDom(taskId);
+    };
+  }, [firstActive?.id]);
 
   return (
     <div className={`argon-root argon-mini-mode ${theme === 'light' ? 'light-mode' : ''}`} dir={ar ? 'rtl' : 'ltr'}>
@@ -76,12 +97,12 @@ export function MiniWidget({
                   <ArrowDownToLine size={12} />
                   {formatSpeed(stats.currentTotalSpeed)}
                 </span>
-                <span className="mini-percentage" dir="ltr">
+                <span ref={percentRef} className="mini-percentage" dir="ltr">
                   {totalProgress}%
                 </span>
               </div>
               <div className="mini-progress-track">
-                <div className="mini-progress-fill" style={{ width: `${totalProgress}%` }} />
+                <div ref={progressFillRef} className="mini-progress-fill" style={{ width: `${totalProgress}%` }} />
               </div>
             </div>
           ) : (

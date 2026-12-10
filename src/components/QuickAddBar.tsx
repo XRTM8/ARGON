@@ -151,7 +151,7 @@ export function QuickAddBar({ lang, onAdd, detectedClipboardUrl, intakeKey, onCl
 
   const trimmed = value.trim();
   const isMultiline = value.includes('\n');
-  const looksLikeWildcard = !isMultiline && /\[(\d+\.\.\d+|[a-zA-Z]\.\.[a-zA-Z])\]/.test(trimmed);
+  const looksLikeWildcard = !isMultiline && /\[(\d+(?:\.\.|-)\d+|[a-zA-Z](?:\.\.|-)[a-zA-Z])\]/.test(trimmed);
   const wildcard = looksLikeWildcard ? expandWildcardPattern(trimmed) : null;
   const parsed = parseDownloadInput(value);
   const singleUrl = !isMultiline && !looksLikeWildcard && parsed.urls.length === 1 ? parsed.urls[0] : '';
@@ -777,12 +777,13 @@ export function QuickAddBar({ lang, onAdd, detectedClipboardUrl, intakeKey, onCl
               />
             </label>
             <label style={{ gridColumn: '1 / -1' }}>
-              {ar ? 'روابط المرايا البديلة (اختياري)' : 'Mirror URLs (optional)'}
-              <input
+              {ar ? 'روابط المرايا البديلة (اختياري — رابط في كل سطر)' : 'Mirror URLs (optional, one per line)'}
+              <textarea
+                rows={2}
                 value={mirrorsText}
                 onChange={(event) => setMirrorsText(event.target.value)}
                 disabled={parsed.urls.length > 1 || looksLikeWildcard}
-                placeholder="https://mirror.example.com/file.zip"
+                placeholder={'https://mirror1.example.com/file.zip\nhttps://mirror2.example.com/file.zip'}
                 dir="ltr"
               />
             </label>

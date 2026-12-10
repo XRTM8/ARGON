@@ -1230,13 +1230,19 @@ fn start_browser_bridge(app_handle: AppHandle) {
                             serde_json::from_str::<BrowserDownloadPayload>(json_part.trim())
                         {
                             let url_trim = payload.url.trim().to_owned();
-                            let parsed_opt = reqwest::Url::parse(&url_trim).ok().filter(|url| {
-                                matches!(url.scheme(), "http" | "https") && url.host_str().is_some()
-                            });
-                            let is_playlist = argon_downloader_core::resolver::is_stream_manifest(&url_trim)
-                                || matches!(payload.stream_kind.as_deref(), Some("HLS" | "DASH"));
+                            let is_magnet = argon_downloader_core::torrent::is_magnet_uri(&url_trim);
+                            let parsed_opt = if is_magnet {
+                                None
+                            } else {
+                                reqwest::Url::parse(&url_trim).ok().filter(|url| {
+                                    matches!(url.scheme(), "http" | "https") && url.host_str().is_some()
+                                })
+                            };
+                            let is_playlist = !is_magnet
+                                && (argon_downloader_core::resolver::is_stream_manifest(&url_trim)
+                                    || matches!(payload.stream_kind.as_deref(), Some("HLS" | "DASH")));
 
-                            if parsed_opt.is_none() || (is_playlist && !has_ffmpeg) {
+                            if (!is_magnet && parsed_opt.is_none()) || (is_playlist && !has_ffmpeg) {
                                 let body = r#"{"error":"unsupported_url","message":"Use a direct HTTP/HTTPS file URL; install ffmpeg for HLS/DASH streams"}"#;
                                 let response = format!(
                                     "HTTP/1.1 400 Bad Request\r\n{}Content-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",

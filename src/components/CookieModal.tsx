@@ -102,11 +102,19 @@ export function CookieModal({ open, lang, onClose }: Props) {
           <button
             type="button"
             className="action-button"
-            onClick={() => {
-              setCookieText('');
-              void downloadManager.saveCookiesText('');
-              setStatusOk(true);
-              setStatus(ar ? 'تم مسح الكوكيز.' : 'Cookies cleared.');
+            onClick={async () => {
+              setLoading(true);
+              try {
+                await downloadManager.saveCookiesText('');
+                setCookieText('');
+                setStatusOk(true);
+                setStatus(ar ? 'تم مسح الكوكيز.' : 'Cookies cleared.');
+              } catch (err) {
+                setStatusOk(false);
+                setStatus(String(err));
+              } finally {
+                setLoading(false);
+              }
             }}
             disabled={loading}
           >

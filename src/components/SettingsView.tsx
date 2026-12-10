@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { FolderOpen, Bell, Volume2, Sliders, Cpu, Shield, Film, Download, RefreshCw, Key, ExternalLink } from 'lucide-react';
 import { downloadManager } from '../core/downloadManager';
 import { UpdatesPanel } from './UpdatesPanel';
@@ -30,6 +30,14 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ lang, requestedTab }
   const [toolMessage, setToolMessage] = useState<string | null>(null);
   const [showCookieModal, setShowCookieModal] = useState(false);
   const [bridgeRepairMsg, setBridgeRepairMsg] = useState<string | null>(null);
+  const debounceTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
+  const patchDebounced = (key: string, next: Partial<AppSettings>, delay = 350) => {
+    setS((prev) => ({ ...prev, ...next }));
+    if (debounceTimers.current[key]) clearTimeout(debounceTimers.current[key]);
+    debounceTimers.current[key] = setTimeout(() => {
+      void downloadManager.updateSettings(next).catch(() => {});
+    }, delay);
+  };
 
   useEffect(() => {
     if (requestedTab) setTab(requestedTab.tab);
@@ -554,7 +562,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ lang, requestedTab }
                   <button
                     type="button"
                     className="action-button"
-                    onClick={() => void downloadManager.openMediaSniffer('https://www.instagram.com')}
+                    onClick={() => void downloadManager.openMediaSniffer('https://www.instagram.com').catch(() => {})}
                   >
                     <ExternalLink size={13} />
                     <span>{ar ? 'فتح Instagram في المتصفح' : 'Open Instagram in Browser'}</span>
@@ -598,7 +606,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ lang, requestedTab }
                 value={debridKeyDraft}
                 onChange={(e) => {
                   setDebridKeyDraft(e.target.value);
-                  void patch({ debridApiKey: e.target.value.trim() });
+                  patchDebounced('debridApiKey', { debridApiKey: e.target.value.trim() });
                 }}
               />
             </div>
@@ -719,7 +727,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ lang, requestedTab }
                     dir="ltr"
                     placeholder={s.proxyMode === 'socks5' ? 'socks5h://127.0.0.1:1080' : 'http://127.0.0.1:8080'}
                     value={s.proxyUrl ?? ''}
-                    onChange={(e) => void patch({ proxyUrl: e.target.value })}
+                    onChange={(e) => patchDebounced('proxyUrl', { proxyUrl: e.target.value })}
                   />
                 </div>
               )}
@@ -740,6 +748,24 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ lang, requestedTab }
                 </button>
               </div>
 
+              {s.antivirusEnabled && (
+                <div className="settings-row">
+                  <div className="settings-label">
+                    <strong>{ar ? 'محرك فحص الفيروسات' : 'Antivirus Engine'}</strong>
+                    <span>{ar ? 'اختر أداة الفحص المستخدمة بعد اكتمال التنزيل' : 'Select scanner used after download completes'}</span>
+                  </div>
+                  <select
+                    className="argon-select"
+                    value={s.antivirusKind ?? 'auto'}
+                    onChange={(e) => void patch({ antivirusKind: e.target.value as 'auto' | 'defender' | 'clamav' })}
+                  >
+                    <option value="auto">{ar ? 'تلقائي' : 'Auto'}</option>
+                    <option value="defender">Windows Defender</option>
+                    <option value="clamav">ClamAV</option>
+                  </select>
+                </div>
+              )}
+
               <div className="settings-row">
                 <div className="settings-label">
                   <strong>{ar ? 'مجلدات الحفظ حسب الفئة' : 'Category Save Folders'}</strong>
@@ -756,7 +782,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ lang, requestedTab }
                       placeholder={ar ? 'المجلد الافتراضي' : 'Default folder'}
                       value={s.categoryDirectories?.[cat] ?? ''}
                       onChange={(e) =>
-                        void patch({
+                        patchDebounced(`cat_${cat}`, {
                           categoryDirectories: {
                             ...(s.categoryDirectories ?? {}),
                             [cat]: e.target.value

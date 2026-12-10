@@ -56,6 +56,8 @@ export function parseBinaryTelemetryFrame(
 
 export interface TaskDomBinding {
   progressBar: HTMLElement | null;
+  progressWidthBar?: HTMLElement | null;
+  percentText?: HTMLElement | null;
   bytesText: HTMLElement | null;
   speedText: HTMLElement | null;
   etaText: HTMLElement | null;
@@ -105,6 +107,12 @@ class ZeroGcTelemetryStore {
 
     if (dom.progressBar) {
       dom.progressBar.style.transform = `scaleX(${ratio})`;
+    }
+    if (dom.progressWidthBar) {
+      dom.progressWidthBar.style.width = `${known ? Math.min(100, Math.max(0, Math.round(ratio * 100))) : 0}%`;
+    }
+    if (dom.percentText) {
+      dom.percentText.textContent = `${known ? Math.min(100, Math.max(0, Math.round(ratio * 100))) : 0}%`;
     }
     if (dom.bytesText) {
       dom.bytesText.textContent = known

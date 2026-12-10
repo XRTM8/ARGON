@@ -135,12 +135,19 @@ pub async fn unrestrict_magnet(
         "https://api.real-debrid.com/rest/1.0/torrents/selectFiles/{}",
         add_data.id
     );
-    let _ = client
+    let select_resp = client
         .post(&select_url)
         .header("Authorization", format!("Bearer {}", api_key.trim()))
         .form(&[("files", "all")])
         .send()
-        .await;
+        .await
+        .map_err(|e| format!("تعذر اختيار ملفات التورنت في Real-Debrid: {e}"))?;
+    if !select_resp.status().is_success() {
+        return Err(format!(
+            "فشل اختيار ملفات التورنت في Real-Debrid (HTTP {})",
+            select_resp.status().as_u16()
+        ));
+    }
 
     // Poll torrent status (up to 5 attempts with 600ms backoff) for cached torrents
     let info_url = format!(

@@ -86,7 +86,7 @@ $('cookiesToggle').addEventListener('change',async()=>{
 });
 $('minSize').value=String(settings.minSizeBytes);$('minSize').addEventListener('change',async()=>{settings.minSizeBytes=Number($('minSize').value);await chrome.storage.local.set({minSizeBytes:settings.minSizeBytes});});
 $('excludeSite').addEventListener('click',async()=>{const host=httpUrl(tab?.url)?.hostname;if(!host)return;settings.excludedHosts=excludedHost(tab.url,settings.excludedHosts)?settings.excludedHosts.filter(rule=>!excludedHost(tab.url,[rule])):[...settings.excludedHosts,host];await chrome.storage.local.set({excludedHosts:settings.excludedHosts});labels();});
-$('manualForm').addEventListener('submit',event=>{event.preventDefault();const url=$('manualUrl').value.trim();if(httpUrl(url)||isMagnetUrl(url))void send({url});});
+$('manualForm').addEventListener('submit',event=>{event.preventDefault();const url=$('manualUrl').value.trim();if(httpUrl(url)||isMagnetUrl(url)){void send({url});}else if(url){message(t('أدخل رابط HTTP/HTTPS أو Magnet صالحاً.','Enter a valid HTTP/HTTPS or Magnet URL.'),true);}});
 try{[tab]=await chrome.tabs.query({active:true,currentWindow:true});}catch{/* No web tab is available. */}
 labels();void check();void scan();
 if(tab?.id!==undefined){

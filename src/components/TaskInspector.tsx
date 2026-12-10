@@ -213,10 +213,12 @@ export function TaskInspector({ task, lang, onClose }: Props) {
         <button
           className="action-button"
           onClick={() => {
-            void writeClipboardText(task.originalUrl || task.url).then(() => {
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1600);
-            });
+            void writeClipboardText(task.originalUrl || task.url)
+              .then(() => {
+                setCopied(true);
+                setTimeout(() => setCopied(false), 1600);
+              })
+              .catch((e) => setActionError(String(e)));
           }}
         >
           {copied ? <Check size={14} /> : <Copy size={14} />}
@@ -282,8 +284,9 @@ export function TaskInspector({ task, lang, onClose }: Props) {
                   className="text-button"
                   onClick={async () => {
                     const baseDir = downloadManager.getSettings().defaultDirectory;
+                    const sep = baseDir.includes('/') && !baseDir.includes('\\') ? '/' : '\\';
                     const leaf = entry.path.split('/').pop() || `file_${entry.index}`;
-                    const dest = `${baseDir}\\${leaf}`;
+                    const dest = `${baseDir.replace(/[\\/]+$/, '')}${sep}${leaf}`;
                     setZipStatus(ar ? `جارٍ استخراج ${leaf}…` : `Extracting ${leaf}…`);
                     try {
                       await downloadManager.zipPeekExtract(task.url, entry, dest, task.headers);
@@ -315,8 +318,16 @@ export function TaskInspector({ task, lang, onClose }: Props) {
               disabled={verifying}
               onClick={async () => {
                 setVerifying(true);
-                await downloadManager.verifyHash(task.id);
-                setVerifying(false);
+                try {
+                  const res = await downloadManager.verifyHash(task.id);
+                  if (!res) {
+                    setActionError(ar ? 'تعذّر التحقق من بصمة الملف.' : 'Could not verify file checksum.');
+                  }
+                } catch (e) {
+                  setActionError(String(e));
+                } finally {
+                  setVerifying(false);
+                }
               }}
             >
               {verifying ? (ar ? 'جارٍ الحساب…' : 'Calculating…') : ar ? 'فحص بصمة SHA-256' : 'Verify SHA-256'}

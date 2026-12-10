@@ -23,7 +23,9 @@ import { isMagnetUri, parseMagnetUri, type TorrentMetadata } from './torrent';
 import {
   getStorage,
   loadSettingsFromStorage,
-  loadTasksFromStorage
+  loadTasksFromStorage,
+  saveSettingsToStorage,
+  saveTasksToStorage
 } from './storage';
 
 const MIGRATED_KEY = 'argon_migrated_to_rust_v1';
@@ -219,19 +221,34 @@ export class DownloadManager {
         await invoke('dl_update_settings', {
           patch: {
             maxConcurrentDownloads: legacySettings.maxConcurrentDownloads,
+            maxConnectionsPerHost: legacySettings.maxConnectionsPerHost,
             globalSpeedLimitBytes: legacySettings.globalSpeedLimitBytes,
             enableNotifications: legacySettings.enableNotifications,
             enableSound: legacySettings.enableSound,
             soundVolume: legacySettings.soundVolume,
             defaultSegmentCount: legacySettings.defaultSegmentCount,
+            defaultDirectory: legacySettings.defaultDirectory,
+            autoRetryEnabled: legacySettings.autoRetryEnabled,
+            maxAutoRetries: legacySettings.maxAutoRetries,
+            minimizeToTray: legacySettings.minimizeToTray,
+            startWithWindows: legacySettings.startWithWindows,
             autoShutdownOnComplete: legacySettings.autoShutdownOnComplete,
+            completionAction: legacySettings.completionAction,
             nightSchedulerEnabled: legacySettings.nightSchedulerEnabled,
             nightSchedulerStartHour: legacySettings.nightSchedulerStartHour,
             nightSchedulerEndHour: legacySettings.nightSchedulerEndHour,
             theme: legacySettings.theme,
             dynamicWorkStealing: legacySettings.dynamicWorkStealing,
             clipboardMonitorEnabled: legacySettings.clipboardMonitorEnabled,
-            autoVerifyIntegrity: legacySettings.autoVerifyIntegrity
+            autoVerifyIntegrity: legacySettings.autoVerifyIntegrity,
+            debridEnabled: legacySettings.debridEnabled,
+            debridApiKey: legacySettings.debridApiKey,
+            proxyMode: legacySettings.proxyMode,
+            proxyUrl: legacySettings.proxyUrl,
+            antivirusEnabled: legacySettings.antivirusEnabled,
+            antivirusKind: legacySettings.antivirusKind,
+            antivirusExtensions: legacySettings.antivirusExtensions,
+            categoryDirectories: legacySettings.categoryDirectories
           }
         }).catch(() => {});
       }
@@ -409,6 +426,7 @@ export class DownloadManager {
   public async updateSettings(patch: Partial<AppSettings>) {
     if (!isTauri()) {
       this.settings = { ...this.settings, ...patch };
+      saveSettingsToStorage(this.settings);
       if (patch.theme === 'light' || patch.theme === 'dark') {
         syncSystemBarTheme(patch.theme);
       }
@@ -496,6 +514,7 @@ export class DownloadManager {
         mirrors
       };
       this.tasks.set(tempId, errTask);
+      saveTasksToStorage(Array.from(this.tasks.values()));
       this.recomputePreviewStats();
       this.notify(true);
       return tempId;
@@ -526,6 +545,12 @@ export class DownloadManager {
       mirrors
     };
     this.tasks.set(tempId, optimistic);
+    if (!isTauri()) {
+      saveTasksToStorage(Array.from(this.tasks.values()));
+      this.recomputePreviewStats();
+      this.notify(true);
+      return tempId;
+    }
     this.notify(true);
 
     void this.ready
@@ -636,7 +661,12 @@ export class DownloadManager {
       .then(() => {
         if (!this.destroyed) return this.refreshFromNative();
       })
-      .catch(() => {});
+      .catch((err) => {
+        console.warn(`[ARGON] Native command ${command} failed:`, err);
+        if (!this.destroyed) {
+          void this.refreshFromNative().catch(() => {});
+        }
+      });
   }
 
   public pauseTask(id: string) {
@@ -684,6 +714,7 @@ export class DownloadManager {
   public async removeTask(id: string, deleteFileFromDisk = false) {
     if (!isTauri()) {
       this.tasks.delete(id);
+      saveTasksToStorage(Array.from(this.tasks.values()));
       this.recomputePreviewStats();
       this.notify(true);
       return;
@@ -722,6 +753,7 @@ export class DownloadManager {
       for (const [id, task] of this.tasks.entries()) {
         if (task.status === 'completed') this.tasks.delete(id);
       }
+      saveTasksToStorage(Array.from(this.tasks.values()));
       this.recomputePreviewStats();
       this.notify(true);
       return;

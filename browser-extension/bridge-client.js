@@ -6,6 +6,14 @@ export function setBridgeToken(token) {
   bridgeToken = typeof token === 'string' ? token.trim() : '';
 }
 
+if (typeof chrome !== 'undefined' && chrome.storage?.onChanged?.addListener) {
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && changes.bridgeToken) {
+      setBridgeToken(changes.bridgeToken.newValue || '');
+    }
+  });
+}
+
 async function resolveToken() {
   if (bridgeToken) return bridgeToken;
   if (typeof chrome !== 'undefined' && chrome.storage?.local?.get) {

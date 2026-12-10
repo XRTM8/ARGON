@@ -117,7 +117,7 @@ export function App() {
               : t.totalBytes > 0 && t.downloadedBytes >= t.totalBytes
                 ? '3'
                 : '2';
-        out += `${t.id}:${t.status}:${phase}:${t.probed ? t.chunks.length : 0}:${t.filename}:${t.errorMessage || ''}:${t.resumeNotice || ''}:${t.mediaFinalizing ? 1 : 0};`;
+        out += `${t.id}:${t.status}:${phase}:${t.probed ? t.chunks.length : 0}:${t.filename}:${t.queueId}:${t.queuePriority}:${t.speedLimitBytesPerSec ?? ''}:${t.checksum?.actual ?? ''}:${t.checksum?.verified ?? ''}:${t.errorMessage || ''}:${t.resumeNotice || ''}:${t.mediaFinalizing ? 1 : 0};`;
       }
       return out;
     };
@@ -190,7 +190,7 @@ export function App() {
       if ((event.target as HTMLElement)?.closest('input,textarea,[contenteditable="true"]')) return;
       const raw = event.clipboardData?.getData('text/plain')?.trim();
       const text = raw ? extractSharedUrl(raw) : '';
-      if (text && /^https?:\/\//i.test(text)) {
+      if (text && (/^https?:\/\//i.test(text) || /^magnet:\?/i.test(text))) {
         event.preventDefault();
         setClipboardUrl({ text, key: performance.now() });
         setActiveView('downloads');
@@ -528,7 +528,7 @@ export function App() {
 
                 {inspectedTask && (
                   <div className="desktop-inspector-wrap">
-                    <TaskInspector task={inspectedTask} lang={lang} onClose={() => setInspectedId(null)} />
+                    <TaskInspector key={inspectedTask.id} task={inspectedTask} lang={lang} onClose={() => setInspectedId(null)} />
                   </div>
                 )}
               </div>

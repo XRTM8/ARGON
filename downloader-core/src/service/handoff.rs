@@ -151,20 +151,27 @@ impl DownloaderService {
         };
 
         let mut error_message = if is_magnet {
-            if !state.settings.debrid_enabled
-                || state
-                    .settings
-                    .debrid_api_key
-                    .as_deref()
-                    .map(str::trim)
-                    .unwrap_or("")
-                    .is_empty()
+            #[cfg(target_os = "android")]
             {
-                Some(
-                    "تنزيل روابط التورنت وMagnet يتطلب تفعيل خدمة Real-Debrid في الإعدادات، أو استخدام رابط HTTP/HTTPS مباشر."
-                        .to_owned(),
-                )
-            } else {
+                if !state.settings.debrid_enabled
+                    || state
+                        .settings
+                        .debrid_api_key
+                        .as_deref()
+                        .map(str::trim)
+                        .unwrap_or("")
+                        .is_empty()
+                {
+                    Some(
+                        "تنزيل روابط التورنت وMagnet على Android يتطلب تفعيل خدمة Real-Debrid في الإعدادات، أو استخدام رابط HTTP/HTTPS مباشر."
+                            .to_owned(),
+                    )
+                } else {
+                    None
+                }
+            }
+            #[cfg(not(target_os = "android"))]
+            {
                 None
             }
         } else if !url_valid {
