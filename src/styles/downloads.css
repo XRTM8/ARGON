@@ -540,7 +540,7 @@
 }
 .list-column-head {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 175px 125px 88px;
+  grid-template-columns: minmax(0, 1fr) 170px 120px 88px;
   padding: 11px 16px;
   gap: 12px;
   background: var(--argon-sidebar);
@@ -611,7 +611,7 @@ input[type=checkbox] {
   box-shadow: var(--argon-control-shadow);
   font-size: 10px;
   font-weight: 700;
-  font-family: monospace;
+  font-family: var(--font-mono);
   letter-spacing: 0.4px;
   text-transform: uppercase;
 }
@@ -659,7 +659,7 @@ input[type=checkbox] {
   border: 1px solid var(--argon-border);
   font-size: 10px;
   font-weight: 600;
-  font-family: monospace;
+  font-family: var(--font-mono);
   color: var(--argon-muted);
 }
 .queue-pill.is-torrent {
@@ -707,7 +707,7 @@ input[type=checkbox] {
   font-size: 11px;
   color: var(--argon-muted);
   width: fit-content;
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
 }
 .download-rate {
@@ -716,37 +716,36 @@ input[type=checkbox] {
   text-align: start;
   font-variant-numeric: tabular-nums;
 }
-.compact-rate { display: none; color: var(--argon-text); font-size: 11px; font-family: monospace; }
+.compact-rate { display: none; color: var(--argon-text); font-size: 11px; font-family: var(--font-mono); }
 .download-rate strong {
   font-size: 13px;
   font-weight: 700;
   color: var(--argon-bright);
-  font-family: monospace;
+  font-family: var(--font-mono);
   letter-spacing: -0.3px;
 }
-.download-rate > span { font-size: 10.5px; color: var(--argon-subtle); font-family: monospace; }
+.download-rate > span { font-size: 10.5px; color: var(--argon-subtle); font-family: var(--font-mono); }
 .row-actions { display: flex; justify-content: flex-end; gap: 3px; }
 .row-progress {
-  height: 4px;
-  background: var(--argon-chip-bg);
-  margin-inline: 80px 16px;
-  border-radius: 9999px;
+  height: 2.5px;
+  background: transparent;
+  margin-inline: 0;
+  border-radius: 0;
   overflow: hidden;
 }
 .row-progress > span {
   display: block;
   width: 100%;
   height: 100%;
-  border-radius: 9999px;
-  background: linear-gradient(90deg, #72142B 0%, #9E1B42 55%, #E02447 100%);
-  box-shadow: 0 0 10px rgba(224, 36, 71, 0.45);
+  border-radius: 0;
+  background: var(--argon-accent);
   transform-origin: left center;
   will-change: transform;
   transition: transform .12s linear;
 }
 :dir(rtl) .row-progress > span {
   transform-origin: right center;
-  background: linear-gradient(-90deg, #72142B 0%, #9E1B42 55%, #E02447 100%);
+  background: var(--argon-accent);
 }
 .download-row[data-status=paused] .row-progress > span {
   background: linear-gradient(90deg, #D97706 0%, #F59E0B 100%);

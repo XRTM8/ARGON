@@ -8,7 +8,7 @@ import { ArgonMark } from './ArgonMark';
 import type { DownloadStats } from '../types/downloader';
 
 export type MainViewTab = 'downloads' | 'sharing' | 'clipboard' | 'history' | 'browser' | 'settings';
-export const CURRENT_VERSION = '3.1.2';
+export const CURRENT_VERSION = '3.1.3';
 
 interface Props {
   lang: 'ar' | 'en';
@@ -98,9 +98,6 @@ export function Header({ lang, activeTab, onTabChange, stats, runtime }: Props) 
               error: ar ? 'متوقف' : 'Offline'
             })[runtime]}
           </span>
-        </div>
-        <div className="version-tag" dir="ltr">
-          <span>v{CURRENT_VERSION}</span>
         </div>
       </div>
     </aside>

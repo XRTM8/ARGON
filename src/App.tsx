@@ -327,22 +327,24 @@ export function App() {
               <span className="brand-title">{ar ? 'آرغون' : 'ARGON'}</span>
             </div>
             <div className="breadcrumb">
-              <span>{ar ? 'آرغون' : 'ARGON'}</span>
-              <span>/</span>
               <strong>{viewNames[activeView]}</strong>
             </div>
           </div>
 
           <div className="topbar-actions">
-            {stats.currentTotalSpeed > 0 && (
-              <div className="topbar-sparkline-pill" dir="ltr">
-                <ThroughputSparkline history={speedHistory} width={56} height={18} />
-                <span className="download-speed">
-                  <ArrowDownToLine size={13} />
-                  {formatSpeed(stats.currentTotalSpeed)}
-                </span>
-              </div>
-            )}
+            <div className="topbar-sparkline-pill" dir="ltr" title={ar ? 'مراقب الأداء الحي' : 'Live throughput HUD'}>
+              <span className={`hud-dot ${stats.activeCount > 0 ? 'is-active' : ''}`} />
+              {stats.currentTotalSpeed > 0 && (
+                <ThroughputSparkline history={speedHistory} width={48} height={16} />
+              )}
+              <span className="download-speed">
+                <ArrowDownToLine size={12} />
+                {formatSpeed(stats.currentTotalSpeed)}
+              </span>
+              {stats.activeCount > 0 && (
+                <span className="hud-count">{stats.activeCount}</span>
+              )}
+            </div>
 
             <button
               type="button"
