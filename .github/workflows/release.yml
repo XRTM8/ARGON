@@ -151,18 +151,29 @@ jobs:
           echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
           echo "$(dirname "$SDKM")" >> "$GITHUB_PATH"
           yes | "$SDKM" --licenses >/dev/null || true
-          "$SDKM" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018"
+          "$SDKM" "platforms;android-35" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018"
       - uses: dtolnay/rust-toolchain@stable
         with:
           targets: aarch64-linux-android
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
-            src-tauri -> target
+            mobile-core -> target
             downloader-core -> target
             flow-core -> target
-      - run: npm ci
-      - run: npm run build
+      - name: Install cargo-ndk
+        shell: bash
+        run: cargo install cargo-ndk --locked
+      - name: Build Rust mobile-core and UniFFI bindings
+        shell: bash
+        env:
+          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+        run: |
+          set -euo pipefail
+          cd mobile-core
+          cargo ndk -t arm64-v8a -o ../android/app/src/main/jniLibs build --release
+          cargo build
+          cargo run --bin uniffi-bindgen -- generate --library target/debug/libargon_mobile_core.so --language kotlin --out-dir ../android/app/src/main/java
       - name: Decode persistent Android keystore
         shell: bash
         env:
@@ -171,13 +182,21 @@ jobs:
           echo "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/argon-release.keystore"
           test -s "$RUNNER_TEMP/argon-release.keystore"
       - name: Build signed Android arm64 APK
+        shell: bash
         env:
-          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
+          VERSION: ${{ needs.verify.outputs.version }}
           ARGON_ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/argon-release.keystore
           ARGON_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ARGON_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ARGON_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
-        run: npm run tauri:android:build -- --target aarch64 --ci
+        run: |
+          set -euo pipefail
+          IFS='.' read -r maj min pat <<< "${VERSION%%-*}"
+          export ARGON_ANDROID_VERSION_NAME="$VERSION"
+          export ARGON_ANDROID_VERSION_CODE=$((maj * 1000000 + min * 10000 + pat * 100))
+          chmod +x android/gradlew
+          cd android
+          ./gradlew assembleRelease --no-daemon
       - name: Clean keystore from runner temp
         if: always()
         run: rm -f "$RUNNER_TEMP/argon-release.keystore"
@@ -187,7 +206,7 @@ jobs:
           VERSION: ${{ needs.verify.outputs.version }}
         run: |
           set -euo pipefail
-          mapfile -t apks < <(find src-tauri/gen/android/app/build/outputs/apk -type f -name '*.apk' ! -name '*unsigned*' | sort)
+          mapfile -t apks < <(find android/app/build/outputs/apk/release -type f -name '*.apk' ! -name '*unsigned*' | sort)
           if [[ "${#apks[@]}" -ne 1 ]]; then
             echo "::error::Expected exactly one signed APK, found ${#apks[@]}: ${apks[*]}"
             exit 1

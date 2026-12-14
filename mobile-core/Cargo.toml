@@ -1,0 +1,22 @@
+[package]
+name = "argon-mobile-core"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+publish = false
+
+[lib]
+name = "argon_mobile_core"
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+argon-downloader-core = { path = "../downloader-core" }
+argon-flow-core = { path = "../flow-core" }
+serde_json = "1.0"
+thiserror = "1.0"
+tokio = { version = "1", features = ["rt-multi-thread", "sync"] }
+uniffi = { version = "0.28", features = ["cli"] }
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"

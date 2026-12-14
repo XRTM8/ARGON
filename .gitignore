@@ -7,6 +7,10 @@ release/
 src-tauri/gen/android/**/jniLibs/
 src-tauri/gen/android/**/build/
 src-tauri/gen/android/.gradle/
+mobile-core/target/
+android/.gradle/
+android/app/build/
+android/app/src/main/jniLibs/
 *.key
 .DS_Store
 Thumbs.db
