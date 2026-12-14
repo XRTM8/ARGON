@@ -1,46 +1,67 @@
 package com.argon.mobile
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Send
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import com.argon.mobile.ui.components.ArgonTab
+import com.argon.mobile.ui.components.FloatingNavBar
+import com.argon.mobile.ui.theme.*
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         handleIncomingIntent(intent)
         setContent {
-            MaterialTheme(colorScheme = darkColorScheme()) {
-                ArgonHomeScreen()
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                ArgonTheme {
+                    ArgonAppShell()
+                }
             }
         }
     }
@@ -85,26 +106,23 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun ArgonHomeScreen() {
+fun ArgonAppShell() {
     val state by EngineHolder.uiState.collectAsState()
-    var selectedTab by remember { mutableIntStateOf(0) }
-    var showAddDialog by remember { mutableStateOf(false) }
-    var prefillUrl by remember { mutableStateOf("") }
+    var currentTab by remember { mutableStateOf(ArgonTab.DOWNLOADS) }
+    var urlInput by remember { mutableStateOf("") }
 
     LaunchedEffect(state.pendingSharedUrl) {
         state.pendingSharedUrl?.let { url ->
-            prefillUrl = url
-            selectedTab = 0
-            showAddDialog = true
+            urlInput = url
+            currentTab = ArgonTab.DOWNLOADS
             EngineHolder.setPendingSharedUrl(null)
         }
     }
 
     LaunchedEffect(state.pendingSharedFiles) {
         if (state.pendingSharedFiles.isNotEmpty()) {
-            selectedTab = 1
+            currentTab = ArgonTab.FLOW
         }
     }
 
@@ -125,195 +143,419 @@ fun ArgonHomeScreen() {
         }
     }
 
-    Scaffold(
-        topBar = {
-            TopAppBar(
-                title = {
-                    Column {
-                        Text("ARGON", fontWeight = FontWeight.Bold)
-                        Text(
-                            if (state.initialized) "v3.1.4 • Rust Core Active" else "Starting engine...",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                    }
+    Surface(
+        color = ArgonBackground,
+        modifier = Modifier.fillMaxSize()
+    ) {
+        Box(modifier = Modifier.fillMaxSize()) {
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .statusBarsPadding()
+                    .padding(horizontal = 16.dp)
+            ) {
+                CompactHeader(
+                    initialized = state.initialized,
+                    tab = currentTab
+                )
+
+                state.error?.let { err ->
+                    StatusBanner(
+                        text = err,
+                        isError = true,
+                        onDismiss = { EngineHolder.clearMessages() }
+                    )
                 }
+                state.infoMessage?.let { info ->
+                    StatusBanner(
+                        text = info,
+                        isError = false,
+                        onDismiss = { EngineHolder.clearMessages() }
+                    )
+                }
+
+                when (currentTab) {
+                    ArgonTab.DOWNLOADS -> DownloadsScreen(
+                        items = state.downloads,
+                        urlInput = urlInput,
+                        onUrlChange = { urlInput = it },
+                        onStartDownload = { url ->
+                            EngineHolder.addDownload(url)
+                            urlInput = ""
+                        }
+                    )
+                    ArgonTab.FLOW -> FlowScreen(state = state)
+                    ArgonTab.SETTINGS -> SettingsScreen(state = state)
+                }
+            }
+
+            FloatingNavBar(
+                currentTab = currentTab,
+                flowBadgeCount = state.flowPairings.size + state.flowIncoming.size,
+                onSelectTab = { currentTab = it }
             )
-        },
-        floatingActionButton = {
-            if (selectedTab == 0 && state.initialized) {
-                FloatingActionButton(onClick = {
-                    prefillUrl = ""
-                    showAddDialog = true
-                }) {
-                    Icon(Icons.Default.Add, contentDescription = "Add Download")
-                }
-            }
-        },
-        bottomBar = {
-            NavigationBar {
-                NavigationBarItem(
-                    selected = selectedTab == 0,
-                    onClick = { selectedTab = 0 },
-                    icon = { Icon(Icons.Default.Download, contentDescription = null) },
-                    label = { Text("Downloads") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 1,
-                    onClick = { selectedTab = 1 },
-                    icon = { Icon(Icons.Default.Share, contentDescription = null) },
-                    label = { Text("Flow v2") }
-                )
-                NavigationBarItem(
-                    selected = selectedTab == 2,
-                    onClick = { selectedTab = 2 },
-                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                    label = { Text("Settings") }
-                )
-            }
         }
-    ) { padding ->
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .padding(horizontal = 16.dp)
-        ) {
-            state.error?.let { err ->
-                BannerCard(
-                    text = err,
-                    isError = true,
-                    onDismiss = { EngineHolder.clearMessages() }
-                )
-            }
-            state.infoMessage?.let { info ->
-                BannerCard(
-                    text = info,
-                    isError = false,
-                    onDismiss = { EngineHolder.clearMessages() }
-                )
-            }
-
-            when (selectedTab) {
-                0 -> DownloadsTab(state.downloads)
-                1 -> FlowTab(state)
-                2 -> SettingsTab(state)
-            }
-        }
-    }
-
-    if (showAddDialog) {
-        AddDownloadDialog(
-            initialUrl = prefillUrl,
-            onDismiss = { showAddDialog = false },
-            onConfirm = { url, name ->
-                EngineHolder.addDownload(url, name)
-                showAddDialog = false
-            }
-        )
     }
 }
 
 @Composable
-private fun BannerCard(text: String, isError: Boolean, onDismiss: () -> Unit) {
-    Card(
-        colors = CardDefaults.cardColors(
-            containerColor = if (isError) {
-                MaterialTheme.colorScheme.errorContainer
-            } else {
-                MaterialTheme.colorScheme.secondaryContainer
-            }
-        ),
+private fun CompactHeader(initialized: Boolean, tab: ArgonTab) {
+    val subtitle = when (tab) {
+        ArgonTab.DOWNLOADS -> "مدير التنزيلات"
+        ArgonTab.FLOW -> "المشاركة المحلية المشفرة"
+        ArgonTab.SETTINGS -> "إعدادات النظام"
+    }
+    Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(vertical = 6.dp)
+            .padding(top = 12.dp, bottom = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Column {
+            Text(
+                text = "ARGON",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = ArgonTextPrimary
+            )
+            Text(
+                text = subtitle,
+                style = MaterialTheme.typography.bodySmall,
+                color = ArgonTextSecondary
+            )
+        }
+
+        Surface(
+            color = ArgonSurface,
+            shape = RoundedCornerShape(20.dp),
+            border = BorderStroke(1.dp, ArgonBorder)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(if (initialized) ArgonSuccess else ArgonTextSecondary)
+                )
+                Text(
+                    text = if (initialized) "v3.1.5" else "جاري التشغيل",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ArgonTextPrimary
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun StatusBanner(text: String, isError: Boolean, onDismiss: () -> Unit) {
+    Surface(
+        color = ArgonSurface,
+        shape = RoundedCornerShape(14.dp),
+        border = BorderStroke(1.dp, if (isError) ArgonError.copy(alpha = 0.6f) else ArgonBorder),
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 8.dp)
     ) {
         Row(
-            modifier = Modifier.padding(12.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                text,
+                text = text,
                 modifier = Modifier.weight(1f),
-                color = if (isError) {
-                    MaterialTheme.colorScheme.onErrorContainer
-                } else {
-                    MaterialTheme.colorScheme.onSecondaryContainer
-                },
-                style = MaterialTheme.typography.bodySmall
+                style = MaterialTheme.typography.bodySmall,
+                color = if (isError) ArgonError else ArgonTextPrimary
             )
             TextButton(onClick = onDismiss) {
-                Text("OK")
+                Text("إغلاق", color = ArgonPrimary)
+            }
+        }
+    }
+}
+
+private enum class DownloadFilter(val label: String) {
+    ALL("الكل"),
+    ACTIVE("نشط"),
+    COMPLETED("مكتمل")
+}
+
+@Composable
+private fun DownloadsScreen(
+    items: List<DownloadItem>,
+    urlInput: String,
+    onUrlChange: (String) -> Unit,
+    onStartDownload: (String) -> Unit
+) {
+    val context = LocalContext.current
+    var searchQuery by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf(DownloadFilter.ALL) }
+
+    val filtered = remember(items, searchQuery, filter) {
+        items.filter { item ->
+            val matchesFilter = when (filter) {
+                DownloadFilter.ALL -> true
+                DownloadFilter.ACTIVE -> !item.status.equals("Completed", ignoreCase = true)
+                DownloadFilter.COMPLETED -> item.status.equals("Completed", ignoreCase = true)
+            }
+            val matchesQuery = searchQuery.isBlank() ||
+                item.filename.contains(searchQuery, ignoreCase = true) ||
+                item.url.contains(searchQuery, ignoreCase = true)
+            matchesFilter && matchesQuery
+        }
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 4.dp, bottom = 104.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        item {
+            Surface(
+                color = ArgonSurface,
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, ArgonBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(14.dp)) {
+                    OutlinedTextField(
+                        value = urlInput,
+                        onValueChange = onUrlChange,
+                        placeholder = {
+                            Text("ألصق رابط التنزيل المباشر هنا...", color = ArgonTextSecondary)
+                        },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = ArgonPrimary,
+                            unfocusedBorderColor = ArgonBorder,
+                            focusedContainerColor = ArgonSurfaceVariant,
+                            unfocusedContainerColor = ArgonSurfaceVariant,
+                            focusedTextColor = ArgonTextPrimary,
+                            unfocusedTextColor = ArgonTextPrimary
+                        ),
+                        trailingIcon = {
+                            IconButton(onClick = {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                val clip = cm.primaryClip?.getItemAt(0)?.text?.toString()?.trim()
+                                if (!clip.isNullOrBlank()) {
+                                    onUrlChange(clip)
+                                }
+                            }) {
+                                Icon(
+                                    Icons.Default.ContentPaste,
+                                    contentDescription = "لصق",
+                                    tint = ArgonTextSecondary
+                                )
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Spacer(Modifier.height(10.dp))
+
+                    Button(
+                        enabled = urlInput.isNotBlank(),
+                        onClick = { onStartDownload(urlInput) },
+                        shape = RoundedCornerShape(14.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ArgonPrimary,
+                            contentColor = ArgonOnPrimary,
+                            disabledContainerColor = ArgonSurfaceVariant,
+                            disabledContentColor = ArgonTextSecondary
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(46.dp)
+                    ) {
+                        Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(8.dp))
+                        Text("بدء التنزيل", fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+
+        item {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                DownloadFilter.entries.forEach { entry ->
+                    val selected = filter == entry
+                    Surface(
+                        color = if (selected) ArgonPrimary else ArgonSurface,
+                        shape = RoundedCornerShape(20.dp),
+                        border = BorderStroke(1.dp, if (selected) ArgonPrimary else ArgonBorder),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(20.dp))
+                            .clickable { filter = entry }
+                    ) {
+                        Text(
+                            text = entry.label,
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (selected) ArgonOnPrimary else ArgonTextSecondary,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+        }
+
+        if (items.isNotEmpty()) {
+            item {
+                OutlinedTextField(
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
+                    placeholder = { Text("بحث في التنزيلات...", color = ArgonTextSecondary) },
+                    leadingIcon = {
+                        Icon(Icons.Default.Search, contentDescription = null, tint = ArgonTextSecondary)
+                    },
+                    singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = ArgonBorder,
+                        unfocusedBorderColor = ArgonBorder,
+                        focusedContainerColor = ArgonSurface,
+                        unfocusedContainerColor = ArgonSurface,
+                        focusedTextColor = ArgonTextPrimary,
+                        unfocusedTextColor = ArgonTextPrimary
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        }
+
+        if (filtered.isEmpty()) {
+            item {
+                Surface(
+                    color = ArgonSurface,
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, ArgonBorder),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 36.dp, horizontal = 16.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = if (items.isEmpty()) "لا توجد تنزيلات حالياً" else "لا توجد نتائج مطابقة",
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = ArgonTextSecondary
+                        )
+                    }
+                }
+            }
+        } else {
+            items(filtered, key = { it.id }) { item ->
+                DownloadItemCard(item)
             }
         }
     }
 }
 
 @Composable
-private fun DownloadsTab(items: List<DownloadItem>) {
-    if (items.isEmpty()) {
-        Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-            Text(
-                "No downloads yet. Tap + or share a URL from your browser.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-        return
-    }
-    LazyColumn(
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-        contentPadding = PaddingValues(vertical = 12.dp)
+private fun DownloadItemCard(item: DownloadItem) {
+    val ext = item.filename.substringAfterLast('.', "FILE").uppercase().take(4)
+    val isDownloading = item.status.equals("Downloading", ignoreCase = true)
+    val isCompleted = item.status.equals("Completed", ignoreCase = true)
+
+    Surface(
+        color = ArgonSurface,
+        shape = RoundedCornerShape(18.dp),
+        border = BorderStroke(1.dp, ArgonBorder),
+        modifier = Modifier.fillMaxWidth()
     ) {
-        items(items, key = { it.id }) { item ->
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(modifier = Modifier.padding(14.dp)) {
+        Column(modifier = Modifier.padding(14.dp)) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                Surface(
+                    color = ArgonSurfaceVariant,
+                    shape = RoundedCornerShape(10.dp),
+                    border = BorderStroke(1.dp, ArgonBorder)
+                ) {
                     Text(
-                        item.filename,
-                        style = MaterialTheme.typography.titleMedium,
+                        text = ext,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontWeight = FontWeight.Bold,
+                        color = if (isCompleted) ArgonSuccess else ArgonPrimary,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp)
+                    )
+                }
+
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = item.filename,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = ArgonTextPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    Spacer(Modifier.height(4.dp))
-                    val speedText = if (item.speedBytesPerSec > 0) {
+                    Spacer(Modifier.height(2.dp))
+                    val speedStr = if (item.speedBytesPerSec > 0) {
                         " • ${formatBytes(item.speedBytesPerSec.toLong())}/s"
                     } else ""
                     Text(
-                        "${item.status} • ${formatBytes(item.downloadedBytes)} / ${formatBytes(item.totalBytes)}$speedText",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = "${statusLabel(item.status)} • ${formatBytes(item.downloadedBytes)} / ${formatBytes(item.totalBytes)}$speedStr",
+                        style = TextStyle(
+                            fontSize = MaterialTheme.typography.bodySmall.fontSize,
+                            fontFeatureSettings = "tnum"
+                        ),
+                        color = ArgonTextSecondary
                     )
-                    item.exportedPath?.let { exported ->
+                    item.exportedPath?.let { path ->
                         Text(
-                            "Saved: $exported",
+                            text = path,
                             style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary
+                            color = ArgonSuccess,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
-                    if (item.totalBytes > 0 && !item.status.equals("Completed", ignoreCase = true)) {
-                        Spacer(Modifier.height(8.dp))
-                        val progress = (item.downloadedBytes.toFloat() / item.totalBytes.toFloat()).coerceIn(0f, 1f)
-                        LinearProgressIndicator(
-                            progress = { progress },
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                }
+            }
+
+            if (item.totalBytes > 0 && !isCompleted) {
+                Spacer(Modifier.height(10.dp))
+                val progress = (item.downloadedBytes.toFloat() / item.totalBytes.toFloat()).coerceIn(0f, 1f)
+                LinearProgressIndicator(
+                    progress = { progress },
+                    color = ArgonPrimary,
+                    trackColor = ArgonSurfaceVariant,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(2.dp)
+                        .clip(RoundedCornerShape(1.dp))
+                )
+            }
+
+            Spacer(Modifier.height(8.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.End
+            ) {
+                if (isDownloading) {
+                    IconButton(onClick = { EngineHolder.pauseDownload(item.id) }) {
+                        Icon(Icons.Default.Pause, contentDescription = "إيقاف مؤقت", tint = ArgonPrimary)
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.End
-                    ) {
-                        if (item.status.equals("Downloading", ignoreCase = true)) {
-                            IconButton(onClick = { EngineHolder.pauseDownload(item.id) }) {
-                                Icon(Icons.Default.Pause, contentDescription = "Pause")
-                            }
-                        } else if (!item.status.equals("Completed", ignoreCase = true)) {
-                            IconButton(onClick = { EngineHolder.resumeDownload(item.id) }) {
-                                Icon(Icons.Default.PlayArrow, contentDescription = "Resume")
-                            }
-                        }
-                        IconButton(onClick = { EngineHolder.removeDownload(item.id) }) {
-                            Icon(Icons.Default.Delete, contentDescription = "Delete")
-                        }
+                } else if (!isCompleted) {
+                    IconButton(onClick = { EngineHolder.resumeDownload(item.id) }) {
+                        Icon(Icons.Default.PlayArrow, contentDescription = "استئناف", tint = ArgonPrimary)
                     }
+                }
+                IconButton(onClick = { EngineHolder.removeDownload(item.id) }) {
+                    Icon(Icons.Default.Delete, contentDescription = "حذف", tint = ArgonTextSecondary)
                 }
             }
         }
@@ -321,7 +563,7 @@ private fun DownloadsTab(items: List<DownloadItem>) {
 }
 
 @Composable
-private fun FlowTab(state: EngineUiState) {
+private fun FlowScreen(state: EngineUiState) {
     var addressInput by remember { mutableStateOf("") }
     var targetPeerForText by remember { mutableStateOf<FlowPeerItem?>(null) }
     var pendingFilePeerId by remember { mutableStateOf<String?>(null) }
@@ -338,11 +580,16 @@ private fun FlowTab(state: EngineUiState) {
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(vertical = 12.dp),
+        contentPadding = PaddingValues(top = 4.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Surface(
+                color = ArgonSurface,
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(1.dp, ArgonBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -350,16 +597,28 @@ private fun FlowTab(state: EngineUiState) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("argon-flow/2", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            if (state.flowEnabled) "Active on LAN (${state.deviceName})" else "Disabled",
+                            text = "argon-flow/2",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                            color = ArgonTextPrimary
+                        )
+                        Text(
+                            text = if (state.flowEnabled) "نشط على الشبكة (${state.deviceName})" else "معطل — فعّله للاكتشاف والاستقبال",
                             style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                            color = if (state.flowEnabled) ArgonSuccess else ArgonTextSecondary
                         )
                     }
                     Switch(
                         checked = state.flowEnabled,
-                        onCheckedChange = { EngineHolder.toggleFlow(it) }
+                        onCheckedChange = { EngineHolder.toggleFlow(it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = ArgonOnPrimary,
+                            checkedTrackColor = ArgonPrimary,
+                            uncheckedThumbColor = ArgonTextSecondary,
+                            uncheckedTrackColor = ArgonSurfaceVariant,
+                            uncheckedBorderColor = ArgonBorder
+                        )
                     )
                 }
             }
@@ -367,20 +626,22 @@ private fun FlowTab(state: EngineUiState) {
 
         if (state.pendingSharedFiles.isNotEmpty()) {
             item {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer
-                    ),
+                Surface(
+                    color = ArgonSurfaceVariant,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, ArgonPrimary.copy(alpha = 0.4f)),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(14.dp)) {
                         Text(
-                            "${state.pendingSharedFiles.size} file(s) ready to share",
-                            style = MaterialTheme.typography.titleSmall
+                            text = "${state.pendingSharedFiles.size} ملف جاهز للإرسال",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = ArgonPrimary
                         )
                         Text(
-                            "Enable Flow v2 and tap 'Send Queued' on a trusted device below.",
-                            style = MaterialTheme.typography.bodySmall
+                            text = "فعّل المشاركة واختر \"إرسال المنتظر\" على جهاز موثوق.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ArgonTextSecondary
                         )
                     }
                 }
@@ -388,21 +649,36 @@ private fun FlowTab(state: EngineUiState) {
         }
 
         items(state.flowPairings, key = { "pair_${it.id}" }) { pairing ->
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer
-                ),
+            Surface(
+                color = ArgonSurface,
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, ArgonPrimary),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    Text("Pairing Request: ${pairing.peerName}", fontWeight = FontWeight.Bold)
-                    Text("Compare 6-digit code: ${pairing.code}", style = MaterialTheme.typography.titleLarge)
+                    Text("طلب اقتران: ${pairing.peerName}", fontWeight = FontWeight.SemiBold, color = ArgonTextPrimary)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        text = pairing.code,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = ArgonPrimary
+                    )
+                    Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { EngineHolder.confirmPairing(pairing.id, true) }) {
-                            Text("Confirm")
+                        Button(
+                            onClick = { EngineHolder.confirmPairing(pairing.id, true) },
+                            colors = ButtonDefaults.buttonColors(containerColor = ArgonPrimary, contentColor = ArgonOnPrimary),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("تأكيد")
                         }
-                        OutlinedButton(onClick = { EngineHolder.confirmPairing(pairing.id, false) }) {
-                            Text("Reject")
+                        OutlinedButton(
+                            onClick = { EngineHolder.confirmPairing(pairing.id, false) },
+                            border = BorderStroke(1.dp, ArgonBorder),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("رفض", color = ArgonTextSecondary)
                         }
                     }
                 }
@@ -410,22 +686,30 @@ private fun FlowTab(state: EngineUiState) {
         }
 
         items(state.flowIncoming, key = { "inc_${it.id}" }) { inc ->
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer
-                ),
+            Surface(
+                color = ArgonSurface,
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, ArgonPrimary),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    Text("Incoming ${inc.kind} from ${inc.peerName}", fontWeight = FontWeight.Bold)
-                    Text("${inc.name} (${formatBytes(inc.size)})")
-                    Spacer(Modifier.height(6.dp))
+                    Text("وارد من ${inc.peerName}", fontWeight = FontWeight.SemiBold, color = ArgonTextPrimary)
+                    Text("${inc.name} (${formatBytes(inc.size)})", color = ArgonTextSecondary, style = MaterialTheme.typography.bodySmall)
+                    Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { EngineHolder.respondIncoming(inc.id, true) }) {
-                            Text("Accept")
+                        Button(
+                            onClick = { EngineHolder.respondIncoming(inc.id, true) },
+                            colors = ButtonDefaults.buttonColors(containerColor = ArgonPrimary, contentColor = ArgonOnPrimary),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("قبول")
                         }
-                        OutlinedButton(onClick = { EngineHolder.respondIncoming(inc.id, false) }) {
-                            Text("Decline")
+                        OutlinedButton(
+                            onClick = { EngineHolder.respondIncoming(inc.id, false) },
+                            border = BorderStroke(1.dp, ArgonBorder),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("رفض", color = ArgonTextSecondary)
                         }
                     }
                 }
@@ -441,8 +725,17 @@ private fun FlowTab(state: EngineUiState) {
                 OutlinedTextField(
                     value = addressInput,
                     onValueChange = { addressInput = it },
-                    label = { Text("Connect IP:Port") },
+                    placeholder = { Text("اتصال مباشر IP:Port", color = ArgonTextSecondary) },
                     singleLine = true,
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = ArgonPrimary,
+                        unfocusedBorderColor = ArgonBorder,
+                        focusedContainerColor = ArgonSurface,
+                        unfocusedContainerColor = ArgonSurface,
+                        focusedTextColor = ArgonTextPrimary,
+                        unfocusedTextColor = ArgonTextPrimary
+                    ),
                     modifier = Modifier.weight(1f)
                 )
                 Button(
@@ -450,66 +743,105 @@ private fun FlowTab(state: EngineUiState) {
                     onClick = {
                         EngineHolder.connectFlowPeer(addressInput)
                         addressInput = ""
-                    }
+                    },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ArgonPrimary,
+                        contentColor = ArgonOnPrimary,
+                        disabledContainerColor = ArgonSurfaceVariant,
+                        disabledContentColor = ArgonTextSecondary
+                    ),
+                    modifier = Modifier.height(52.dp)
                 ) {
-                    Text("Connect")
+                    Text("اتصال")
                 }
             }
         }
 
         if (state.flowPeers.isNotEmpty()) {
             item {
-                Text("Devices", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "الأجهزة",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = ArgonTextSecondary,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
             }
         }
 
         items(state.flowPeers, key = { it.id }) { peer ->
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Surface(
+                color = ArgonSurface,
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, ArgonBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Column(modifier = Modifier.padding(14.dp)) {
-                    Text(peer.name, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "${peer.address} • ${if (peer.trusted) "Trusted" else "Untrusted"} • ${if (peer.online) "Online" else "Offline"}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Spacer(Modifier.height(8.dp))
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(peer.name, style = MaterialTheme.typography.titleMedium, color = ArgonTextPrimary)
+                            Text(
+                                "${peer.address} • ${if (peer.trusted) "موثوق" else "غير مقترن"} • ${if (peer.online) "متصل" else "غير متصل"}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (peer.online) ArgonSuccess else ArgonTextSecondary
+                            )
+                        }
+                        if (peer.trusted) {
+                            TextButton(onClick = { EngineHolder.revokePeer(peer.id) }) {
+                                Text("إلغاء الثقة", color = ArgonError, style = MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+
+                    Spacer(Modifier.height(10.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (!peer.trusted) {
                             Button(
                                 enabled = state.flowEnabled && peer.online,
-                                onClick = { EngineHolder.pairPeer(peer.id) }
+                                onClick = { EngineHolder.pairPeer(peer.id) },
+                                colors = ButtonDefaults.buttonColors(containerColor = ArgonPrimary, contentColor = ArgonOnPrimary),
+                                shape = RoundedCornerShape(12.dp)
                             ) {
-                                Text("Pair")
+                                Text("اقتران")
                             }
                         } else {
                             if (state.pendingSharedFiles.isNotEmpty()) {
                                 Button(
                                     enabled = state.flowEnabled && peer.online,
-                                    onClick = {
-                                        EngineHolder.sendFilesFromUris(peer.id, state.pendingSharedFiles)
-                                    }
+                                    onClick = { EngineHolder.sendFilesFromUris(peer.id, state.pendingSharedFiles) },
+                                    colors = ButtonDefaults.buttonColors(containerColor = ArgonPrimary, contentColor = ArgonOnPrimary),
+                                    shape = RoundedCornerShape(12.dp)
                                 ) {
-                                    Text("Send Queued")
+                                    Text("إرسال المنتظر")
                                 }
                             }
-                            OutlinedButton(
+                            Button(
                                 enabled = state.flowEnabled && peer.online,
                                 onClick = {
                                     pendingFilePeerId = peer.id
                                     filePicker.launch(arrayOf("*/*"))
-                                }
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = ArgonPrimary, contentColor = ArgonOnPrimary),
+                                shape = RoundedCornerShape(12.dp)
                             ) {
                                 Icon(Icons.Default.AttachFile, contentDescription = null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Files")
+                                Text("ملفات")
                             }
                             OutlinedButton(
                                 enabled = state.flowEnabled && peer.online,
-                                onClick = { targetPeerForText = peer }
+                                onClick = { targetPeerForText = peer },
+                                border = BorderStroke(1.dp, ArgonBorder),
+                                shape = RoundedCornerShape(12.dp)
                             ) {
-                                Icon(Icons.Default.Send, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Icon(
+                                    Icons.AutoMirrored.Filled.Send,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(16.dp),
+                                    tint = ArgonPrimary
+                                )
                                 Spacer(Modifier.width(4.dp))
-                                Text("Text")
+                                Text("نص", color = ArgonPrimary)
                             }
                         }
                     }
@@ -519,33 +851,47 @@ private fun FlowTab(state: EngineUiState) {
 
         if (state.flowTransfers.isNotEmpty()) {
             item {
-                Text("Transfers", style = MaterialTheme.typography.titleSmall)
+                Text(
+                    "عمليات النقل",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = ArgonTextSecondary,
+                    modifier = Modifier.padding(top = 4.dp)
+                )
             }
         }
 
         items(state.flowTransfers, key = { "tr_${it.id}" }) { tr ->
-            Card(modifier = Modifier.fillMaxWidth()) {
+            Surface(
+                color = ArgonSurface,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, ArgonBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 Column(modifier = Modifier.padding(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(tr.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(tr.name, maxLines = 1, overflow = TextOverflow.Ellipsis, color = ArgonTextPrimary)
                             Text(
                                 "${tr.direction} • ${tr.peerName} • ${tr.status}",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                color = ArgonTextSecondary
                             )
                         }
                         if (tr.status == "active" || tr.status == "pending") {
                             IconButton(onClick = { EngineHolder.cancelFlowTransfer(tr.id) }) {
-                                Icon(Icons.Default.Close, contentDescription = "Cancel")
+                                Icon(Icons.Default.Close, contentDescription = "إلغاء", tint = ArgonTextSecondary)
                             }
                         }
                     }
                     if (tr.total > 0 && tr.status == "active") {
-                        Spacer(Modifier.height(6.dp))
+                        Spacer(Modifier.height(8.dp))
                         LinearProgressIndicator(
                             progress = { (tr.bytes.toFloat() / tr.total.toFloat()).coerceIn(0f, 1f) },
-                            modifier = Modifier.fillMaxWidth()
+                            color = ArgonPrimary,
+                            trackColor = ArgonSurfaceVariant,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(2.dp)
                         )
                     }
                 }
@@ -565,94 +911,135 @@ private fun FlowTab(state: EngineUiState) {
     }
 }
 
+@SuppressLint("BatteryLife")
 @Composable
-private fun SettingsTab(state: EngineUiState) {
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+private fun SettingsScreen(state: EngineUiState) {
+    val context = LocalContext.current
+    val pm = remember { context.getSystemService(Context.POWER_SERVICE) as PowerManager }
+    var ignoringBattery by remember {
+        mutableStateOf(pm.isIgnoringBatteryOptimizations(context.packageName))
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(top = 4.dp, bottom = 104.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp),
-                verticalAlignment = Alignment.CenterVertically
+        item {
+            Surface(
+                color = ArgonSurface,
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, ArgonBorder),
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Wi-Fi Only Mode", style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        "Block downloads and LAN sharing on cellular data",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("وضع Wi-Fi فقط", style = MaterialTheme.typography.titleSmall, color = ArgonTextPrimary)
+                        Text(
+                            "منع التنزيلات والمشاركة عبر بيانات الهاتف",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ArgonTextSecondary
+                        )
+                    }
+                    Switch(
+                        checked = state.wifiOnly,
+                        onCheckedChange = { EngineHolder.setWifiOnly(it) },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = ArgonOnPrimary,
+                            checkedTrackColor = ArgonPrimary,
+                            uncheckedThumbColor = ArgonTextSecondary,
+                            uncheckedTrackColor = ArgonSurfaceVariant,
+                            uncheckedBorderColor = ArgonBorder
+                        )
                     )
                 }
-                Switch(
-                    checked = state.wifiOnly,
-                    onCheckedChange = { EngineHolder.setWifiOnly(it) }
-                )
             }
         }
 
-        Card(modifier = Modifier.fillMaxWidth()) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("Device Name: ${state.deviceName}", style = MaterialTheme.typography.bodyMedium)
-                Text("Export Folder: Downloads/ARGON", style = MaterialTheme.typography.bodyMedium)
-                Text("Protocol: argon-flow/2", style = MaterialTheme.typography.bodyMedium)
-                Text("Version: 3.1.4 (Native Kotlin + Rust)", style = MaterialTheme.typography.bodySmall)
+        item {
+            Surface(
+                color = ArgonSurface,
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, ArgonBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp)) {
+                    Text("استثناء توفير طاقة البطارية", style = MaterialTheme.typography.titleSmall, color = ArgonTextPrimary)
+                    Spacer(Modifier.height(4.dp))
+                    Text(
+                        if (ignoringBattery) "مفعّل — التطبيق محمي من الإيقاف في الخلفية"
+                        else "موصى به لحماية التنزيلات الطويلة عند إطفاء الشاشة",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (ignoringBattery) ArgonSuccess else ArgonTextSecondary
+                    )
+                    if (!ignoringBattery) {
+                        Spacer(Modifier.height(10.dp))
+                        Button(
+                            onClick = {
+                                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                    data = Uri.parse("package:${context.packageName}")
+                                }
+                                runCatching { context.startActivity(intent) }
+                                ignoringBattery = pm.isIgnoringBatteryOptimizations(context.packageName)
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = ArgonPrimary, contentColor = ArgonOnPrimary),
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Text("تفعيل الاستثناء")
+                        }
+                    }
+                }
             }
         }
 
-        OutlinedButton(
-            onClick = { EngineHolder.clearCompletedDownloads() },
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text("Clear Completed Downloads")
+        item {
+            Surface(
+                color = ArgonSurface,
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, ArgonBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    InfoRow("اسم الجهاز", state.deviceName)
+                    InfoRow("مجلد الحفظ", "Downloads/ARGON")
+                    InfoRow("البروتوكول", "argon-flow/2")
+                    InfoRow("الإصدار", "3.1.5 (Kotlin + Rust)")
+                }
+            }
+        }
+
+        item {
+            OutlinedButton(
+                onClick = { EngineHolder.clearCompletedDownloads() },
+                border = BorderStroke(1.dp, ArgonBorder),
+                shape = RoundedCornerShape(14.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
+                Text("مسح التنزيلات المكتملة", color = ArgonTextPrimary)
+            }
         }
     }
 }
 
 @Composable
-private fun AddDownloadDialog(
-    initialUrl: String = "",
-    onDismiss: () -> Unit,
-    onConfirm: (String, String?) -> Unit
-) {
-    var url by remember { mutableStateOf(initialUrl) }
-    var filename by remember { mutableStateOf("") }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("New Download") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(
-                    value = url,
-                    onValueChange = { url = it },
-                    label = { Text("Direct URL (HTTP/HTTPS)") },
-                    singleLine = true
-                )
-                OutlinedTextField(
-                    value = filename,
-                    onValueChange = { filename = it },
-                    label = { Text("Filename (optional)") },
-                    singleLine = true
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                enabled = url.isNotBlank(),
-                onClick = { onConfirm(url, filename.takeIf { it.isNotBlank() }) }
-            ) {
-                Text("Start")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
-        }
-    )
+private fun InfoRow(label: String, value: String) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(label, style = MaterialTheme.typography.bodySmall, color = ArgonTextSecondary)
+        Text(value, style = MaterialTheme.typography.bodySmall, color = ArgonTextPrimary)
+    }
 }
 
 @Composable
@@ -664,25 +1051,45 @@ private fun SendTextDialog(
     var text by remember { mutableStateOf("") }
 
     AlertDialog(
+        containerColor = ArgonSurface,
         onDismissRequest = onDismiss,
-        title = { Text("Send Text to $peerName") },
+        title = { Text("إرسال نص إلى $peerName", color = ArgonTextPrimary) },
         text = {
             OutlinedTextField(
                 value = text,
                 onValueChange = { text = it },
-                label = { Text("Message") },
-                minLines = 3
+                label = { Text("الرسالة", color = ArgonTextSecondary) },
+                minLines = 3,
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = ArgonPrimary,
+                    unfocusedBorderColor = ArgonBorder,
+                    focusedTextColor = ArgonTextPrimary,
+                    unfocusedTextColor = ArgonTextPrimary
+                )
             )
         },
         confirmButton = {
-            Button(enabled = text.isNotBlank(), onClick = { onSend(text) }) {
-                Text("Send")
+            Button(
+                enabled = text.isNotBlank(),
+                onClick = { onSend(text) },
+                colors = ButtonDefaults.buttonColors(containerColor = ArgonPrimary, contentColor = ArgonOnPrimary)
+            ) {
+                Text("إرسال")
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text("إلغاء", color = ArgonTextSecondary) }
         }
     )
+}
+
+private fun statusLabel(status: String): String = when {
+    status.equals("Downloading", ignoreCase = true) -> "جاري التنزيل"
+    status.equals("Completed", ignoreCase = true) -> "مكتمل"
+    status.equals("Paused", ignoreCase = true) -> "متوقف مؤقتاً"
+    status.equals("Queued", ignoreCase = true) -> "في الطابور"
+    status.equals("Error", ignoreCase = true) -> "خطأ"
+    else -> status
 }
 
 private fun formatBytes(bytes: Long): String {

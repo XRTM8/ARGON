@@ -1,0 +1,137 @@
+package com.argon.mobile.ui.components
+
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import com.argon.mobile.ui.theme.ArgonBorder
+import com.argon.mobile.ui.theme.ArgonSurface
+
+enum class ArgonTab { DOWNLOADS, FLOW, SETTINGS }
+
+@Composable
+fun BoxScope.FloatingNavBar(
+    currentTab: ArgonTab,
+    flowBadgeCount: Int,
+    onSelectTab: (ArgonTab) -> Unit,
+) {
+    Surface(
+        color = ArgonSurface.copy(alpha = 0.96f),
+        shape = RoundedCornerShape(30.dp),
+        border = BorderStroke(1.dp, ArgonBorder),
+        shadowElevation = 8.dp,
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .navigationBarsPadding()
+            .padding(horizontal = 20.dp, vertical = 12.dp)
+            .fillMaxWidth()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 6.dp, vertical = 5.dp),
+            horizontalArrangement = Arrangement.SpaceEvenly,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            NavPillItem(
+                label = "التنزيلات",
+                icon = Icons.Default.Download,
+                selected = currentTab == ArgonTab.DOWNLOADS,
+                onClick = { onSelectTab(ArgonTab.DOWNLOADS) },
+                modifier = Modifier.weight(1f)
+            )
+            NavPillItem(
+                label = "المشاركة",
+                icon = Icons.Default.Share,
+                selected = currentTab == ArgonTab.FLOW,
+                showBadge = flowBadgeCount > 0,
+                onClick = { onSelectTab(ArgonTab.FLOW) },
+                modifier = Modifier.weight(1f)
+            )
+            NavPillItem(
+                label = "الإعدادات",
+                icon = Icons.Default.Settings,
+                selected = currentTab == ArgonTab.SETTINGS,
+                onClick = { onSelectTab(ArgonTab.SETTINGS) },
+                modifier = Modifier.weight(1f)
+            )
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun NavPillItem(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    showBadge: Boolean = false,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
+        shape = RoundedCornerShape(24.dp),
+        modifier = modifier
+            .clip(RoundedCornerShape(24.dp))
+            .combinedClickable(onClick = onClick)
+    ) {
+        Row(
+            modifier = Modifier.padding(vertical = 10.dp, horizontal = 8.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            BadgedBox(
+                badge = {
+                    if (showBadge) {
+                        Badge(
+                            containerColor = if (selected) MaterialTheme.colorScheme.onPrimary
+                            else MaterialTheme.colorScheme.primary
+                        )
+                    }
+                }
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = if (selected) MaterialTheme.colorScheme.onPrimary
+                    else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(19.dp)
+                )
+            }
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) MaterialTheme.colorScheme.onPrimary
+                else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(start = 6.dp)
+            )
+        }
+    }
+}

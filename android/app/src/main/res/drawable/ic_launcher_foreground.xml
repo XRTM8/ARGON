@@ -1,26 +1,20 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Sleek geometric A-frame / chevron -->
+    <!-- Subtle outer ring (ZOETX-inspired) -->
     <path
-        android:pathData="M54,23 L79,79 L68.5,79 L54,45.5 L39.5,79 L29,79 Z">
-        <aapt:attr name="android:fillColor">
-            <gradient
-                android:startX="32"
-                android:startY="23"
-                android:endX="76"
-                android:endY="79"
-                android:type="linear">
-                <item android:color="#00F0FF" android:offset="0.0" />
-                <item android:color="#2979FF" android:offset="1.0" />
-            </gradient>
-        </aapt:attr>
-    </path>
-    <!-- Inner downward transfer arrow -->
+        android:fillColor="#00000000"
+        android:strokeColor="#2A2A2A"
+        android:strokeWidth="2.2"
+        android:pathData="M54,22 A32,32 0 1,1 53.99,22 Z" />
+    <!-- Crisp monochrome A-frame -->
     <path
         android:fillColor="#FFFFFF"
-        android:pathData="M51.5,53 L56.5,53 L56.5,67 L62,67 L54,77 L46,67 L51.5,67 Z" />
+        android:pathData="M54,32 L73,73 L64.5,73 L54,49 L43.5,73 L35,73 Z" />
+    <!-- Inner downward transfer arrow -->
+    <path
+        android:fillColor="#E0E0E0"
+        android:pathData="M52,55 L56,55 L56,66 L60.5,66 L54,74 L47.5,66 L52,66 Z" />
 </vector>
