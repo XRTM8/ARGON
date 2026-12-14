@@ -1,6 +1,7 @@
 package com.argon.mobile
 
 import android.content.Context
+import android.content.Intent
 import android.content.SharedPreferences
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -9,7 +10,11 @@ import android.os.Build
 import android.util.Log
 import com.argon.mobile.network.NsdDiscoveryHelper
 import com.argon.mobile.service.ArgonTransferService
+import com.argon.mobile.storage.ExportedFile
 import com.argon.mobile.storage.MediaStoreExporter
+import com.argon.mobile.ui.AppLang
+import com.argon.mobile.update.AppUpdateInfo
+import com.argon.mobile.update.UpdateChecker
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,7 +36,7 @@ data class DownloadItem(
     val downloadedBytes: Long,
     val totalBytes: Long,
     val speedBytesPerSec: Double,
-    val exportedPath: String? = null,
+    val exported: ExportedFile? = null,
 )
 
 data class FlowPeerItem(
@@ -66,29 +71,61 @@ data class FlowTransferItem(
     val bytes: Long,
     val total: Long,
     val speed: Double,
+    val exported: ExportedFile? = null,
+)
+
+data class FlowClipboardItem(
+    val id: String,
+    val peerName: String,
+    val text: String,
+    val receivedAt: Long,
+)
+
+data class EngineSettingsUi(
+    val maxConcurrent: Int = 3,
+    val defaultSegments: Int = 8,
+    val globalSpeedLimitBytes: Long = 0L,
 )
 
 data class EngineUiState(
     val initialized: Boolean = false,
+    val appVersion: String = "3.2.0",
+    val lang: AppLang = AppLang.AR,
     val error: String? = null,
     val infoMessage: String? = null,
     val downloads: List<DownloadItem> = emptyList(),
     val flowEnabled: Boolean = false,
+    val flowPort: Int = 54127,
+    val flowAddresses: List<String> = emptyList(),
     val flowPeers: List<FlowPeerItem> = emptyList(),
     val flowPairings: List<FlowPairingItem> = emptyList(),
     val flowIncoming: List<FlowIncomingItem> = emptyList(),
     val flowTransfers: List<FlowTransferItem> = emptyList(),
+    val flowClipboard: List<FlowClipboardItem> = emptyList(),
     val wifiOnly: Boolean = false,
+    val customFolderUri: Uri? = null,
+    val engineSettings: EngineSettingsUi = EngineSettingsUi(),
     val deviceName: String = Build.MODEL ?: "Android",
     val pendingSharedUrl: String? = null,
     val pendingSharedFiles: List<Uri> = emptyList(),
+    val availableUpdate: AppUpdateInfo? = null,
+    val updateChecking: Boolean = false,
+    val updateCheckedOnce: Boolean = false,
+    val updateDownloading: Boolean = false,
+    val updateDownloadProgress: Int = 0,
 )
 
 object EngineHolder : MobileEventListener {
     private const val TAG = "ArgonEngine"
     private const val PREFS_NAME = "argon_mobile_prefs"
     private const val KEY_WIFI_ONLY = "wifi_only"
+    private const val KEY_LANG = "app_lang"
+    private const val KEY_CUSTOM_FOLDER = "custom_folder_uri"
     private const val KEY_EXPORTED_IDS = "exported_ids"
+    private const val KEY_EXPORTED_FLOW_IDS = "exported_flow_ids"
+    private const val KEY_LAST_UPDATE_CHECK = "last_update_check"
+    private const val KEY_IGNORED_UPDATE_VERSION = "ignored_update_version"
+    private const val UPDATE_CHECK_INTERVAL_MS = 12L * 60L * 60L * 1000L
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -98,7 +135,8 @@ object EngineHolder : MobileEventListener {
     @Volatile
     private var engine: ArgonMobileEngine? = null
 
-    private val exportedMap = mutableMapOf<String, String>()
+    private val exportedDownloadMap = mutableMapOf<String, ExportedFile>()
+    private val exportedFlowMap = mutableMapOf<String, ExportedFile>()
     private val seenDiscoveredAddrs = mutableSetOf<String>()
 
     private val _uiState = MutableStateFlow(EngineUiState())
@@ -110,9 +148,22 @@ object EngineHolder : MobileEventListener {
         appContext = ctx
         val sp = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs = sp
+
         val wifiOnly = sp.getBoolean(KEY_WIFI_ONLY, false)
+        val lang = if (sp.getString(KEY_LANG, "AR") == "EN") AppLang.EN else AppLang.AR
+        val customFolder = sp.getString(KEY_CUSTOM_FOLDER, null)?.let { Uri.parse(it) }
         val deviceName = Build.MODEL ?: "Android"
-        _uiState.value = _uiState.value.copy(wifiOnly = wifiOnly, deviceName = deviceName)
+        val currentVersion = runCatching {
+            ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "3.2.0"
+        }.getOrDefault("3.2.0")
+
+        _uiState.value = _uiState.value.copy(
+            appVersion = currentVersion,
+            wifiOnly = wifiOnly,
+            lang = lang,
+            customFolderUri = customFolder,
+            deviceName = deviceName,
+        )
 
         nsdHelper = NsdDiscoveryHelper(ctx, deviceName) { addr ->
             if (seenDiscoveredAddrs.add(addr)) {
@@ -140,7 +191,13 @@ object EngineHolder : MobileEventListener {
                 )
                 engine = created
                 refreshSnapshots()
+                refreshEngineSettings()
                 _uiState.value = _uiState.value.copy(initialized = true, error = null)
+
+                val lastCheck = sp.getLong(KEY_LAST_UPDATE_CHECK, 0L)
+                if (System.currentTimeMillis() - lastCheck >= UPDATE_CHECK_INTERVAL_MS) {
+                    checkForUpdates(force = false)
+                }
             } catch (t: Throwable) {
                 Log.e(TAG, "Failed to initialize ArgonMobileEngine", t)
                 _uiState.value = _uiState.value.copy(
@@ -165,9 +222,29 @@ object EngineHolder : MobileEventListener {
         }
     }
 
+    fun toggleLanguage() {
+        val next = if (_uiState.value.lang == AppLang.AR) AppLang.EN else AppLang.AR
+        prefs?.edit()?.putString(KEY_LANG, next.name)?.apply()
+        _uiState.value = _uiState.value.copy(lang = next)
+    }
+
     fun setWifiOnly(enabled: Boolean) {
         prefs?.edit()?.putBoolean(KEY_WIFI_ONLY, enabled)?.apply()
         _uiState.value = _uiState.value.copy(wifiOnly = enabled)
+    }
+
+    fun setCustomFolderUri(uri: Uri?) {
+        val ctx = appContext
+        if (uri != null && ctx != null) {
+            runCatching {
+                val flags = Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                ctx.contentResolver.takePersistableUriPermission(uri, flags)
+            }
+            prefs?.edit()?.putString(KEY_CUSTOM_FOLDER, uri.toString())?.apply()
+        } else {
+            prefs?.edit()?.remove(KEY_CUSTOM_FOLDER)?.apply()
+        }
+        _uiState.value = _uiState.value.copy(customFolderUri = uri)
     }
 
     fun setPendingSharedUrl(url: String?) {
@@ -182,12 +259,33 @@ object EngineHolder : MobileEventListener {
         _uiState.value = _uiState.value.copy(error = null, infoMessage = null)
     }
 
-    fun addDownload(url: String, filename: String? = null) {
+    fun showInfo(msg: String) {
+        _uiState.value = _uiState.value.copy(infoMessage = msg)
+    }
+
+    fun cleanUrl(raw: String): String {
+        val eng = engine ?: return raw.trim()
+        return runCatching { eng.cleanUrl(raw.trim()) }.getOrDefault(raw.trim())
+    }
+
+    fun addDownload(
+        url: String,
+        filename: String? = null,
+        segmentCount: Int? = null,
+        expectedSha256: String? = null,
+        headersJson: String? = null,
+    ) {
         if (!checkWifiAllowed()) return
         val eng = engine ?: return
         scope.launch {
             try {
-                eng.addDownload(url.trim(), filename?.takeIf { it.isNotBlank() })
+                eng.addDownloadAdvanced(
+                    url = url.trim(),
+                    filename = filename?.takeIf { it.isNotBlank() },
+                    segmentCount = segmentCount?.toUInt(),
+                    expectedSha256 = expectedSha256?.takeIf { it.isNotBlank() },
+                    headersJson = headersJson?.takeIf { it.isNotBlank() },
+                )
                 refreshDownloaderSnapshot()
                 syncForegroundService()
             } catch (t: Throwable) {
@@ -227,6 +325,34 @@ object EngineHolder : MobileEventListener {
         }
     }
 
+    fun batchPause(ids: Set<String>) {
+        val eng = engine ?: return
+        scope.launch {
+            ids.forEach { runCatching { eng.pauseDownload(it) } }
+            refreshDownloaderSnapshot()
+            syncForegroundService()
+        }
+    }
+
+    fun batchResume(ids: Set<String>) {
+        if (!checkWifiAllowed()) return
+        val eng = engine ?: return
+        scope.launch {
+            ids.forEach { runCatching { eng.resumeDownload(it, true) } }
+            refreshDownloaderSnapshot()
+            syncForegroundService()
+        }
+    }
+
+    fun batchRemove(ids: Set<String>) {
+        val eng = engine ?: return
+        scope.launch {
+            ids.forEach { runCatching { eng.removeDownload(it, true) } }
+            refreshDownloaderSnapshot()
+            syncForegroundService()
+        }
+    }
+
     fun pauseAllDownloads() {
         val eng = engine ?: return
         scope.launch {
@@ -245,6 +371,38 @@ object EngineHolder : MobileEventListener {
         }
     }
 
+    fun updateEngineSettings(maxConcurrent: Int, defaultSegments: Int, speedLimitMbps: Double) {
+        val eng = engine ?: return
+        scope.launch {
+            val bytesLimit = if (speedLimitMbps <= 0.0) 0L else (speedLimitMbps * 1024.0 * 1024.0).toLong()
+            val patch = JSONObject().apply {
+                put("maxConcurrentDownloads", maxConcurrent.coerceIn(1, 16))
+                put("defaultSegmentCount", defaultSegments.coerceIn(1, 16))
+                put("globalSpeedLimitBytes", bytesLimit)
+            }
+            runCatching { eng.updateSettingsJson(patch.toString()) }
+                .onSuccess {
+                    refreshEngineSettings()
+                    _uiState.value = _uiState.value.copy(infoMessage = "✓")
+                }
+                .onFailure { _uiState.value = _uiState.value.copy(error = it.message) }
+        }
+    }
+
+    fun openExported(exported: ExportedFile) {
+        val ctx = appContext ?: return
+        val uri = exported.uri ?: return
+        MediaStoreExporter.openUri(ctx, uri, exported.mimeType)
+            .onFailure { _uiState.value = _uiState.value.copy(error = it.message) }
+    }
+
+    fun shareExported(exported: ExportedFile) {
+        val ctx = appContext ?: return
+        val uri = exported.uri ?: return
+        MediaStoreExporter.shareUri(ctx, uri, exported.mimeType)
+            .onFailure { _uiState.value = _uiState.value.copy(error = it.message) }
+    }
+
     fun toggleFlow(enable: Boolean) {
         if (enable && !checkWifiAllowed()) return
         val eng = engine ?: return
@@ -253,7 +411,7 @@ object EngineHolder : MobileEventListener {
                 if (enable) {
                     seenDiscoveredAddrs.clear()
                     eng.flowStart()
-                    nsdHelper?.start()
+                    nsdHelper?.start(_uiState.value.flowPort)
                 } else {
                     nsdHelper?.stop()
                     eng.flowStop()
@@ -317,10 +475,7 @@ object EngineHolder : MobileEventListener {
             }
             runCatching { eng.flowSendFiles(peerId, paths) }
                 .onSuccess {
-                    _uiState.value = _uiState.value.copy(
-                        infoMessage = "Sending ${paths.size} file(s)...",
-                        pendingSharedFiles = emptyList()
-                    )
+                    _uiState.value = _uiState.value.copy(pendingSharedFiles = emptyList())
                 }
                 .onFailure { _uiState.value = _uiState.value.copy(error = it.message) }
             refreshFlowSnapshot()
@@ -354,6 +509,58 @@ object EngineHolder : MobileEventListener {
         }
     }
 
+    fun checkForUpdates(force: Boolean) {
+        if (_uiState.value.updateChecking) return
+        val currentVersion = _uiState.value.appVersion
+        val ignored = prefs?.getString(KEY_IGNORED_UPDATE_VERSION, null)
+        _uiState.value = _uiState.value.copy(updateChecking = true)
+        scope.launch {
+            prefs?.edit()?.putLong(KEY_LAST_UPDATE_CHECK, System.currentTimeMillis())?.apply()
+            val result = UpdateChecker.checkForUpdate(currentVersion, ignored, force)
+            result.onSuccess { info ->
+                _uiState.value = _uiState.value.copy(
+                    availableUpdate = info,
+                    updateChecking = false,
+                    updateCheckedOnce = true,
+                )
+            }.onFailure { err ->
+                _uiState.value = _uiState.value.copy(
+                    updateChecking = false,
+                    updateCheckedOnce = true,
+                    error = if (force) err.message else _uiState.value.error,
+                )
+            }
+        }
+    }
+
+    fun ignoreAvailableUpdate() {
+        val ver = _uiState.value.availableUpdate?.version ?: return
+        prefs?.edit()?.putString(KEY_IGNORED_UPDATE_VERSION, ver)?.apply()
+        _uiState.value = _uiState.value.copy(availableUpdate = null)
+    }
+
+    fun downloadAndInstallUpdate() {
+        val ctx = appContext ?: return
+        val info = _uiState.value.availableUpdate ?: return
+        if (_uiState.value.updateDownloading) return
+        _uiState.value = _uiState.value.copy(updateDownloading = true, updateDownloadProgress = 0)
+        scope.launch {
+            val res = UpdateChecker.downloadAndVerifyApk(ctx, info) { pct ->
+                _uiState.value = _uiState.value.copy(updateDownloadProgress = pct)
+            }
+            res.onSuccess { apkFile ->
+                _uiState.value = _uiState.value.copy(updateDownloading = false, updateDownloadProgress = 100)
+                UpdateChecker.launchInstaller(ctx, apkFile)
+                    .onFailure { _uiState.value = _uiState.value.copy(error = it.message) }
+            }.onFailure { err ->
+                _uiState.value = _uiState.value.copy(
+                    updateDownloading = false,
+                    error = err.message ?: "Update download failed"
+                )
+            }
+        }
+    }
+
     private fun checkWifiAllowed(): Boolean {
         if (!_uiState.value.wifiOnly) return true
         val ctx = appContext ?: return true
@@ -364,7 +571,7 @@ object EngineHolder : MobileEventListener {
             caps?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true
         if (!isWifi) {
             _uiState.value = _uiState.value.copy(
-                error = "Wi-Fi Only mode is enabled. Connect to Wi-Fi or disable it in Settings."
+                error = "Wi-Fi Only mode is enabled"
             )
         }
         return isWifi
@@ -375,9 +582,24 @@ object EngineHolder : MobileEventListener {
         refreshFlowSnapshot()
     }
 
+    private fun refreshEngineSettings() {
+        val eng = engine ?: return
+        runCatching {
+            val json = JSONObject(eng.settingsJson())
+            _uiState.value = _uiState.value.copy(
+                engineSettings = EngineSettingsUi(
+                    maxConcurrent = json.optInt("maxConcurrentDownloads", 3),
+                    defaultSegments = json.optInt("defaultSegmentCount", 8),
+                    globalSpeedLimitBytes = json.optLong("globalSpeedLimitBytes", 0L),
+                )
+            )
+        }
+    }
+
     private fun refreshDownloaderSnapshot() {
         val eng = engine ?: return
         val ctx = appContext
+        val customTree = _uiState.value.customFolderUri
         val exportedSet = prefs?.getStringSet(KEY_EXPORTED_IDS, emptySet())?.toMutableSet() ?: mutableSetOf()
         var exportedAny = false
 
@@ -394,15 +616,12 @@ object EngineHolder : MobileEventListener {
                     if (status.equals("Completed", ignoreCase = true) && ctx != null && id !in exportedSet) {
                         runCatching {
                             val stagingPath = eng.completedDownloadPath(id)
-                            val res = MediaStoreExporter.exportToDownloads(ctx, File(stagingPath), filename)
-                            res.onSuccess { exportedLoc ->
-                                exportedSet.add(id)
-                                exportedMap[id] = exportedLoc
-                                exportedAny = true
-                                _uiState.value = _uiState.value.copy(
-                                    infoMessage = "Saved to $exportedLoc"
-                                )
-                            }
+                            MediaStoreExporter.exportFile(ctx, File(stagingPath), filename, customTree)
+                                .onSuccess { exported ->
+                                    exportedSet.add(id)
+                                    exportedDownloadMap[id] = exported
+                                    exportedAny = true
+                                }
                         }
                     }
 
@@ -415,7 +634,7 @@ object EngineHolder : MobileEventListener {
                             downloadedBytes = obj.optLong("downloaded_bytes", 0L),
                             totalBytes = obj.optLong("total_bytes", 0L),
                             speedBytesPerSec = obj.optDouble("speed_bytes_per_sec", 0.0),
-                            exportedPath = exportedMap[id],
+                            exported = exportedDownloadMap[id],
                         )
                     )
                 }
@@ -429,9 +648,22 @@ object EngineHolder : MobileEventListener {
 
     private fun refreshFlowSnapshot() {
         val eng = engine ?: return
+        val ctx = appContext
+        val customTree = _uiState.value.customFolderUri
+        val exportedFlowSet = prefs?.getStringSet(KEY_EXPORTED_FLOW_IDS, emptySet())?.toMutableSet() ?: mutableSetOf()
+        var exportedAny = false
+
         runCatching {
             val json = JSONObject(eng.flowSnapshotJson())
             val enabled = json.optBoolean("enabled", false)
+            val port = json.optInt("port", 54127)
+
+            val addrsArr = json.optJSONArray("addresses") ?: JSONArray()
+            val addrs = buildList {
+                for (i in 0 until addrsArr.length()) {
+                    addrsArr.optString(i).takeIf { it.isNotBlank() }?.let { add(it) }
+                }
+            }
 
             val peersArr = json.optJSONArray("peers") ?: JSONArray()
             val peers = buildList {
@@ -483,17 +715,55 @@ object EngineHolder : MobileEventListener {
             val transfers = buildList {
                 for (i in 0 until transfersArr.length()) {
                     val obj = transfersArr.getJSONObject(i)
+                    val id = obj.optString("id")
+                    val name = obj.optString("name", "Transfer")
+                    val direction = obj.optString("direction", "")
+                    val kind = obj.optString("kind", "file")
+                    val status = obj.optString("status", "")
+                    val rawPath = obj.optString("path", "")
+
+                    if (status == "completed" && kind == "file" &&
+                        (direction == "receive" || direction == "in" || direction == "incoming") &&
+                        rawPath.isNotBlank() && ctx != null && id !in exportedFlowSet
+                    ) {
+                        MediaStoreExporter.exportFile(ctx, File(rawPath), name, customTree)
+                            .onSuccess { exported ->
+                                exportedFlowSet.add(id)
+                                exportedFlowMap[id] = exported
+                                exportedAny = true
+                            }
+                    }
+
                     add(
                         FlowTransferItem(
-                            id = obj.optString("id"),
+                            id = id,
                             peerName = obj.optString("peerName", "Device"),
-                            name = obj.optString("name", "Transfer"),
-                            direction = obj.optString("direction", ""),
-                            kind = obj.optString("kind", "file"),
-                            status = obj.optString("status", ""),
+                            name = name,
+                            direction = direction,
+                            kind = kind,
+                            status = status,
                             bytes = obj.optLong("bytes", 0L),
                             total = obj.optLong("total", 0L),
                             speed = obj.optDouble("speed", 0.0),
+                            exported = exportedFlowMap[id],
+                        )
+                    )
+                }
+            }
+            if (exportedAny) {
+                prefs?.edit()?.putStringSet(KEY_EXPORTED_FLOW_IDS, exportedFlowSet)?.apply()
+            }
+
+            val clipArr = json.optJSONArray("clipboard") ?: JSONArray()
+            val clipboard = buildList {
+                for (i in 0 until clipArr.length()) {
+                    val obj = clipArr.getJSONObject(i)
+                    add(
+                        FlowClipboardItem(
+                            id = obj.optString("id"),
+                            peerName = obj.optString("peerName", "Device"),
+                            text = obj.optString("text", ""),
+                            receivedAt = obj.optLong("receivedAt", 0L),
                         )
                     )
                 }
@@ -501,10 +771,13 @@ object EngineHolder : MobileEventListener {
 
             _uiState.value = _uiState.value.copy(
                 flowEnabled = enabled,
+                flowPort = port,
+                flowAddresses = addrs,
                 flowPeers = peers,
                 flowPairings = pairings,
                 flowIncoming = incoming,
                 flowTransfers = transfers,
+                flowClipboard = clipboard,
             )
         }
     }
@@ -533,7 +806,7 @@ object EngineHolder : MobileEventListener {
                     pct
                 )
             } else {
-                Triple("ARGON Flow v2 Active", "Local encrypted sharing ready", null)
+                Triple("ARGON Flow v2", "Local encrypted sharing active", null)
             }
             ArgonTransferService.startOrUpdate(ctx, title, text, progress)
         } else {

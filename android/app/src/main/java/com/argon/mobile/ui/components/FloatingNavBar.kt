@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.argon.mobile.ui.UiStrings
 import com.argon.mobile.ui.theme.ArgonBorder
 import com.argon.mobile.ui.theme.ArgonSurface
 
@@ -37,7 +38,9 @@ enum class ArgonTab { DOWNLOADS, FLOW, SETTINGS }
 @Composable
 fun BoxScope.FloatingNavBar(
     currentTab: ArgonTab,
+    strings: UiStrings,
     flowBadgeCount: Int,
+    settingsUpdateBadge: Boolean,
     onSelectTab: (ArgonTab) -> Unit,
 ) {
     Surface(
@@ -59,14 +62,14 @@ fun BoxScope.FloatingNavBar(
             verticalAlignment = Alignment.CenterVertically
         ) {
             NavPillItem(
-                label = "التنزيلات",
+                label = strings.tabDownloads,
                 icon = Icons.Default.Download,
                 selected = currentTab == ArgonTab.DOWNLOADS,
                 onClick = { onSelectTab(ArgonTab.DOWNLOADS) },
                 modifier = Modifier.weight(1f)
             )
             NavPillItem(
-                label = "المشاركة",
+                label = strings.tabFlow,
                 icon = Icons.Default.Share,
                 selected = currentTab == ArgonTab.FLOW,
                 showBadge = flowBadgeCount > 0,
@@ -74,9 +77,10 @@ fun BoxScope.FloatingNavBar(
                 modifier = Modifier.weight(1f)
             )
             NavPillItem(
-                label = "الإعدادات",
+                label = strings.tabSettings,
                 icon = Icons.Default.Settings,
                 selected = currentTab == ArgonTab.SETTINGS,
+                showBadge = settingsUpdateBadge,
                 onClick = { onSelectTab(ArgonTab.SETTINGS) },
                 modifier = Modifier.weight(1f)
             )

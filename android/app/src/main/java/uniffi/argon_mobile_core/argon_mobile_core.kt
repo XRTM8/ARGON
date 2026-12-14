@@ -792,6 +792,10 @@ internal open class UniffiVTableCallbackInterfaceMobileEventListener(
 
 
 
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -819,6 +823,10 @@ internal interface UniffiLib : Library {
     fun uniffi_argon_mobile_core_fn_constructor_argonmobileengine_new(`stateDir`: RustBuffer.ByValue,`downloadDir`: RustBuffer.ByValue,`flowStorageDir`: RustBuffer.ByValue,`flowReceiveDir`: RustBuffer.ByValue,`deviceName`: RustBuffer.ByValue,`listener`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Pointer
     fun uniffi_argon_mobile_core_fn_method_argonmobileengine_add_download(`ptr`: Pointer,`url`: RustBuffer.ByValue,`filename`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_argon_mobile_core_fn_method_argonmobileengine_add_download_advanced(`ptr`: Pointer,`url`: RustBuffer.ByValue,`filename`: RustBuffer.ByValue,`segmentCount`: RustBuffer.ByValue,`expectedSha256`: RustBuffer.ByValue,`headersJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_argon_mobile_core_fn_method_argonmobileengine_clean_url(`ptr`: Pointer,`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_argon_mobile_core_fn_method_argonmobileengine_clear_completed(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
@@ -982,6 +990,10 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_argon_mobile_core_checksum_method_argonmobileengine_add_download(
     ): Short
+    fun uniffi_argon_mobile_core_checksum_method_argonmobileengine_add_download_advanced(
+    ): Short
+    fun uniffi_argon_mobile_core_checksum_method_argonmobileengine_clean_url(
+    ): Short
     fun uniffi_argon_mobile_core_checksum_method_argonmobileengine_clear_completed(
     ): Short
     fun uniffi_argon_mobile_core_checksum_method_argonmobileengine_completed_download_path(
@@ -1052,6 +1064,12 @@ private fun uniffiCheckContractApiVersion(lib: UniffiLib) {
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_argon_mobile_core_checksum_method_argonmobileengine_add_download() != 16833.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_argon_mobile_core_checksum_method_argonmobileengine_add_download_advanced() != 62872.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_argon_mobile_core_checksum_method_argonmobileengine_clean_url() != 16058.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_argon_mobile_core_checksum_method_argonmobileengine_clear_completed() != 21713.toShort()) {
@@ -1178,6 +1196,29 @@ inline fun <T : Disposable?, R> T.use(block: (T) -> R) =
  * @suppress
  * */
 object NoPointer
+
+/**
+ * @suppress
+ */
+public object FfiConverterUInt: FfiConverter<UInt, Int> {
+    override fun lift(value: Int): UInt {
+        return value.toUInt()
+    }
+
+    override fun read(buf: ByteBuffer): UInt {
+        return lift(buf.getInt())
+    }
+
+    override fun lower(value: UInt): Int {
+        return value.toInt()
+    }
+
+    override fun allocationSize(value: UInt) = 4UL
+
+    override fun write(value: UInt, buf: ByteBuffer) {
+        buf.putInt(value.toInt())
+    }
+}
 
 /**
  * @suppress
@@ -1425,6 +1466,10 @@ public interface ArgonMobileEngineInterface {
     
     fun `addDownload`(`url`: kotlin.String, `filename`: kotlin.String?): kotlin.String
     
+    fun `addDownloadAdvanced`(`url`: kotlin.String, `filename`: kotlin.String?, `segmentCount`: kotlin.UInt?, `expectedSha256`: kotlin.String?, `headersJson`: kotlin.String?): kotlin.String
+    
+    fun `cleanUrl`(`text`: kotlin.String): kotlin.String
+    
     fun `clearCompleted`()
     
     fun `completedDownloadPath`(`id`: kotlin.String): kotlin.String
@@ -1569,6 +1614,31 @@ open class ArgonMobileEngine: Disposable, AutoCloseable, ArgonMobileEngineInterf
     uniffiRustCallWithError(MobileException) { _status ->
     UniffiLib.INSTANCE.uniffi_argon_mobile_core_fn_method_argonmobileengine_add_download(
         it, FfiConverterString.lower(`url`),FfiConverterOptionalString.lower(`filename`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(MobileException::class)override fun `addDownloadAdvanced`(`url`: kotlin.String, `filename`: kotlin.String?, `segmentCount`: kotlin.UInt?, `expectedSha256`: kotlin.String?, `headersJson`: kotlin.String?): kotlin.String {
+            return FfiConverterString.lift(
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_argon_mobile_core_fn_method_argonmobileengine_add_download_advanced(
+        it, FfiConverterString.lower(`url`),FfiConverterOptionalString.lower(`filename`),FfiConverterOptionalUInt.lower(`segmentCount`),FfiConverterOptionalString.lower(`expectedSha256`),FfiConverterOptionalString.lower(`headersJson`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `cleanUrl`(`text`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_argon_mobile_core_fn_method_argonmobileengine_clean_url(
+        it, FfiConverterString.lower(`text`),_status)
 }
     }
     )
@@ -2049,6 +2119,38 @@ internal object uniffiCallbackInterfaceMobileEventListener {
  * @suppress
  */
 public object FfiConverterTypeMobileEventListener: FfiConverterCallbackInterface<MobileEventListener>()
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalUInt: FfiConverterRustBuffer<kotlin.UInt?> {
+    override fun read(buf: ByteBuffer): kotlin.UInt? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterUInt.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.UInt?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterUInt.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.UInt?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterUInt.write(value, buf)
+        }
+    }
+}
 
 
 

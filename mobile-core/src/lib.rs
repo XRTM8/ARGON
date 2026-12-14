@@ -1,8 +1,8 @@
 use argon_downloader_core::{
     AddTaskRequest, Config as DownloaderConfig, DownloaderService,
 };
-use argon_flow_core::{Config as FlowConfig, FlowService};
-use std::{path::PathBuf, sync::Arc};
+use argon_flow_core::{clean_text, Config as FlowConfig, FlowService};
+use std::{collections::HashMap, path::PathBuf, sync::Arc};
 use tokio::runtime::Runtime;
 
 uniffi::setup_scaffolding!();
@@ -101,12 +101,32 @@ impl ArgonMobileEngine {
         url: String,
         filename: Option<String>,
     ) -> Result<String, MobileError> {
+        self.add_download_advanced(url, filename, None, None, None)
+    }
+
+    pub fn add_download_advanced(
+        &self,
+        url: String,
+        filename: Option<String>,
+        segment_count: Option<u32>,
+        expected_sha256: Option<String>,
+        headers_json: Option<String>,
+    ) -> Result<String, MobileError> {
+        let headers: Option<HashMap<String, String>> = match headers_json {
+            Some(raw) if !raw.trim().is_empty() => {
+                let parsed = serde_json::from_str(&raw).map_err(|e| MobileError::Message {
+                    reason: format!("Invalid headers JSON: {e}"),
+                })?;
+                Some(parsed)
+            }
+            _ => None,
+        };
         let req = AddTaskRequest {
             url,
             filename,
-            segment_count: None,
-            expected_sha256: None,
-            headers: None,
+            segment_count,
+            expected_sha256: expected_sha256.filter(|s| !s.trim().is_empty()),
+            headers,
             post_body: None,
             method: None,
             media_info: None,
@@ -121,6 +141,10 @@ impl ArgonMobileEngine {
         serde_json::to_string(&task).map_err(|e| MobileError::Message {
             reason: format!("Failed to serialize task: {e}"),
         })
+    }
+
+    pub fn clean_url(&self, text: String) -> String {
+        clean_text(&text).0
     }
 
     pub fn pause_download(&self, id: String) -> Result<(), MobileError> {

@@ -16,9 +16,9 @@ val hasReleaseSigning = releaseKeystorePath != null &&
     !releaseKeyPassword.isNullOrEmpty()
 
 val releaseVersionName = providers.environmentVariable("ARGON_ANDROID_VERSION_NAME")
-    .orNull?.takeIf { it.isNotBlank() } ?: "3.1.5"
+    .orNull?.takeIf { it.isNotBlank() } ?: "3.2.0"
 val releaseVersionCode = providers.environmentVariable("ARGON_ANDROID_VERSION_CODE")
-    .orNull?.toIntOrNull() ?: 3010500
+    .orNull?.toIntOrNull() ?: 3020000
 
 android {
     namespace = "com.argon.mobile"
@@ -103,6 +103,14 @@ dependencies {
 
     // Required by UniFFI Kotlin bindings
     implementation("net.java.dev.jna:jna:5.15.0@aar")
+
+    // SAF & QR code support
+    implementation("androidx.documentfile:documentfile:1.0.1")
+    implementation("com.google.zxing:core:3.5.3")
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }

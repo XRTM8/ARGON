@@ -2,17 +2,31 @@ package com.argon.mobile.storage
 
 import android.content.ContentValues
 import android.content.Context
+import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
 import android.webkit.MimeTypeMap
+import androidx.core.content.FileProvider
+import androidx.documentfile.provider.DocumentFile
 import java.io.File
+
+data class ExportedFile(
+    val uri: Uri?,
+    val displayPath: String,
+    val mimeType: String,
+)
 
 object MediaStoreExporter {
 
-    fun exportToDownloads(context: Context, sourceFile: File, displayName: String): Result<String> {
+    fun exportFile(
+        context: Context,
+        sourceFile: File,
+        displayName: String,
+        customTreeUri: Uri? = null,
+    ): Result<ExportedFile> {
         if (!sourceFile.exists() || !sourceFile.isFile) {
             return Result.failure(IllegalArgumentException("Source file missing: ${sourceFile.name}"))
         }
@@ -21,6 +35,11 @@ object MediaStoreExporter {
         val mime = MimeTypeMap.getSingleton()
             .getMimeTypeFromExtension(ext.lowercase())
             ?: "application/octet-stream"
+
+        if (customTreeUri != null) {
+            val safResult = exportToSafTree(context, sourceFile, safeName, mime, customTreeUri)
+            if (safResult.isSuccess) return safResult
+        }
 
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             runCatching {
@@ -44,7 +63,7 @@ object MediaStoreExporter {
                     values.clear()
                     values.put(MediaStore.Downloads.IS_PENDING, 0)
                     resolver.update(uri, values, null, null)
-                    "Downloads/ARGON/$safeName"
+                    ExportedFile(uri = uri, displayPath = "Downloads/ARGON/$safeName", mimeType = mime)
                 } catch (t: Throwable) {
                     resolver.delete(uri, null, null)
                     throw t
@@ -63,9 +82,53 @@ object MediaStoreExporter {
                         input.copyTo(out, bufferSize = 64 * 1024)
                     }
                 }
-                dest.absolutePath
+                val uri = FileProvider.getUriForFile(
+                    context,
+                    "${context.packageName}.fileprovider",
+                    dest
+                )
+                ExportedFile(uri = uri, displayPath = dest.absolutePath, mimeType = mime)
             }
         }
+    }
+
+    private fun exportToSafTree(
+        context: Context,
+        sourceFile: File,
+        safeName: String,
+        mime: String,
+        treeUri: Uri,
+    ): Result<ExportedFile> = runCatching {
+        val tree = DocumentFile.fromTreeUri(context, treeUri)
+            ?: error("Invalid SAF directory")
+        val doc = tree.createFile(mime, safeName)
+            ?: error("Cannot create file in selected folder")
+        context.contentResolver.openOutputStream(doc.uri)?.use { out ->
+            sourceFile.inputStream().use { input ->
+                input.copyTo(out, bufferSize = 64 * 1024)
+            }
+        } ?: error("Cannot write to selected folder")
+        ExportedFile(uri = doc.uri, displayPath = doc.name ?: safeName, mimeType = mime)
+    }
+
+    fun openUri(context: Context, uri: Uri, mimeType: String): Result<Unit> = runCatching {
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, mimeType)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(intent)
+    }
+
+    fun shareUri(context: Context, uri: Uri, mimeType: String): Result<Unit> = runCatching {
+        val sendIntent = Intent(Intent.ACTION_SEND).apply {
+            type = mimeType
+            putExtra(Intent.EXTRA_STREAM, uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        }
+        val chooser = Intent.createChooser(sendIntent, null).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(chooser)
     }
 
     fun copyUriToStaging(context: Context, uri: Uri, stagingDir: File): File? {
