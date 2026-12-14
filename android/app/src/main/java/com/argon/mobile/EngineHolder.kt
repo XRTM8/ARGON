@@ -123,6 +123,8 @@ object EngineHolder : MobileEventListener {
     private const val KEY_CUSTOM_FOLDER = "custom_folder_uri"
     private const val KEY_EXPORTED_IDS = "exported_ids"
     private const val KEY_EXPORTED_FLOW_IDS = "exported_flow_ids"
+    private const val KEY_EXPORTED_DOWNLOAD_MAP = "exported_download_map"
+    private const val KEY_EXPORTED_FLOW_MAP = "exported_flow_map"
     private const val KEY_LAST_UPDATE_CHECK = "last_update_check"
     private const val KEY_IGNORED_UPDATE_VERSION = "ignored_update_version"
     private const val UPDATE_CHECK_INTERVAL_MS = 12L * 60L * 60L * 1000L
@@ -134,6 +136,10 @@ object EngineHolder : MobileEventListener {
     private var nsdHelper: NsdDiscoveryHelper? = null
     @Volatile
     private var engine: ArgonMobileEngine? = null
+    @Volatile
+    private var initializing = false
+    private val initLock = Any()
+    private val exportLock = Any()
 
     private val exportedDownloadMap = mutableMapOf<String, ExportedFile>()
     private val exportedFlowMap = mutableMapOf<String, ExportedFile>()
@@ -143,11 +149,16 @@ object EngineHolder : MobileEventListener {
     val uiState: StateFlow<EngineUiState> = _uiState.asStateFlow()
 
     fun init(context: Context) {
-        if (engine != null) return
+        synchronized(initLock) {
+            if (engine != null || initializing) return
+            initializing = true
+        }
         val ctx = context.applicationContext
         appContext = ctx
         val sp = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs = sp
+        loadExportedMap(sp, KEY_EXPORTED_DOWNLOAD_MAP, exportedDownloadMap)
+        loadExportedMap(sp, KEY_EXPORTED_FLOW_MAP, exportedFlowMap)
 
         val wifiOnly = sp.getBoolean(KEY_WIFI_ONLY, false)
         val lang = if (sp.getString(KEY_LANG, "AR") == "EN") AppLang.EN else AppLang.AR
@@ -204,6 +215,8 @@ object EngineHolder : MobileEventListener {
                     initialized = false,
                     error = t.message ?: "Engine initialization failed"
                 )
+            } finally {
+                initializing = false
             }
         }
     }
@@ -411,6 +424,7 @@ object EngineHolder : MobileEventListener {
                 if (enable) {
                     seenDiscoveredAddrs.clear()
                     eng.flowStart()
+                    refreshFlowSnapshot()
                     nsdHelper?.start(_uiState.value.flowPort)
                 } else {
                     nsdHelper?.stop()
@@ -473,11 +487,14 @@ object EngineHolder : MobileEventListener {
                 _uiState.value = _uiState.value.copy(error = "Could not read selected files")
                 return@launch
             }
-            runCatching { eng.flowSendFiles(peerId, paths) }
-                .onSuccess {
-                    _uiState.value = _uiState.value.copy(pendingSharedFiles = emptyList())
-                }
-                .onFailure { _uiState.value = _uiState.value.copy(error = it.message) }
+            try {
+                eng.flowSendFiles(peerId, paths)
+                _uiState.value = _uiState.value.copy(pendingSharedFiles = emptyList())
+            } catch (t: Throwable) {
+                _uiState.value = _uiState.value.copy(error = t.message)
+            } finally {
+                paths.forEach { runCatching { File(it).delete() } }
+            }
             refreshFlowSnapshot()
         }
     }
@@ -613,15 +630,21 @@ object EngineHolder : MobileEventListener {
                     val filename = obj.optString("filename", "file")
                     val status = obj.optString("status", "unknown")
 
-                    if (status.equals("Completed", ignoreCase = true) && ctx != null && id !in exportedSet) {
-                        runCatching {
-                            val stagingPath = eng.completedDownloadPath(id)
-                            MediaStoreExporter.exportFile(ctx, File(stagingPath), filename, customTree)
-                                .onSuccess { exported ->
-                                    exportedSet.add(id)
-                                    exportedDownloadMap[id] = exported
-                                    exportedAny = true
+                    if (status.equals("Completed", ignoreCase = true) && ctx != null) {
+                        synchronized(exportLock) {
+                            if (id !in exportedSet || exportedDownloadMap[id] == null) {
+                                runCatching {
+                                    val stagingPath = eng.completedDownloadPath(id)
+                                    if (File(stagingPath).exists()) {
+                                        MediaStoreExporter.exportFile(ctx, File(stagingPath), filename, customTree)
+                                            .onSuccess { exported ->
+                                                exportedSet.add(id)
+                                                exportedDownloadMap[id] = exported
+                                                exportedAny = true
+                                            }
+                                    }
                                 }
+                            }
                         }
                     }
 
@@ -631,9 +654,9 @@ object EngineHolder : MobileEventListener {
                             filename = filename,
                             url = obj.optString("url"),
                             status = status,
-                            downloadedBytes = obj.optLong("downloaded_bytes", 0L),
-                            totalBytes = obj.optLong("total_bytes", 0L),
-                            speedBytesPerSec = obj.optDouble("speed_bytes_per_sec", 0.0),
+                            downloadedBytes = obj.optLong("downloadedBytes", 0L),
+                            totalBytes = obj.optLong("totalBytes", 0L),
+                            speedBytesPerSec = obj.optDouble("speedBytesPerSec", 0.0),
                             exported = exportedDownloadMap[id],
                         )
                     )
@@ -641,6 +664,7 @@ object EngineHolder : MobileEventListener {
             }
             if (exportedAny) {
                 prefs?.edit()?.putStringSet(KEY_EXPORTED_IDS, exportedSet)?.apply()
+                prefs?.let { saveExportedMap(it, KEY_EXPORTED_DOWNLOAD_MAP, exportedDownloadMap) }
             }
             _uiState.value = _uiState.value.copy(downloads = items)
         }
@@ -724,14 +748,21 @@ object EngineHolder : MobileEventListener {
 
                     if (status == "completed" && kind == "file" &&
                         (direction == "receive" || direction == "in" || direction == "incoming") &&
-                        rawPath.isNotBlank() && ctx != null && id !in exportedFlowSet
+                        rawPath.isNotBlank() && ctx != null
                     ) {
-                        MediaStoreExporter.exportFile(ctx, File(rawPath), name, customTree)
-                            .onSuccess { exported ->
-                                exportedFlowSet.add(id)
-                                exportedFlowMap[id] = exported
-                                exportedAny = true
+                        synchronized(exportLock) {
+                            if (id !in exportedFlowSet || exportedFlowMap[id] == null) {
+                                val srcFile = File(rawPath)
+                                if (srcFile.exists()) {
+                                    MediaStoreExporter.exportFile(ctx, srcFile, name, customTree)
+                                        .onSuccess { exported ->
+                                            exportedFlowSet.add(id)
+                                            exportedFlowMap[id] = exported
+                                            exportedAny = true
+                                        }
+                                }
                             }
+                        }
                     }
 
                     add(
@@ -752,6 +783,7 @@ object EngineHolder : MobileEventListener {
             }
             if (exportedAny) {
                 prefs?.edit()?.putStringSet(KEY_EXPORTED_FLOW_IDS, exportedFlowSet)?.apply()
+                prefs?.let { saveExportedMap(it, KEY_EXPORTED_FLOW_MAP, exportedFlowMap) }
             }
 
             val clipArr = json.optJSONArray("clipboard") ?: JSONArray()
@@ -819,5 +851,45 @@ object EngineHolder : MobileEventListener {
         val kb = bytesPerSec / 1024.0
         if (kb < 1024.0) return String.format("%.1f KB/s", kb)
         return String.format("%.1f MB/s", kb / 1024.0)
+    }
+
+    private fun loadExportedMap(
+        sp: SharedPreferences,
+        key: String,
+        target: MutableMap<String, ExportedFile>,
+    ) {
+        val raw = sp.getString(key, null) ?: return
+        runCatching {
+            val root = JSONObject(raw)
+            val keys = root.keys()
+            while (keys.hasNext()) {
+                val id = keys.next()
+                val obj = root.optJSONObject(id) ?: continue
+                val uriStr = obj.optString("uri").takeIf { it.isNotBlank() } ?: continue
+                val name = obj.optString("name", "file")
+                val mime = obj.optString("mime", "application/octet-stream")
+                target[id] = ExportedFile(Uri.parse(uriStr), name, mime)
+            }
+        }
+    }
+
+    private fun saveExportedMap(
+        sp: SharedPreferences,
+        key: String,
+        source: Map<String, ExportedFile>,
+    ) {
+        runCatching {
+            val root = JSONObject()
+            for ((id, item) in source) {
+                root.put(
+                    id,
+                    JSONObject()
+                        .put("uri", item.uri?.toString() ?: "")
+                        .put("name", item.displayPath)
+                        .put("mime", item.mimeType)
+                )
+            }
+            sp.edit().putString(key, root.toString()).apply()
+        }
     }
 }

@@ -83,9 +83,10 @@ mod inner {
                 on_progress(downloaded, total, speed_bps);
 
                 if stats.finished {
-                    let name = handle
+                    let raw_name = handle
                         .name()
                         .unwrap_or_else(|| format!("torrent_{id}.bin"));
+                    let name = crate::resolver::sanitize_filename(&raw_name);
                     let saved_path = output_dir.join(&name);
                     let _ = self
                         .session

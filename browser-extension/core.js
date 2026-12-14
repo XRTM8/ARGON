@@ -11,7 +11,7 @@ export function platformVideo(value, title) {
   else if (['x.com', 'twitter.com', 't.co'].includes(host) && (url.pathname.includes('/status/') || host === 't.co')) platform = 'X';
   else if (['facebook.com', 'fb.watch', 'fb.com'].some(h => host === h || host.endsWith('.' + h)) && (url.pathname.includes('/watch') || url.pathname.includes('/reel') || url.pathname.includes('/videos') || url.pathname.includes('/story.php') || url.pathname.includes('/share/r/') || url.pathname.includes('/share/v/') || host === 'fb.watch')) platform = 'Facebook';
   else if (['reddit.com', 'redd.it', 'v.redd.it'].some(h => host === h || host.endsWith('.' + h)) && (url.pathname.includes('/comments/') || host === 'v.redd.it')) platform = 'Reddit';
-  else if (['pinterest.com', 'pin.it'].some(h => host === h || host.endsWith('.' + h) || host.includes('pinterest.')) && (url.pathname.includes('/pin/') || host === 'pin.it')) platform = 'Pinterest';
+  else if ((['pinterest.com', 'pin.it'].some(h => host === h || host.endsWith('.' + h)) || /^pinterest\.[a-z.]+$/.test(host)) && (url.pathname.includes('/pin/') || host === 'pin.it')) platform = 'Pinterest';
   else if (host === 'snapchat.com' && (url.pathname.includes('/spotlight/') || url.pathname.includes('/p/'))) platform = 'Snapchat';
   else if (host === 'linkedin.com' && (url.pathname.includes('/posts/') || url.pathname.includes('/feed/update/'))) platform = 'LinkedIn';
   else if (host === 'twitch.tv' && (url.pathname.includes('/videos/') || url.pathname.includes('/clip/'))) platform = 'Twitch';
@@ -31,7 +31,7 @@ export function httpUrl(value) {
 }
 
 export function isMagnetUrl(value) {
-  return typeof value === 'string' && /^magnet:\?[\s\S]*xt=urn:btih:/i.test(value.trim());
+  return typeof value === 'string' && /^magnet:\?[\s\S]*xt=urn:(?:btih|btmh):/i.test(value.trim());
 }
 
 export function excludedHost(value, hosts = []) {
@@ -83,7 +83,8 @@ export function scanPageLinks() {
   const found = new Map();
   const extensions = /\.(zip|rar|7z|tar|gz|iso|exe|msi|dmg|apk|deb|rpm|pdf|epub|docx?|xlsx?|pptx?|csv|mp4|webm|mkv|mov|mp3|m4a|ogg|wav|flac)(?:$|[?#])/i;
   for (const element of document.querySelectorAll('a[href],video[src],audio[src],source[src]')) {
-    const value = element.href || element.src;
+    const rawHref = typeof element.href === 'string' ? element.href : element.href?.baseVal;
+    const value = rawHref || element.src;
     if (!value || !/^https?:\/\//i.test(value) || found.has(value)) continue;
     if (!extensions.test(value) && !element.hasAttribute('download') && element.tagName === 'A') continue;
     if (/\.(m3u8|mpd|m4s|ts|cmfv|cmfa)(?:$|[?#])/i.test(value)) continue;

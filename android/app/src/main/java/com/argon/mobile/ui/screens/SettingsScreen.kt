@@ -17,8 +17,13 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import com.argon.mobile.EngineHolder
 import com.argon.mobile.EngineUiState
 import com.argon.mobile.ui.AppLang
@@ -29,9 +34,19 @@ import com.argon.mobile.ui.theme.*
 @Composable
 fun SettingsScreen(state: EngineUiState, strings: UiStrings) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val pm = remember { context.getSystemService(Context.POWER_SERVICE) as PowerManager }
     var ignoringBattery by remember {
         mutableStateOf(pm.isIgnoringBatteryOptimizations(context.packageName))
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                ignoringBattery = pm.isIgnoringBatteryOptimizations(context.packageName)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
     var maxConc by remember(state.engineSettings) {
@@ -251,15 +266,20 @@ fun SettingsScreen(state: EngineUiState, strings: UiStrings) {
         }
 
         item {
+            val completedCount = state.downloads.count { it.status.equals("Completed", ignoreCase = true) }
             OutlinedButton(
+                enabled = completedCount > 0,
                 onClick = { EngineHolder.clearCompletedDownloads() },
-                border = BorderStroke(1.dp, ArgonBorder),
+                border = BorderStroke(1.dp, if (completedCount > 0) ArgonBorder else ArgonSurfaceVariant),
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
             ) {
-                Text(strings.clearCompleted, color = ArgonTextPrimary)
+                Text(
+                    "${strings.clearCompleted} ($completedCount)",
+                    color = if (completedCount > 0) ArgonTextPrimary else ArgonTextSecondary
+                )
             }
         }
     }
@@ -339,9 +359,12 @@ private fun UpdateSectionCard(state: EngineUiState, strings: UiStrings) {
 private fun InfoRow(label: String, value: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
     ) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = ArgonTextSecondary)
-        Text(value, style = MaterialTheme.typography.bodySmall, color = ArgonTextPrimary)
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Text(value, style = MaterialTheme.typography.bodySmall, color = ArgonTextPrimary)
+        }
     }
 }

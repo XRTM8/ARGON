@@ -628,7 +628,10 @@ pub async fn download_segment(
             .headers()
             .get(header::CONTENT_TYPE)
             .and_then(|v| v.to_str().ok())
-            .is_some_and(|v| v.starts_with("text/html") || v.starts_with("application/xhtml+xml"))
+            .is_some_and(|v| {
+                let lower = v.to_ascii_lowercase();
+                lower.starts_with("text/html") || lower.starts_with("application/xhtml+xml")
+            })
         {
             break Err("The server returned a webpage instead of a downloadable file".into());
         }

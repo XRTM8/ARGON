@@ -610,23 +610,28 @@ export class DownloadManager {
     await this.ready;
     soundEngine.playStartSweep();
     haptics.heavy();
-    const { invoke } = await import('@tauri-apps/api/core');
-    const created = await invoke<DownloadTask>('dl_add_task', {
-      request: {
-        url: url.trim(),
-        filename: customFilename?.trim() || null,
-        segmentCount: segmentCount ?? this.settings.defaultSegmentCount ?? 8,
-        expectedSha256: expectedSha256?.trim() || null,
-        headers: customHeaders || null,
-        mediaInfo: mediaInfo || null,
-        queueId,
-        mirrors: mirrors?.length ? mirrors : null
-      }
-    });
-    this.tasks.set(created.id, created);
-    this.notify(true);
-    void this.refreshFromNative();
-    return created.id;
+    try {
+      const { invoke } = await import('@tauri-apps/api/core');
+      const created = await invoke<DownloadTask>('dl_add_task', {
+        request: {
+          url: url.trim(),
+          filename: customFilename?.trim() || null,
+          segmentCount: segmentCount ?? this.settings.defaultSegmentCount ?? 8,
+          expectedSha256: expectedSha256?.trim() || null,
+          headers: customHeaders || null,
+          mediaInfo: mediaInfo || null,
+          queueId,
+          mirrors: mirrors?.length ? mirrors : null
+        }
+      });
+      this.tasks.set(created.id, created);
+      this.notify(true);
+      void this.refreshFromNative();
+      return created.id;
+    } catch (error) {
+      console.warn('[ARGON] dl_add_task failed:', error);
+      throw error;
+    }
   }
 
   public addTorrentTask(meta: TorrentMetadata, segmentCount?: number): string {
@@ -842,6 +847,9 @@ export class DownloadManager {
   }
 
   public async openMediaSniffer(url: string): Promise<void> {
+    if (!/^https?:\/\//i.test(url.trim())) {
+      throw new Error('Only HTTP/HTTPS URLs are supported.');
+    }
     if (!isTauri()) {
       window.open(url, '_blank', 'noopener,noreferrer');
       return;
@@ -885,14 +893,21 @@ export class DownloadManager {
   }
 
   public exportTasksJson(): string {
-    const list = this.getTasks().map((t) => ({
-      url: t.url,
-      filename: t.filename,
-      category: t.category,
-      headers: t.headers,
-      checksum: t.checksum?.expected,
-      createdAt: t.createdAt
-    }));
+    const list = this.getTasks().map((t) => {
+      const sanitizedHeaders = t.headers
+        ? Object.fromEntries(
+            Object.entries(t.headers).filter(([k]) => !/^(authorization|cookie)$/i.test(k))
+          )
+        : undefined;
+      return {
+        url: t.url,
+        filename: t.filename,
+        category: t.category,
+        headers: sanitizedHeaders && Object.keys(sanitizedHeaders).length > 0 ? sanitizedHeaders : undefined,
+        checksum: t.checksum?.expected,
+        createdAt: t.createdAt
+      };
+    });
     return JSON.stringify(list, null, 2);
   }
 

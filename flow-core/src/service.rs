@@ -497,8 +497,12 @@ impl FlowService {
             active.cancelled.store(true, Ordering::Relaxed);
             active.notify.notify_waiters();
         }
-        identity::save_json(&self.config.storage.join("trusted-v2.json"), &state.trusted)?;
+        let trusted_snapshot = state.trusted.clone();
         drop(state);
+        let trusted_path = self.config.storage.join("trusted-v2.json");
+        tokio::task::spawn_blocking(move || identity::save_json(&trusted_path, &trusted_snapshot))
+            .await
+            .map_err(|e| format!("Failed to persist trust state: {e}"))??;
         self.changed();
         Ok(())
     }
@@ -860,9 +864,13 @@ impl FlowService {
                 paired_at: now(),
             },
         );
-        identity::save_json(&self.config.storage.join("trusted-v2.json"), &state.trusted)?;
         state.peers.insert(id, peer.clone());
+        let trusted_snapshot = state.trusted.clone();
         drop(state);
+        let trusted_path = self.config.storage.join("trusted-v2.json");
+        tokio::task::spawn_blocking(move || identity::save_json(&trusted_path, &trusted_snapshot))
+            .await
+            .map_err(|e| format!("Failed to persist trust state: {e}"))??;
         self.changed();
         Ok(peer)
     }
@@ -1340,8 +1348,34 @@ impl FlowService {
                     if beacon.protocol!=PROTOCOL || beacon.id==self.identity.id || !valid_hash(&beacon.id) || beacon.port==0 { continue; }
                     let mut state=self.state.write().await;
                     if state.peers.len()>=64 && !state.peers.contains_key(&beacon.id) { continue; }
-                    let trusted=state.trusted.contains_key(&beacon.id);
-                    state.peers.insert(beacon.id.clone(),Peer { id:beacon.id,name:safe_name(&beacon.name),address:SocketAddr::new(source.ip(),beacon.port).to_string(),trusted,online:true,last_seen:now() });
+                    let trusted_name = state.trusted.get(&beacon.id).map(|t| t.name.clone());
+                    let trusted = trusted_name.is_some();
+                    let next_addr = SocketAddr::new(source.ip(), beacon.port).to_string();
+                    if let Some(existing) = state.peers.get_mut(&beacon.id) {
+                        // Do not allow an unauthenticated UDP beacon to overwrite a trusted peer's
+                        // verified name or hijack an already-online trusted peer's address.
+                        if !trusted {
+                            existing.name = safe_name(&beacon.name);
+                            existing.address = next_addr;
+                        } else if !existing.online {
+                            existing.address = next_addr;
+                        }
+                        existing.trusted = trusted;
+                        existing.online = true;
+                        existing.last_seen = now();
+                    } else {
+                        state.peers.insert(
+                            beacon.id.clone(),
+                            Peer {
+                                id: beacon.id,
+                                name: trusted_name.unwrap_or_else(|| safe_name(&beacon.name)),
+                                address: next_addr,
+                                trusted,
+                                online: true,
+                                last_seen: now(),
+                            },
+                        );
+                    }
                     drop(state);self.changed();
                 }
             }

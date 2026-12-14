@@ -85,24 +85,22 @@ export class FlowClient {
     if (!nativeRuntime() || typeof navigator === 'undefined' || !/android/i.test(navigator.userAgent)) return;
     const active = snapshot.transfers.filter(t => !['completed', 'error', 'cancelled'].includes(t.status));
     const activeCount = active.length;
-    if (activeCount > 0) {
-      const first = active[0];
-      const percent = first.total > 0 ? Math.min(100, Math.round((first.bytes / first.total) * 100)) : 0;
-      const isArabic = typeof document !== 'undefined' && (document.documentElement.lang === 'ar' || document.documentElement.dir === 'rtl');
-      const title = isArabic ? 'ARGON — المشاركة المحلية' : 'ARGON — Local Sharing';
-      const text = `${first.name} (${percent}%)`;
-      void import('@tauri-apps/api/core')
-        .then(({ invoke }) =>
-          invoke('sync_android_transfer_notification', {
-            activeCount,
-            title,
-            text,
-            progress: percent,
-            indeterminate: first.status === 'hashing' || first.status === 'verifying'
-          })
-        )
-        .catch(() => {});
-    }
+    const first = active[0];
+    const percent = first && first.total > 0 ? Math.min(100, Math.round((first.bytes / first.total) * 100)) : 0;
+    const isArabic = typeof document !== 'undefined' && (document.documentElement.lang === 'ar' || document.documentElement.dir === 'rtl');
+    const title = activeCount > 0 ? (isArabic ? 'ARGON — المشاركة المحلية' : 'ARGON — Local Sharing') : '';
+    const text = first ? `${first.name} (${percent}%)` : '';
+    void import('@tauri-apps/api/core')
+      .then(({ invoke }) =>
+        invoke('sync_android_transfer_notification', {
+          activeCount,
+          title,
+          text,
+          progress: percent,
+          indeterminate: first ? (first.status === 'hashing' || first.status === 'verifying') : false
+        })
+      )
+      .catch(() => {});
   }
   public async execute<T=void>(command:string,args?:Record<string,unknown>):Promise<T> {
     if(!nativeRuntime()){const error='المشاركة تتطلب تطبيق ARGON المثبّت.';this.set({error});throw new Error(error);}

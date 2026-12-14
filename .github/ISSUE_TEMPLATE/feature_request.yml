@@ -18,7 +18,7 @@ body:
     id: solution
     attributes:
       label: Proposed Solution
-      description: What should Otium do to resolve this?
+      description: What should ARGON do to resolve this?
     validations:
       required: true
   - type: textarea

@@ -493,13 +493,15 @@ async fn hf_fetch_repo(
 
 #[tauri::command]
 async fn antivirus_scan_file(
+    app: AppHandle,
     kind: Option<String>,
     path: String,
 ) -> Result<argon_downloader_core::antivirus::ScanResult, String> {
+    let safe_path = resolve_safe_user_file(&app, &path).await?;
     Ok(argon_downloader_core::antivirus::scan_file(
         kind.as_deref().unwrap_or("auto"),
         None,
-        std::path::Path::new(&path),
+        &safe_path,
     )
     .await)
 }
@@ -614,9 +616,13 @@ async fn open_media_sniffer(
     app: AppHandle,
     url: Option<String>,
 ) -> Result<serde_json::Value, String> {
+    let target = url.unwrap_or_else(|| "https://google.com".to_string());
+    let parsed = reqwest::Url::parse(&target).map_err(|_| "الرابط غير صالح".to_string())?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err("يسمح فقط بروابط HTTP/HTTPS".to_string());
+    }
     #[cfg(target_os = "android")]
     {
-        let target = url.unwrap_or_else(|| "https://google.com".to_string());
         flow_mobile::call(
             app,
             "openMediaSniffer",
@@ -626,7 +632,6 @@ async fn open_media_sniffer(
     }
     #[cfg(not(target_os = "android"))]
     {
-        let target = url.unwrap_or_else(|| "https://google.com".to_string());
         app.opener()
             .open_url(&target, None::<&str>)
             .map_err(|e| format!("تعذر فتح المتصفح: {e}"))?;
@@ -635,19 +640,24 @@ async fn open_media_sniffer(
 }
 
 #[tauri::command]
-fn parse_torrent_info(
+async fn parse_torrent_info(
+    app: AppHandle,
     raw_uri_or_path: String,
 ) -> Result<argon_downloader_core::TorrentMetadata, String> {
     if argon_downloader_core::is_magnet_uri(&raw_uri_or_path) {
         argon_downloader_core::parse_magnet_uri(&raw_uri_or_path)
     } else {
-        let path = std::path::Path::new(&raw_uri_or_path);
-        if path.exists() {
-            let bytes = std::fs::read(path).map_err(|e| format!("تعذر قراءة ملف التورنت: {e}"))?;
-            argon_downloader_core::parse_torrent_bytes(&bytes)
-        } else {
-            Err("الرابط أو الملف ليس رابط ماغنت صالحاً أو ملف تورنت موجود".to_string())
+        let safe_path = resolve_safe_user_file(&app, &raw_uri_or_path).await?;
+        let meta = tokio::fs::metadata(&safe_path)
+            .await
+            .map_err(|e| format!("تعذر قراءة ملف التورنت: {e}"))?;
+        if meta.len() > 16 * 1024 * 1024 {
+            return Err("حجم ملف التورنت يتجاوز الحد المسموح (16 MiB)".to_string());
         }
+        let bytes = tokio::fs::read(&safe_path)
+            .await
+            .map_err(|e| format!("تعذر قراءة ملف التورنت: {e}"))?;
+        argon_downloader_core::parse_torrent_bytes(&bytes)
     }
 }
 
@@ -1079,10 +1089,10 @@ fn start_browser_bridge(app_handle: AppHandle) {
 
                 if let Some(ref orig) = origin_header {
                     let lower = orig.to_ascii_lowercase();
-                    if lower.starts_with("http://") || lower.starts_with("https://") {
+                    if lower == "null" || lower.starts_with("http://") || lower.starts_with("https://") {
                         let body = r#"{"error":"forbidden_origin","message":"Web origins are blocked from communicating with ARGON loopback bridge"}"#;
                         let response = format!(
-                            "HTTP/1.1 403 Forbidden\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
+                            "HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
                             body.len(),
                             body
                         );
@@ -1091,7 +1101,15 @@ fn start_browser_bridge(app_handle: AppHandle) {
                     }
                 }
 
-                if request.starts_with("OPTIONS") {
+                let first_line = request.lines().next().unwrap_or("");
+                let mut req_parts = first_line.split_whitespace();
+                let req_method = req_parts.next().unwrap_or("");
+                let req_path = req_parts
+                    .next()
+                    .map(|p| p.split('?').next().unwrap_or(p))
+                    .unwrap_or("");
+
+                if req_method == "OPTIONS" {
                     let allowed_origin = match origin_header.as_deref() {
                         Some(orig)
                             if orig.starts_with("chrome-extension://")
@@ -1141,10 +1159,21 @@ fn start_browser_bridge(app_handle: AppHandle) {
 
                 let has_ffmpeg = media::has_ffmpeg_installed(&app);
 
-                if request.starts_with("GET /sample.txt ") {
+                if req_method == "GET" && req_path == "/sample.txt" {
+                    if !token_valid {
+                        let body = r#"{"error":"unauthorized_client","message":"Unauthorized client"}"#;
+                        let response = format!(
+                            "HTTP/1.1 401 Unauthorized\r\n{}Connection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
+                            cors_origin_str,
+                            body.len(),
+                            body
+                        );
+                        let _ = socket.write_all(response.as_bytes()).await;
+                        return;
+                    }
                     let body = "ARGON browser integration test.\r\n";
                     let reply = format!(
-                        "HTTP/1.1 200 OK\r\nContent-Type: text/plain\r\nContent-Disposition: attachment; filename=argon-browser-test.txt\r\nCache-Control: no-store\r\nContent-Length: {}\r\n\r\n",
+                        "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Type: text/plain\r\nContent-Disposition: attachment; filename=argon-browser-test.txt\r\nCache-Control: no-store\r\nContent-Length: {}\r\n\r\n",
                         body.len(),
                     );
                     if socket.write_all(reply.as_bytes()).await.is_ok() {
@@ -1155,7 +1184,7 @@ fn start_browser_bridge(app_handle: AppHandle) {
                     return;
                 }
 
-                if request.starts_with("GET /ping ") || request.starts_with("GET /status ") {
+                if req_method == "GET" && (req_path == "/ping" || req_path == "/status") {
                     let mut caps = vec!["persisted-handoff", "staged-handoff", "direct-files", "cookies-post"];
                     if has_ffmpeg {
                         caps.push("ffmpeg-hls");
@@ -1179,10 +1208,14 @@ fn start_browser_bridge(app_handle: AppHandle) {
                     return;
                 }
 
-                let handoff_action = ["status", "commit", "abort"].into_iter().find(|action| {
-                    request.starts_with(&format!("POST /handoff/{action} "))
-                });
-                if request.starts_with("POST /add ") || handoff_action.is_some() {
+                let handoff_action = if req_method == "POST" {
+                    ["status", "commit", "abort"]
+                        .into_iter()
+                        .find(|action| req_path == format!("/handoff/{action}"))
+                } else {
+                    None
+                };
+                if (req_method == "POST" && req_path == "/add") || handoff_action.is_some() {
                     if !token_valid {
                         let body = r#"{"error":"unauthorized_client","message":"Unauthorized client: pair the browser extension using your ARGON Bridge Key"}"#;
                         let response = format!(

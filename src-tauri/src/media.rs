@@ -230,8 +230,23 @@ async fn run_ytdlp_json(
             }
         }
 
-        // Auto-heal: Try updating yt-dlp once in background and retry extraction
-        if update_ytdlp_tool(app.clone()).await.is_ok() {
+        // Auto-heal: Only attempt yt-dlp self-update on extractor/signature failures with a 12h cooldown.
+        static LAST_YTDLP_AUTO_UPDATE_MS: std::sync::atomic::AtomicU64 =
+            std::sync::atomic::AtomicU64::new(0);
+        let lower_err = stderr_lossy.to_ascii_lowercase();
+        let extractor_failure = lower_err.contains("extractor")
+            || lower_err.contains("signature")
+            || lower_err.contains("unable to extract")
+            || lower_err.contains("nsig");
+        let now_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map(|d| d.as_millis() as u64)
+            .unwrap_or(0);
+        let prev_ms = LAST_YTDLP_AUTO_UPDATE_MS.load(std::sync::atomic::Ordering::Relaxed);
+        let cooldown_elapsed = now_ms.saturating_sub(prev_ms) >= 12 * 60 * 60 * 1000;
+        if extractor_failure && cooldown_elapsed {
+            LAST_YTDLP_AUTO_UPDATE_MS.store(now_ms, std::sync::atomic::Ordering::Relaxed);
+            if update_ytdlp_tool(app.clone()).await.is_ok() {
             if let Ok((executable_retry, node_retry, _)) = resolve_tool_paths(app) {
                 let mut retry_cmd = tokio::process::Command::new(executable_retry);
                 retry_cmd.kill_on_drop(true);
@@ -264,6 +279,7 @@ async fn run_ytdlp_json(
                     }
                 }
             }
+        }
         }
         let error = String::from_utf8_lossy(&output.stderr);
         return Err(format!(

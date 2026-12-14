@@ -28,8 +28,10 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.argon.mobile.EngineHolder
 import com.argon.mobile.EngineUiState
@@ -281,31 +283,69 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
             }
         }
 
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+        if (!state.flowEnabled && state.flowPairings.isEmpty() && state.flowIncoming.isEmpty()) {
+            item {
+                Surface(
+                    color = ArgonSurface,
+                    shape = RoundedCornerShape(18.dp),
+                    border = BorderStroke(1.dp, ArgonBorder),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    OutlinedTextField(
-                        value = addressInput,
-                        onValueChange = { addressInput = it },
-                        placeholder = { Text(strings.connectIpPort, color = ArgonTextSecondary) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = ArgonPrimary,
-                            unfocusedBorderColor = ArgonBorder,
-                            focusedContainerColor = ArgonSurface,
-                            unfocusedContainerColor = ArgonSurface,
-                            focusedTextColor = ArgonTextPrimary,
-                            unfocusedTextColor = ArgonTextPrimary
-                        ),
-                        modifier = Modifier.weight(1f)
-                    )
-                    Button(
-                        enabled = state.flowEnabled && addressInput.isNotBlank(),
+                    Column(
+                        modifier = Modifier.padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Text(
+                            text = strings.flowGuideTitle,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = ArgonTextPrimary
+                        )
+                        Text(
+                            text = strings.flowGuideSteps,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ArgonTextSecondary
+                        )
+                        Button(
+                            onClick = { EngineHolder.toggleFlow(true) },
+                            colors = ButtonDefaults.buttonColors(containerColor = ArgonPrimary, contentColor = ArgonOnPrimary),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().height(44.dp)
+                        ) {
+                            Text(strings.enableFlowNow, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+            }
+        }
+
+        if (state.flowEnabled) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            OutlinedTextField(
+                                value = addressInput,
+                                onValueChange = { addressInput = it },
+                                placeholder = { Text("192.168.1.5:54127", color = ArgonTextSecondary) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(14.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = ArgonPrimary,
+                                    unfocusedBorderColor = ArgonBorder,
+                                    focusedContainerColor = ArgonSurface,
+                                    unfocusedContainerColor = ArgonSurface,
+                                    focusedTextColor = ArgonTextPrimary,
+                                    unfocusedTextColor = ArgonTextPrimary
+                                ),
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        Button(
+                            enabled = addressInput.isNotBlank(),
                         onClick = {
                             EngineHolder.connectFlowPeer(addressInput)
                             addressInput = ""
@@ -353,6 +393,7 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
                     }
                 }
             }
+        }
         }
 
         if (state.flowPeers.isNotEmpty()) {
@@ -510,9 +551,9 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
     }
 
     if (showQrDialog) {
-        val primaryEndpoint = state.flowAddresses.firstOrNull()?.let { "$it:${state.flowPort}" } ?: ""
+        val primaryEndpoint = state.flowAddresses.firstOrNull() ?: ""
         val qrBmp = remember(primaryEndpoint) {
-            QrHelpers.generateQrBitmap("argon-flow://$primaryEndpoint")
+            if (primaryEndpoint.isNotBlank()) QrHelpers.generateQrBitmap("argon-flow://$primaryEndpoint") else null
         }
         AlertDialog(
             containerColor = ArgonSurface,

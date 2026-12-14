@@ -437,6 +437,7 @@ export function QuickAddBar({ lang, onAdd, detectedClipboardUrl, intakeKey, onCl
                 setError('');
                 setNotice('');
                 setMediaMeta(null);
+                setTorrentMeta(null);
               }}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' && (!isMultiline || event.ctrlKey || event.metaKey)) {
@@ -458,6 +459,7 @@ export function QuickAddBar({ lang, onAdd, detectedClipboardUrl, intakeKey, onCl
                   setError('');
                   setNotice('');
                   setMediaMeta(null);
+                  setTorrentMeta(null);
                   input.current?.focus();
                 } catch {
                   input.current?.focus();

@@ -30,14 +30,23 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ lang, requestedTab }
   const [toolMessage, setToolMessage] = useState<string | null>(null);
   const [showCookieModal, setShowCookieModal] = useState(false);
   const [bridgeRepairMsg, setBridgeRepairMsg] = useState<string | null>(null);
+  const [debridDirty, setDebridDirty] = useState(false);
   const debounceTimers = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
   const patchDebounced = (key: string, next: Partial<AppSettings>, delay = 350) => {
     setS((prev) => ({ ...prev, ...next }));
     if (debounceTimers.current[key]) clearTimeout(debounceTimers.current[key]);
     debounceTimers.current[key] = setTimeout(() => {
-      void downloadManager.updateSettings(next).catch(() => {});
+      void downloadManager.updateSettings(next).catch((err) => {
+        setToolMessage(String(err));
+      });
     }, delay);
   };
+
+  useEffect(() => {
+    return () => {
+      Object.values(debounceTimers.current).forEach((timer) => clearTimeout(timer));
+    };
+  }, []);
 
   useEffect(() => {
     if (requestedTab) setTab(requestedTab.tab);
@@ -50,22 +59,30 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ lang, requestedTab }
       if (!directoryDirty) {
         setDirectoryDraft(latest.defaultDirectory);
       }
-      setDebridKeyDraft((prev) => (prev === '' && latest.debridApiKey ? latest.debridApiKey : prev));
+      if (!debridDirty) {
+        setDebridKeyDraft(latest.debridApiKey ?? '');
+      }
     });
-  }, [directoryDirty]);
+  }, [directoryDirty, debridDirty]);
 
   useEffect(() => {
     if (android || typeof window === 'undefined' || !('__TAURI_INTERNALS__' in window)) return;
     void downloadManager.mediaToolsStatus().then(setMediaTools).catch(() => {});
+    let disposed = false;
     let unlisten: (() => void) | undefined;
     void import('@tauri-apps/api/event').then(({ listen }) =>
       listen<{ tool: string; phase: string; downloaded: number; total?: number }>('media-tool-progress', (ev) => {
         setToolProgress({ downloaded: ev.payload.downloaded, total: ev.payload.total });
       }).then((fn) => {
-        unlisten = fn;
+        if (disposed) {
+          fn();
+        } else {
+          unlisten = fn;
+        }
       })
     );
     return () => {
+      disposed = true;
       unlisten?.();
     };
   }, [android]);
@@ -605,6 +622,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ lang, requestedTab }
                 placeholder={ar ? 'أدخل مفتاح API هنا...' : 'Enter API token...'}
                 value={debridKeyDraft}
                 onChange={(e) => {
+                  setDebridDirty(true);
                   setDebridKeyDraft(e.target.value);
                   patchDebounced('debridApiKey', { debridApiKey: e.target.value.trim() });
                 }}

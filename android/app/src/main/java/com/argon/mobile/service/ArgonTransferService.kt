@@ -6,6 +6,7 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
@@ -23,10 +24,16 @@ class ArgonTransferService : Service() {
     override fun onCreate() {
         super.onCreate()
         acquireLocks()
-        startForeground(
-            NOTIFICATION_ID,
-            buildNotification("ARGON Active", "Running background transfers", null)
-        )
+        val notification = buildNotification("ARGON Active", "Running background transfers", null)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            startForeground(
+                NOTIFICATION_ID,
+                notification,
+                ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC
+            )
+        } else {
+            startForeground(NOTIFICATION_ID, notification)
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -50,7 +57,7 @@ class ArgonTransferService : Service() {
                 mgr.notify(NOTIFICATION_ID, buildNotification(title, text, progress))
             }
         }
-        return START_STICKY
+        return START_NOT_STICKY
     }
 
     override fun onDestroy() {
@@ -113,6 +120,9 @@ class ArgonTransferService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
+        val isAr = EngineHolder.uiState.value.lang == com.argon.mobile.ui.AppLang.AR
+        val pauseLabel = if (isAr) "إيقاف الكل" else "Pause All"
+        val stopLabel = if (isAr) "إيقاف" else "Stop"
         val builder = NotificationCompat.Builder(this, ArgonApp.CHANNEL_TRANSFERS)
             .setContentTitle(title)
             .setContentText(text)
@@ -120,8 +130,8 @@ class ArgonTransferService : Service() {
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setContentIntent(pendingOpen)
-            .addAction(0, "Pause All", pendingPause)
-            .addAction(0, "Stop", pendingStop)
+            .addAction(0, pauseLabel, pendingPause)
+            .addAction(0, stopLabel, pendingStop)
 
         if (progress != null) {
             builder.setProgress(100, progress, false)

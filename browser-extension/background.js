@@ -91,13 +91,18 @@ async function notify(message) {
 }
 
 chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (tab?.incognito) {
+    void notify(['التصفح الخفي مستبعد من الإرسال إلى ARGON.', 'Incognito tabs are excluded from sending to ARGON.']);
+    return;
+  }
   const url = info.menuItemId === 'argon-link' ? info.linkUrl : info.menuItemId === 'argon-media' ? info.srcUrl : info.selectionText?.trim();
   if (!httpUrl(url) && !isMagnetUrl(url)) { void notify(['اختر رابط تنزيل مباشر أو رابط Magnet صالح.', 'Choose a direct HTTP/HTTPS URL or valid Magnet link.']); return; }
   void (async () => {
     const settings = await chrome.storage.local.get(DEFAULTS);
     const ping = await connection();
+    if (ping.authRequired && !ping.authenticated) throw new Error('unauthorized_client');
     const allowPlaylists = !!ping.capabilities?.includes('ffmpeg-hls');
-    const headers = isMagnetUrl(url) ? undefined : await buildAuthHeaders(url, info.frameUrl || tab?.url, settings, !!tab?.incognito);
+    const headers = isMagnetUrl(url) ? undefined : await buildAuthHeaders(url, info.frameUrl || tab?.url, settings, false);
     await sendDownload(url, undefined, info.frameUrl || tab?.url, headers, undefined, undefined, allowPlaylists);
   })().then(
     () => notify(['تمت إضافة الرابط إلى ARGON.', 'Link added to ARGON.']),
@@ -137,7 +142,7 @@ async function captureStaged(key, item, settings, ping) {
   try {
     await chrome.downloads.pause(item.id);
     const url = item.finalUrl || item.url;
-    const headers = await buildAuthHeaders(url, item.referrer, settings);
+    const headers = await buildAuthHeaders(url, item.referrer, settings, !!item.incognito);
     const filename = item.filename?.split(/[\\/]+/).pop();
     try {
       await sendDownload(url, filename, item.referrer, headers, undefined, undefined, !!ping.capabilities?.includes('ffmpeg-hls'), { requestId });
@@ -240,7 +245,10 @@ chrome.runtime.onMessage.addListener((request, sender, respond) => {
         );
         respond({ ok: true });
       }
-      catch { respond({ ok: false, error: 'offline' }); }
+      catch (err) {
+        const code = err instanceof Error ? err.message : 'offline';
+        respond({ ok: false, error: code === 'unauthorized_client' || code === 'media_tools_required' ? code : 'offline' });
+      }
     })().catch(() => respond({ ok: false }));
     return true;
   }

@@ -96,6 +96,16 @@ data class UiStrings(
     val updateDownloadInstall: String,
     val updateDownloading: String,
     val updateIgnoreVersion: String,
+    val clearInput: String,
+    val statusReady: String,
+    val emptyDownloadsHint: String,
+    val pasteAndStart: String,
+    val flowGuideTitle: String,
+    val flowGuideSteps: String,
+    val enableFlowNow: String,
+    val settingsGroupNetwork: String,
+    val settingsGroupSystem: String,
+    val settingsGroupAbout: String,
 )
 
 fun stringsFor(lang: AppLang): UiStrings = when (lang) {
@@ -193,6 +203,16 @@ fun stringsFor(lang: AppLang): UiStrings = when (lang) {
         updateDownloadInstall = "تنزيل وتثبيت",
         updateDownloading = "جاري تنزيل التحديث...",
         updateIgnoreVersion = "تجاهل",
+        clearInput = "مسح",
+        statusReady = "جاهز",
+        emptyDownloadsHint = "يدعم الروابط المباشرة وروابط Magnet والمشاركة المباشرة من المتصفح والتطبيقات الأخرى.",
+        pasteAndStart = "لصق رابط من الحافظة",
+        flowGuideTitle = "مشاركة محلية مشفرة بدون إنترنت",
+        flowGuideSteps = "1. فعّل الخدمة بالأعلى.\n2. امسح رمز QR أو اختر الجهاز القريب.\n3. طابق رمز الأرقام الستة لبدء النقل.",
+        enableFlowNow = "تفعيل المشاركة الآن",
+        settingsGroupNetwork = "الشبكة والأداء",
+        settingsGroupSystem = "التخزين والنظام",
+        settingsGroupAbout = "الجهاز والتحديثات",
     )
 
     AppLang.EN -> UiStrings(
@@ -289,5 +309,15 @@ fun stringsFor(lang: AppLang): UiStrings = when (lang) {
         updateDownloadInstall = "Download & Install",
         updateDownloading = "Downloading update...",
         updateIgnoreVersion = "Ignore",
+        clearInput = "Clear",
+        statusReady = "Ready",
+        emptyDownloadsHint = "Supports direct HTTP/HTTPS links, Magnet URIs, and Android Share from any browser or app.",
+        pasteAndStart = "Paste from Clipboard",
+        flowGuideTitle = "Encrypted Offline LAN Sharing",
+        flowGuideSteps = "1. Enable Flow v2 above.\n2. Scan QR or select a nearby device.\n3. Verify the 6-digit code to transfer.",
+        enableFlowNow = "Enable Flow Now",
+        settingsGroupNetwork = "Network & Performance",
+        settingsGroupSystem = "Storage & System",
+        settingsGroupAbout = "Device & Updates",
     )
 }

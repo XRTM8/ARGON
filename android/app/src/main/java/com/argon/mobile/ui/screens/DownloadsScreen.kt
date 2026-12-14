@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
@@ -28,9 +29,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.argon.mobile.DownloadItem
 import com.argon.mobile.EngineHolder
@@ -87,6 +91,7 @@ fun DownloadsScreen(
                         onValueChange = onUrlChange,
                         placeholder = { Text(strings.urlPlaceholder, color = ArgonTextSecondary) },
                         singleLine = true,
+                        textStyle = LocalTextStyle.current.merge(TextStyle(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr)),
                         shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             focusedBorderColor = ArgonPrimary,
@@ -97,12 +102,19 @@ fun DownloadsScreen(
                             unfocusedTextColor = ArgonTextPrimary
                         ),
                         trailingIcon = {
-                            IconButton(onClick = {
-                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                val clip = cm.primaryClip?.getItemAt(0)?.text?.toString()?.trim()
-                                if (!clip.isNullOrBlank()) onUrlChange(clip)
-                            }) {
-                                Icon(Icons.Default.ContentPaste, contentDescription = strings.paste, tint = ArgonTextSecondary)
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                if (urlInput.isNotEmpty()) {
+                                    IconButton(onClick = { onUrlChange("") }) {
+                                        Icon(Icons.Default.Close, contentDescription = strings.clearInput, tint = ArgonTextSecondary)
+                                    }
+                                }
+                                IconButton(onClick = {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    val clip = cm.primaryClip?.getItemAt(0)?.text?.toString()?.trim()
+                                    if (!clip.isNullOrBlank()) onUrlChange(clip)
+                                }) {
+                                    Icon(Icons.Default.ContentPaste, contentDescription = strings.paste, tint = ArgonPrimary)
+                                }
                             }
                         },
                         modifier = Modifier.fillMaxWidth()
@@ -151,11 +163,13 @@ fun DownloadsScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val activeCount = items.count { !it.status.equals("Completed", ignoreCase = true) }
+                    val completedCount = items.size - activeCount
                     DownloadFilter.entries.forEach { entry ->
                         val label = when (entry) {
-                            DownloadFilter.ALL -> strings.filterAll
-                            DownloadFilter.ACTIVE -> strings.filterActive
-                            DownloadFilter.COMPLETED -> strings.filterCompleted
+                            DownloadFilter.ALL -> "${strings.filterAll} (${items.size})"
+                            DownloadFilter.ACTIVE -> "${strings.filterActive} ($activeCount)"
+                            DownloadFilter.COMPLETED -> "${strings.filterCompleted} ($completedCount)"
                         }
                         val selected = filter == entry
                         Surface(
@@ -258,17 +272,46 @@ fun DownloadsScreen(
                     border = BorderStroke(1.dp, ArgonBorder),
                     modifier = Modifier.fillMaxWidth()
                 ) {
-                    Box(
+                    Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 36.dp, horizontal = 16.dp),
-                        contentAlignment = Alignment.Center
+                            .padding(vertical = 32.dp, horizontal = 20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        Icon(
+                            Icons.Default.Download,
+                            contentDescription = null,
+                            tint = ArgonTextSecondary,
+                            modifier = Modifier.size(34.dp)
+                        )
                         Text(
                             text = if (items.isEmpty()) strings.noDownloads else strings.noMatches,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = ArgonTextSecondary
+                            style = MaterialTheme.typography.titleSmall,
+                            color = ArgonTextPrimary
                         )
+                        if (items.isEmpty()) {
+                            Text(
+                                text = strings.emptyDownloadsHint,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = ArgonTextSecondary,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            OutlinedButton(
+                                onClick = {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    val clip = cm.primaryClip?.getItemAt(0)?.text?.toString()?.trim()
+                                    if (!clip.isNullOrBlank()) onUrlChange(clip)
+                                },
+                                border = BorderStroke(1.dp, ArgonBorder),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(Icons.Default.ContentPaste, contentDescription = null, modifier = Modifier.size(16.dp), tint = ArgonPrimary)
+                                Spacer(Modifier.width(6.dp))
+                                Text(strings.pasteAndStart, color = ArgonPrimary)
+                            }
+                        }
                     }
                 }
             }

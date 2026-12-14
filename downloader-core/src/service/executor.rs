@@ -34,7 +34,7 @@ impl DownloaderService {
             .get_or_create_task_pacer(&task_id, task.speed_limit_bytes_per_sec);
 
         // 0. Optional Debrid unrestriction for locked hosts & torrents
-        let mut _debrid_failure: Option<String> = None;
+        let mut debrid_failure: Option<String> = None;
         if settings.debrid_enabled {
             if let Some(ref api_key) = settings.debrid_api_key {
                 if !api_key.trim().is_empty()
@@ -73,15 +73,18 @@ impl DownloaderService {
                             self.sync_task_metadata(&task).await?;
                         }
                         Err(e) => {
-                            _debrid_failure = Some(e);
+                            debrid_failure = Some(e);
                         }
                     }
                 }
             }
         }
 
-        // Catch unresolved torrent magnet URIs: fall back to native librqbit on desktop
+        // Catch unresolved torrent magnet URIs: never fall back silently to P2P if Debrid was explicitly configured and failed
         if crate::torrent::is_magnet_uri(&task.url) {
+            if let Some(err) = debrid_failure {
+                return Err(format!("Real-Debrid failed: {err}"));
+            }
             #[cfg(not(target_os = "android"))]
             {
                 let out_dir = self
@@ -515,16 +518,12 @@ impl DownloaderService {
             }
         }
 
-        task.status = TaskStatus::Completed;
-        task.speed_bytes_per_sec = 0.0;
-        task.eta_seconds = 0;
-        task.completed_at = Some(now_ms());
-
         if settings.antivirus_enabled
             && crate::antivirus::should_scan(&settings.antivirus_extensions, &final_path)
         {
             match crate::antivirus::scan_file(&settings.antivirus_kind, None, &final_path).await {
                 crate::antivirus::ScanResult::Infected { detail } => {
+                    let _ = tokio::fs::remove_file(&final_path).await;
                     return Err(format!("Antivirus threat detected: {detail}"));
                 }
                 crate::antivirus::ScanResult::Error { detail } => {
@@ -533,6 +532,11 @@ impl DownloaderService {
                 crate::antivirus::ScanResult::Clean | crate::antivirus::ScanResult::Skipped => {}
             }
         }
+
+        task.status = TaskStatus::Completed;
+        task.speed_bytes_per_sec = 0.0;
+        task.eta_seconds = 0;
+        task.completed_at = Some(now_ms());
 
         Ok(task)
     }

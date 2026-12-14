@@ -127,6 +127,14 @@ fun ArgonAppShell(state: EngineUiState) {
             if (!granted) {
                 notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
+        } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.WRITE_EXTERNAL_STORAGE
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notifLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+            }
         }
     }
 
@@ -143,6 +151,8 @@ fun ArgonAppShell(state: EngineUiState) {
             ) {
                 CompactHeader(
                     initialized = state.initialized,
+                    activeDownloads = state.downloads.count { it.status.equals("Downloading", ignoreCase = true) },
+                    flowEnabled = state.flowEnabled,
                     version = state.appVersion,
                     tab = currentTab,
                     strings = strings
@@ -195,6 +205,8 @@ fun ArgonAppShell(state: EngineUiState) {
 @Composable
 private fun CompactHeader(
     initialized: Boolean,
+    activeDownloads: Int,
+    flowEnabled: Boolean,
     version: String,
     tab: ArgonTab,
     strings: UiStrings,
@@ -203,6 +215,17 @@ private fun CompactHeader(
         ArgonTab.DOWNLOADS -> strings.subtitleDownloads
         ArgonTab.FLOW -> strings.subtitleFlow
         ArgonTab.SETTINGS -> strings.subtitleSettings
+    }
+    val dotColor = when {
+        !initialized -> ArgonWarning
+        activeDownloads > 0 || flowEnabled -> ArgonSuccess
+        else -> ArgonTextSecondary
+    }
+    val statusText = when {
+        !initialized -> strings.startingEngine
+        activeDownloads > 0 -> "v$version · $activeDownloads"
+        flowEnabled -> "v$version · Flow"
+        else -> "v$version · ${strings.statusReady}"
     }
     Row(
         modifier = Modifier
@@ -239,10 +262,10 @@ private fun CompactHeader(
                     modifier = Modifier
                         .size(7.dp)
                         .clip(CircleShape)
-                        .background(if (initialized) ArgonSuccess else ArgonTextSecondary)
+                        .background(dotColor)
                 )
                 Text(
-                    text = if (initialized) "v$version" else strings.startingEngine,
+                    text = statusText,
                     style = MaterialTheme.typography.labelSmall,
                     color = ArgonTextPrimary
                 )

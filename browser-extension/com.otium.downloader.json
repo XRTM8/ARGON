@@ -1,7 +1,7 @@
 {
   "name": "com.otium.downloader",
   "description": "ARGON Native Messaging Host",
-  "path": "C:\\Users\\mjd20\\AppData\\Local\\ARGON\\ARGON.exe",
+  "path": "ARGON.exe",
   "type": "stdio",
   "allowed_origins": [
     "chrome-extension://ikdgdlmiillcilhcjcbmplacomoiemhk/"

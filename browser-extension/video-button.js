@@ -1,5 +1,5 @@
 (() => {
-  if (window.top !== window || chrome.extension?.inIncognitoContext) return;
+  if (window.top !== window) return;
   const host = document.createElement('span');
   host.style.cssText = 'all:initial;position:fixed;z-index:2147483646;display:none;pointer-events:none;';
   const shadow = host.attachShadow({ mode: 'closed' });
@@ -32,7 +32,7 @@
   }
   function show(element) {
     video = element; clearTimeout(timer);
-    void refresh().then(() => { if (available) { host.style.display = 'block'; position(); timer = setTimeout(() => { host.style.display = 'none'; }, 4000); } });
+    void refresh().then(() => { if (video === element && available) { host.style.display = 'block'; position(); timer = setTimeout(() => { host.style.display = 'none'; }, 4000); } });
   }
   function findVideoAtPoint(event) {
     if (event.target instanceof HTMLVideoElement) return event.target;
@@ -50,7 +50,9 @@
     if (active) show(active);
   };
   window.addEventListener('popstate', () => setTimeout(checkPlaying, 400));
-  window.addEventListener('yt-navigate-finish', () => setTimeout(checkPlaying, 400));
+  if (/youtube\.com$/i.test(location.hostname)) {
+    window.addEventListener('yt-navigate-finish', () => setTimeout(checkPlaying, 400));
+  }
   for (const event of ['scroll', 'resize']) window.addEventListener(event, () => { if (!frame) frame = requestAnimationFrame(() => { frame = null; position(); }); }, { passive: true, capture: true });
   host.addEventListener('pointerenter', () => clearTimeout(timer));
   host.addEventListener('pointerleave', () => { timer = setTimeout(() => { host.style.display = 'none'; }, 1500); });

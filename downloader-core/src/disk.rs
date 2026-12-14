@@ -291,7 +291,7 @@ impl CoalescedDiskWriter {
             return Ok(());
         }
         let permit = if let Some(ref budget) = self.memory_budget {
-            let cost = (buf.len() as u32).clamp(1, (WRITE_BUFFER_CAP * 2) as u32);
+            let cost = (buf.len() as u32).clamp(1, (64 * 1024 * 1024) as u32);
             Some(
                 budget
                     .clone()
@@ -512,10 +512,15 @@ pub fn is_forbidden_system_path(canonical: &Path) -> bool {
 }
 
 pub async fn delete_safe_file(path: &Path, allowed_roots: &[PathBuf]) -> Result<(), String> {
-    if !path.exists() {
-        return Ok(());
+    let meta = match tokio::fs::symlink_metadata(path).await {
+        Ok(m) => m,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        Err(e) => return Err(e.to_string()),
+    };
+    if meta.file_type().is_symlink() {
+        return Err("Security violation: cannot delete symlinks".into());
     }
-    if !path.is_file() {
+    if !meta.is_file() {
         return Err("Security violation: destination must be a file, not a directory".into());
     }
     let canonical = tokio::fs::canonicalize(path)
@@ -524,11 +529,15 @@ pub async fn delete_safe_file(path: &Path, allowed_roots: &[PathBuf]) -> Result<
     if is_forbidden_system_path(&canonical) {
         return Err("Security violation: cannot delete system protected files".into());
     }
-    let in_allowed = allowed_roots.iter().any(|root| {
-        root.canonicalize()
-            .ok()
-            .is_some_and(|c| canonical.starts_with(&c))
-    });
+    let mut in_allowed = false;
+    for root in allowed_roots {
+        if let Ok(c) = tokio::fs::canonicalize(root).await {
+            if canonical.starts_with(&c) {
+                in_allowed = true;
+                break;
+            }
+        }
+    }
     if !in_allowed {
         return Err("Security violation: target file is outside user allowed directories".into());
     }

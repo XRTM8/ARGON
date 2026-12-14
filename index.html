@@ -6,6 +6,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#000000" />
     <title>ARGON</title>
+    <script>
+      try {
+        var savedLang = localStorage.getItem('argon_language');
+        if (savedLang === 'en') {
+          document.documentElement.lang = 'en';
+          document.documentElement.dir = 'ltr';
+        }
+      } catch (e) {}
+    </script>
   </head>
   <body class="argon-body">
     <div id="root"></div>

@@ -48,7 +48,7 @@ impl HostLimits {
     /// Returns the effective connection cap for `host`, bounded by `configured_cap`.
     pub fn effective_limit(&self, host: &str, configured_cap: usize) -> usize {
         let cap = configured_cap.max(1);
-        let mut guard = self.inner.lock().expect("host limits mutex poisoned");
+        let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         if let Some(entry) = guard.get(host) {
             if entry.recorded_at.elapsed() < self.ttl {
                 return entry.learned_limit.max(1).min(cap);
@@ -61,7 +61,7 @@ impl HostLimits {
     /// Records a connection refusal (429 / 503 / 403 / reset) and lowers the host's cap.
     pub fn record_refusal(&self, host: &str, active_connections: usize) {
         let new_limit = active_connections.saturating_sub(1).max(1);
-        let mut guard = self.inner.lock().expect("host limits mutex poisoned");
+        let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let entry = guard.entry(host.to_string()).or_insert(HostEntry {
             learned_limit: new_limit,
             recorded_at: Instant::now(),
@@ -73,7 +73,7 @@ impl HostLimits {
     }
 
     pub fn export_limits(&self) -> Vec<HostLimitRecord> {
-        let guard = self.inner.lock().expect("host limits mutex poisoned");
+        let guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         guard
             .iter()
             .filter(|(_, e)| e.recorded_at.elapsed() < self.ttl)
@@ -85,7 +85,7 @@ impl HostLimits {
     }
 
     pub fn import_limits(&self, records: Vec<HostLimitRecord>) {
-        let mut guard = self.inner.lock().expect("host limits mutex poisoned");
+        let mut guard = self.inner.lock().unwrap_or_else(|e| e.into_inner());
         let now = Instant::now();
         for rec in records {
             if rec.max_connections > 0 {

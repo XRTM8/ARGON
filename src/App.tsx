@@ -57,6 +57,8 @@ export function App() {
   const [miniMode, setMiniMode] = useState(false);
 
   const toggleMiniMode = async (enable: boolean) => {
+    const isAndroid = typeof navigator !== 'undefined' && /android/i.test(navigator.userAgent);
+    if (isAndroid) return;
     setMiniMode(enable);
     const inTauri = typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
     if (inTauri) {
@@ -71,7 +73,7 @@ export function App() {
           await appWindow.setAlwaysOnTop(false);
         }
       } catch {
-        // safe fallback
+        setMiniMode(false);
       }
     }
   };
@@ -198,7 +200,8 @@ export function App() {
     };
 
     const handleDragOver = (event: DragEvent) => {
-      if (event.dataTransfer?.types.includes('text/plain') || event.dataTransfer?.types.includes('text/uri-list')) {
+      const types = event.dataTransfer?.types;
+      if (types?.includes('text/plain') || types?.includes('text/uri-list') || types?.includes('Files')) {
         event.preventDefault();
         setDragging(true);
       }
@@ -303,15 +306,18 @@ export function App() {
 
   if (miniMode) {
     return (
-      <MiniWidget
-        lang={lang}
-        theme={theme}
-        tasks={tasks}
-        stats={stats}
-        speedHistory={speedHistory}
-        onToggleTheme={toggleTheme}
-        onRestore={() => void toggleMiniMode(false)}
-      />
+      <>
+        <MiniWidget
+          lang={lang}
+          theme={theme}
+          tasks={tasks}
+          stats={stats}
+          speedHistory={speedHistory}
+          onToggleTheme={toggleTheme}
+          onRestore={() => void toggleMiniMode(false)}
+        />
+        <FlowDialogs lang={lang} />
+      </>
     );
   }
 

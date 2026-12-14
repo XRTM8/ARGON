@@ -154,6 +154,14 @@ export function TaskCard({
         </div>
         <div
           className="download-identity"
+          role="button"
+          tabIndex={0}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              event.currentTarget.click();
+            }
+          }}
           onClick={() => {
             if (typeof window !== 'undefined' && window.innerWidth <= 1260) {
               setExpanded((prev) => !prev);
@@ -194,13 +202,13 @@ export function TaskCard({
             <i />
             {status}
           </span>
-          {(known || task.downloadedBytes > 0) && (
-            <span ref={bytesRef} className="transfer-numbers" dir="ltr">
-              {completed
-                ? formatBytes(task.totalBytes || task.downloadedBytes)
-                : `${formatBytes(task.downloadedBytes)}${known ? ` / ${formatBytes(task.totalBytes)}` : ''}`}
-            </span>
-          )}
+          <span ref={bytesRef} className="transfer-numbers" dir="ltr">
+            {completed
+              ? formatBytes(task.totalBytes || task.downloadedBytes)
+              : known || task.downloadedBytes > 0
+                ? `${formatBytes(task.downloadedBytes)}${known ? ` / ${formatBytes(task.totalBytes)}` : ''}`
+                : ''}
+          </span>
           {active && (
             <span ref={compactRateRef} className="compact-rate" dir="ltr">
               {task.speedBytesPerSec > 0

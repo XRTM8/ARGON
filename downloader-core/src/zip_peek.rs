@@ -221,18 +221,26 @@ pub async fn extract_remote_zip_entry(
     entry: &RemoteZipEntry,
     dest_path: &Path,
 ) -> Result<u64, String> {
-    if !entry.extractable {
+    let parsed = reqwest::Url::parse(url).map_err(|_| "Invalid ZIP URL".to_string())?;
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err("Only HTTP and HTTPS URLs are supported for ZIP peek".into());
+    }
+    if !entry.extractable || !matches!(entry.method, 0 | 8) {
         return Err("Entry is encrypted or uses an unsupported compression method".into());
     }
     if entry.compressed_size > MAX_EXTRACT_BYTES || entry.size > MAX_EXTRACT_BYTES {
         return Err("Single-file ZIP extraction is limited to 128 MiB; download the full archive instead".into());
     }
+    let hdr_end = entry
+        .header_offset
+        .checked_add(LOCAL_LEN as u64 - 1)
+        .ok_or_else(|| "ZIP header offset overflow".to_string())?;
     let local_hdr = fetch_range(
         client,
         url,
         headers,
         entry.header_offset,
-        entry.header_offset + LOCAL_LEN as u64 - 1,
+        hdr_end,
     )
     .await?;
     if local_hdr.len() < LOCAL_LEN || u32_le(&local_hdr, 0) != Some(SIG_LOCAL) {
@@ -240,7 +248,12 @@ pub async fn extract_remote_zip_entry(
     }
     let name_len = u16_le(&local_hdr, 26).unwrap_or(0) as u64;
     let extra_len = u16_le(&local_hdr, 28).unwrap_or(0) as u64;
-    let data_start = entry.header_offset + LOCAL_LEN as u64 + name_len + extra_len;
+    let data_start = entry
+        .header_offset
+        .checked_add(LOCAL_LEN as u64)
+        .and_then(|v| v.checked_add(name_len))
+        .and_then(|v| v.checked_add(extra_len))
+        .ok_or_else(|| "ZIP data offset overflow".to_string())?;
 
     if entry.compressed_size == 0 {
         if let Some(parent) = dest_path.parent() {
@@ -250,12 +263,15 @@ pub async fn extract_remote_zip_entry(
         return Ok(0);
     }
 
+    let data_end = data_start
+        .checked_add(entry.compressed_size - 1)
+        .ok_or_else(|| "ZIP payload range overflow".to_string())?;
     let payload = fetch_range(
         client,
         url,
         headers,
         data_start,
-        data_start + entry.compressed_size - 1,
+        data_end,
     )
     .await?;
 

@@ -377,11 +377,15 @@ impl<'a> BencodeParser<'a> {
         let len = len_str.parse::<usize>().map_err(|e| e.to_string())?;
 
         self.pos += colon + 1;
-        if self.pos + len > self.data.len() {
+        let end = self
+            .pos
+            .checked_add(len)
+            .ok_or_else(|| "Bencode byte string length overflow".to_string())?;
+        if end > self.data.len() {
             return Err("Bencode byte string out of bounds".to_string());
         }
-        let slice = &self.data[self.pos..self.pos + len];
-        self.pos += len;
+        let slice = &self.data[self.pos..end];
+        self.pos = end;
         Ok(BencodeValue::Bytes(slice.to_vec()))
     }
 
@@ -500,7 +504,9 @@ pub fn parse_torrent_bytes(bytes: &[u8]) -> Result<TorrentMetadata, String> {
                     .and_then(|v| v.as_i64())
                     .unwrap_or(0)
                     .max(0) as u64;
-                total_length += flen;
+                total_length = total_length
+                    .checked_add(flen)
+                    .ok_or_else(|| "Torrent total length overflow".to_string())?;
 
                 let path_segments = f_dict
                     .get("path.utf-8")

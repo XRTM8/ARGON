@@ -311,6 +311,9 @@ impl DownloaderService {
                 if !p.is_absolute() {
                     return Err("أدخل مسار مجلد كاملًا، مثل C:\\Downloads".into());
                 }
+                if disk::is_forbidden_system_path(&p) {
+                    return Err("لا يمكن استخدام مجلد نظام كمسار للحفظ".into());
+                }
                 tokio::fs::create_dir_all(&p)
                     .await
                     .map_err(|e| format!("Cannot create directory: {e}"))?;
@@ -434,7 +437,19 @@ impl DownloaderService {
                 state.settings.antivirus_extensions = v;
             }
             if let Some(v) = patch.category_directories {
-                state.settings.category_directories = v;
+                let mut validated = std::collections::HashMap::new();
+                for (cat, dir) in v {
+                    let trimmed = dir.trim();
+                    if trimmed.is_empty() {
+                        continue;
+                    }
+                    let p = PathBuf::from(trimmed);
+                    if !p.is_absolute() || disk::is_forbidden_system_path(&p) {
+                        return Err(format!("مسار التصنيف غير صالح أو محظور: {trimmed}"));
+                    }
+                    validated.insert(cat, p.to_string_lossy().into_owned());
+                }
+                state.settings.category_directories = validated;
             }
             state.settings.clone()
         };
@@ -762,7 +777,22 @@ impl DownloaderService {
         let Some(path) = save_path else {
             return Ok(None);
         };
-        let hash = disk::verify_file_sha256(Path::new(&path)).await?;
+        let p = Path::new(&path);
+        if disk::is_forbidden_system_path(p) {
+            return Err("لا يمكن التحقق من ملف في مسار نظام محظور".into());
+        }
+        let allowed_roots = self.allowed_roots().await;
+        let canonical = tokio::fs::canonicalize(p)
+            .await
+            .map_err(|e| format!("تعذر الوصول إلى الملف: {e}"))?;
+        if !allowed_roots.iter().any(|root| {
+            std::fs::canonicalize(root)
+                .map(|cr| canonical.starts_with(cr))
+                .unwrap_or(false)
+        }) {
+            return Err("المسار خارج مجلدات التنزيل المسموح بها".into());
+        }
+        let hash = disk::verify_file_sha256(&canonical).await?;
         {
             let mut state = self.state.write().await;
             if let Some(task) = state.tasks.get_mut(id) {
