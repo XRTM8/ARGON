@@ -111,6 +111,7 @@ data class EngineUiState(
     val availableUpdate: AppUpdateInfo? = null,
     val updateChecking: Boolean = false,
     val updateCheckedOnce: Boolean = false,
+    val updateCheckError: String? = null,
     val updateDownloading: Boolean = false,
     val updateDownloadProgress: Int = 0,
 )
@@ -530,7 +531,7 @@ object EngineHolder : MobileEventListener {
         if (_uiState.value.updateChecking) return
         val currentVersion = _uiState.value.appVersion
         val ignored = prefs?.getString(KEY_IGNORED_UPDATE_VERSION, null)
-        _uiState.value = _uiState.value.copy(updateChecking = true)
+        _uiState.value = _uiState.value.copy(updateChecking = true, updateCheckError = null)
         scope.launch {
             prefs?.edit()?.putLong(KEY_LAST_UPDATE_CHECK, System.currentTimeMillis())?.apply()
             val result = UpdateChecker.checkForUpdate(currentVersion, ignored, force)
@@ -539,11 +540,13 @@ object EngineHolder : MobileEventListener {
                     availableUpdate = info,
                     updateChecking = false,
                     updateCheckedOnce = true,
+                    updateCheckError = null,
                 )
             }.onFailure { err ->
                 _uiState.value = _uiState.value.copy(
                     updateChecking = false,
-                    updateCheckedOnce = true,
+                    updateCheckedOnce = false,
+                    updateCheckError = err.message ?: "Update check failed",
                     error = if (force) err.message else _uiState.value.error,
                 )
             }

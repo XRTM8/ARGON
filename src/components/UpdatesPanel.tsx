@@ -72,7 +72,7 @@ export function UpdatesPanel({ lang }: { lang: 'ar' | 'en' }) {
   };
   const displayError = localError || state.error;
   return <section className="updates-panel glass-panel" aria-label={ar ? 'تحديثات التطبيق' : 'Application updates'}>
-    <div className="update-heading"><ShieldCheck size={19} /><div><h2>{ar ? 'تحديثات التطبيق' : 'Application updates'}</h2><span dir="ltr">ARGON {CURRENT_VERSION}{state.mode === 'portable' ? ' · Portable' : installed ? ' · Windows installer' : android ? ' · Android' : ''}</span></div><button className="action-button" disabled={busy || state.phase === 'ready' || ['unknown', 'preview'].includes(state.mode)} onClick={() => { setLocalError(null); void updateManager.check(); }}><RefreshCw size={14} className={state.phase === 'checking' ? 'animate-spin' : ''} />{ar ? 'فحص الآن' : 'Check now'}</button></div>
+    <div className="update-heading"><ShieldCheck size={19} /><div><h2>{ar ? 'تحديثات التطبيق' : 'Application updates'}</h2><span dir="ltr">ARGON {CURRENT_VERSION}{state.mode === 'portable' ? ' · Portable' : installed ? ' · Windows installer' : android ? ' · Android' : ''}</span></div><button className="action-button" disabled={busy || state.phase === 'ready'} onClick={() => { setLocalError(null); void updateManager.check(); }}><RefreshCw size={14} className={state.phase === 'checking' ? 'animate-spin' : ''} />{ar ? 'فحص الآن' : 'Check now'}</button></div>
     <div className="update-preference">
       <div>
         <strong>{ar ? 'فحص وتنزيل التحديثات تلقائياً' : 'Check and download updates automatically'}</strong>

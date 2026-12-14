@@ -117,7 +117,6 @@ export class UpdateManager {
     if (['ready', 'installing'].includes(this.state.phase)) return Promise.resolve(this.state);
     return this.checking = (async () => {
       await this.initialize();
-      if (this.state.mode === 'preview') return this.state;
       this.patch({ phase: 'checking', error: undefined });
       try {
         if (this.state.mode === 'installed') {
@@ -127,7 +126,7 @@ export class UpdateManager {
           if (isNewerVersion(release.version, this.deps.version)) {
             this.manualAsset = compatibleManualAsset(release, this.deps.android);
             if (this.deps.android && !release.assets.androidApk) throw new Error('android_apk_unavailable');
-            if (!this.manualAsset || (this.state.mode === 'unsupported' && !this.deps.android)) throw new Error('incompatible_update_package');
+            if (this.state.mode !== 'preview' && (!this.manualAsset || (this.state.mode === 'unsupported' && !this.deps.android))) throw new Error('incompatible_update_package');
             this.patch({ phase: 'available', version: release.version, notes: release.notes });
           } else this.patch({ phase: 'current', version: undefined });
         }
@@ -143,6 +142,7 @@ export class UpdateManager {
     return this.downloading = (async () => {
       this.patch({ error: undefined });
       try {
+        if (this.state.mode === 'preview') throw new Error('preview_unsupported');
         if (this.state.mode === 'installed') {
           this.patch({ phase: 'downloading', downloaded: 0, total: undefined });
           const result = await this.deps.backend('update_download'); if (result) this.accept(result);

@@ -337,11 +337,13 @@ private fun UpdateSectionCard(state: EngineUiState, strings: UiStrings) {
                     Text(
                         text = when {
                             state.updateChecking -> strings.updateChecking
+                            state.updateCheckError != null -> state.updateCheckError
                             state.updateCheckedOnce -> "${strings.updateUpToDate} (v${state.appVersion})"
                             else -> "${strings.versionLabel}: v${state.appVersion}"
                         },
                         style = MaterialTheme.typography.bodySmall,
-                        color = ArgonTextSecondary
+                        color = if (state.updateCheckError != null) ArgonError else ArgonTextSecondary,
+                        modifier = Modifier.weight(1f).padding(end = 8.dp)
                     )
                     OutlinedButton(
                         enabled = !state.updateChecking,

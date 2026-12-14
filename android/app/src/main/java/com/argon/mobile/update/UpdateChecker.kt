@@ -25,22 +25,103 @@ data class AppUpdateInfo(
 object UpdateChecker {
     private const val FEED_URL =
         "https://github.com/XRTM8/ARGON/releases/latest/download/latest.json"
+    private const val GITHUB_API_URL =
+        "https://api.github.com/repos/XRTM8/ARGON/releases/latest"
+
+    private fun fetchJsonWithRedirects(startUrl: String): String {
+        var current = startUrl
+        repeat(6) {
+            val conn = (URL(current).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 10000
+                readTimeout = 10000
+                requestMethod = "GET"
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", "ARGON-Android")
+                setRequestProperty("Accept", "application/json")
+                setRequestProperty("Cache-Control", "no-cache")
+            }
+            val code = conn.responseCode
+            if (code in 300..399) {
+                val loc = conn.getHeaderField("Location")?.takeIf { it.isNotBlank() }
+                    ?: error("Redirect without Location ($code)")
+                current = URL(URL(current), loc).toString()
+                conn.disconnect()
+                return@repeat
+            }
+            if (code !in 200..299) {
+                conn.disconnect()
+                error("HTTP $code")
+            }
+            return conn.inputStream.bufferedReader().use { it.readText() }
+        }
+        error("Too many redirects")
+    }
 
     fun checkForUpdate(
         currentVersion: String,
         ignoredVersion: String?,
         force: Boolean,
     ): Result<AppUpdateInfo?> = runCatching {
-        val conn = (URL(FEED_URL).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 8000
-            readTimeout = 8000
-            requestMethod = "GET"
-            setRequestProperty("Accept", "application/json")
+        val abis = Build.SUPPORTED_ABIS.toList()
+        val feedBody = runCatching { fetchJsonWithRedirects(FEED_URL) }.getOrNull()
+        if (feedBody != null) {
+            val parsed = runCatching {
+                parseFeed(feedBody, currentVersion, ignoredVersion, force, abis)
+            }.getOrNull()
+            if (parsed != null || !feedBody.isNullOrBlank()) {
+                return@runCatching parsed
+            }
         }
-        val code = conn.responseCode
-        if (code !in 200..299) error("HTTP $code")
-        val body = conn.inputStream.bufferedReader().use { it.readText() }
-        parseFeed(body, currentVersion, ignoredVersion, force, Build.SUPPORTED_ABIS.toList())
+        val apiBody = fetchJsonWithRedirects(GITHUB_API_URL)
+        parseGithubApiFeed(apiBody, currentVersion, ignoredVersion, force, abis)
+    }
+
+    internal fun parseGithubApiFeed(
+        jsonText: String,
+        currentVersion: String,
+        ignoredVersion: String?,
+        force: Boolean,
+        supportedAbis: List<String>,
+    ): AppUpdateInfo? {
+        val root = JSONObject(jsonText)
+        val tag = root.optString("tag_name", "").trim().removePrefix("v").removePrefix("V")
+        if (tag.isEmpty()) return null
+        if (compareSemver(tag, currentVersion) <= 0) return null
+        if (!force && ignoredVersion == tag) return null
+
+        val notes = root.optString("body", "")
+        val assets = root.optJSONArray("assets") ?: return null
+        val prefersArm64 = supportedAbis.any { it == "arm64-v8a" }
+        var arm64Asset: JSONObject? = null
+        var universalAsset: JSONObject? = null
+
+        for (i in 0 until assets.length()) {
+            val asset = assets.getJSONObject(i)
+            val name = asset.optString("name")
+            if (name.endsWith(".apk", ignoreCase = true)) {
+                if (name.contains("arm64", ignoreCase = true)) {
+                    arm64Asset = asset
+                } else {
+                    universalAsset = asset
+                }
+            }
+        }
+
+        val chosen = if (prefersArm64) (arm64Asset ?: universalAsset) else (universalAsset ?: arm64Asset)
+        val url = chosen?.optString("browser_download_url", "")?.takeIf { it.isNotBlank() } ?: return null
+        val digest = chosen.optString("digest", "").trim()
+        val sha = if (digest.startsWith("sha256:", ignoreCase = true)) {
+            digest.substringAfter(":").trim().takeIf { it.length == 64 }
+        } else null
+
+        return AppUpdateInfo(
+            version = tag,
+            notes = notes,
+            apkUrl = url,
+            apkName = chosen.optString("name", "ARGON_${tag}.apk"),
+            expectedSha256 = sha,
+            sizeBytes = chosen.optLong("size", 0L),
+        )
     }
 
     internal fun parseFeed(
@@ -170,7 +251,7 @@ object UpdateChecker {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             context.startActivity(permIntent)
-            return@runCatching
+            error("Please allow installing unknown apps for ARGON, then tap Download & Install again.")
         }
         val uri = FileProvider.getUriForFile(
             context,
