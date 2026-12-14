@@ -154,7 +154,7 @@ jobs:
           "$SDKM" "platforms;android-35" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018"
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android
+          targets: aarch64-linux-android,armv7-linux-androideabi
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: |
@@ -171,7 +171,7 @@ jobs:
         run: |
           set -euo pipefail
           cd mobile-core
-          cargo ndk -t arm64-v8a -o ../android/app/src/main/jniLibs build --release
+          cargo ndk -t arm64-v8a -t armeabi-v7a -o ../android/app/src/main/jniLibs build --release
           cargo build
           cargo run --bin uniffi-bindgen -- generate --library target/debug/libargon_mobile_core.so --language kotlin --out-dir ../android/app/src/main/java
       - name: Decode persistent Android keystore
@@ -206,18 +206,22 @@ jobs:
           VERSION: ${{ needs.verify.outputs.version }}
         run: |
           set -euo pipefail
-          mapfile -t apks < <(find android/app/build/outputs/apk/release -type f -name '*.apk' ! -name '*unsigned*' | sort)
-          if [[ "${#apks[@]}" -ne 1 ]]; then
-            echo "::error::Expected exactly one signed APK, found ${#apks[@]}: ${apks[*]}"
+          arm64_apk="$(find android/app/build/outputs/apk/release -type f -name '*arm64-v8a*.apk' ! -name '*unsigned*' | head -n1)"
+          univ_apk="$(find android/app/build/outputs/apk/release -type f -name '*universal*.apk' ! -name '*unsigned*' | head -n1)"
+          if [[ -z "$arm64_apk" || -z "$univ_apk" ]]; then
+            echo "::error::Expected signed arm64-v8a and universal APKs in android/app/build/outputs/apk/release"
+            ls -la android/app/build/outputs/apk/release || true
             exit 1
           fi
           mkdir -p release-android
-          apk_out="release-android/ARGON_${VERSION}_arm64.apk"
-          cp "${apks[0]}" "$apk_out"
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk_out"
-          badging="$("$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$apk_out")"
-          echo "$badging" | grep -q "name='com.otium.downloader'"
-          echo "$badging" | grep -q "versionName='${VERSION}'"
+          cp "$arm64_apk" "release-android/ARGON_${VERSION}_arm64.apk"
+          cp "$univ_apk" "release-android/ARGON_${VERSION}_universal.apk"
+          for apk_out in "release-android/ARGON_${VERSION}_arm64.apk" "release-android/ARGON_${VERSION}_universal.apk"; do
+            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk_out"
+            badging="$("$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$apk_out")"
+            echo "$badging" | grep -q "name='com.otium.downloader'"
+            echo "$badging" | grep -q "versionName='${VERSION}'"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: release-android
