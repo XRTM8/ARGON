@@ -83,7 +83,8 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
         item {
             Surface(
                 color = ArgonSurface,
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, if (state.flowEnabled) ArgonTelemetry.copy(alpha = 0.35f) else ArgonBorder),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -585,44 +586,4 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
             }
         )
     }
-}
-
-@Composable
-private fun SendTextDialog(
-    peerName: String,
-    strings: UiStrings,
-    onDismiss: () -> Unit,
-    onSend: (String) -> Unit
-) {
-    var text by remember { mutableStateOf("") }
-
-    AlertDialog(
-        containerColor = ArgonSurface,
-        onDismissRequest = onDismiss,
-        title = { Text("${strings.sendTextTo} $peerName", color = ArgonTextPrimary) },
-        text = {
-            OutlinedTextField(
-                value = text,
-                onValueChange = { text = it },
-                label = { Text(strings.message, color = ArgonTextSecondary) },
-                minLines = 3,
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = ArgonPrimary,
-                    unfocusedBorderColor = ArgonBorder,
-                    focusedTextColor = ArgonTextPrimary,
-                    unfocusedTextColor = ArgonTextPrimary
-                )
-            )
-        },
-        confirmButton = {
-            Button(
-                enabled = text.isNotBlank(),
-                onClick = { onSend(text) },
-                colors = ButtonDefaults.buttonColors(containerColor = ArgonPrimary, contentColor = ArgonOnPrimary)
-            ) { Text(strings.send) }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text(strings.cancel, color = ArgonTextSecondary) }
-        }
-    )
 }

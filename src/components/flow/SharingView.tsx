@@ -1,0 +1,332 @@
+import { useState } from 'react';
+import {
+  Send,
+  Smartphone,
+  Monitor,
+  Power,
+  Plus,
+  Wifi,
+  ShieldCheck,
+  ShieldQuestion,
+  Link2,
+  X,
+  FileText,
+  Copy,
+  Check,
+  AlertCircle,
+  Cable,
+  Unplug
+} from 'lucide-react';
+import { useFlow } from '../../core/useFlow';
+import { nativeRuntime } from '../../core/flowClient';
+import { writeClipboardText } from '../../core/clipboard';
+import { formatBytes } from '../../core/segmentation';
+import type { MainViewTab } from '../Header';
+import { PairingQr } from './PairingQr';
+import { FlowTransferList } from './FlowTransferList';
+import { runFlow, type FlowLang } from './flowHelpers';
+
+export function SharingView({ lang, onSwitchTab }: { lang: FlowLang; onSwitchTab?: (tab: MainViewTab) => void }) {
+  const { snapshot, selectedFiles, selectedPeerId, pending, client } = useFlow();
+  const ar = lang === 'ar';
+  const [address, setAddress] = useState('');
+  const [copied, setCopied] = useState(false);
+
+  const peer = snapshot?.peers.find((p) => p.id === selectedPeerId);
+  const enabled = !!snapshot?.enabled;
+
+  const toggle = () => runFlow(client.execute(enabled ? 'flow_stop' : 'flow_start'));
+  const connect = () => {
+    const value = address.trim();
+    if (!value) return;
+    runFlow(client.execute('flow_connect', { address: value.includes(':') ? value : `${value}:54127` }));
+  };
+
+  return (
+    <div className="sharing-view">
+      {onSwitchTab && (
+        <div className="mobile-flow-switch">
+          <button type="button" className="is-active" onClick={() => onSwitchTab('sharing')}>
+            {ar ? 'مشاركة الملفات' : 'Local Sharing'}
+          </button>
+          <button type="button" onClick={() => onSwitchTab('clipboard')}>
+            {ar ? 'الحافظة المشفرة' : 'Clipboard'}
+          </button>
+        </div>
+      )}
+
+      <div className="view-header">
+        <div className="view-header-title">
+          <h1>{ar ? 'المشاركة المحلية' : 'Local Sharing'}</h1>
+          {Boolean(snapshot?.peers.length) && (
+            <span className="count-badge" dir="ltr">
+              {snapshot?.peers.length}
+            </span>
+          )}
+        </div>
+
+        <button
+          className={`action-button ${enabled ? '' : 'primary'}`}
+          disabled={!nativeRuntime() || pending.includes('flow_start') || pending.includes('flow_stop')}
+          onClick={toggle}
+        >
+          <Power size={15} />
+          <span>{enabled ? (ar ? 'إيقاف' : 'Turn off') : ar ? 'تشغيل المشاركة' : 'Enable sharing'}</span>
+        </button>
+      </div>
+
+      {!nativeRuntime() && (
+        <div className="runtime-notice" role="status">
+          <AlertCircle size={16} />
+          <span>
+            {ar
+              ? 'معاينة للواجهة: بروتوكول Flow يتطلب تشغيل تطبيق ARGON المكتبي أو المحمول.'
+              : 'Preview mode: Flow protocol operates natively inside ARGON desktop and mobile builds.'}
+          </span>
+        </div>
+      )}
+
+      {enabled && snapshot && (
+        <div className="connection-strip glass-panel">
+          <div>
+            <Wifi size={16} className="accent-text" />
+            <span style={{ fontWeight: 600 }}>{snapshot.name}</span>
+            <span style={{ color: 'var(--argon-subtle)' }}>·</span>
+            <code dir="ltr">{snapshot.addresses[0] || '127.0.0.1:54127'}</code>
+          </div>
+
+          <button
+            className="text-button"
+            onClick={() => {
+              void writeClipboardText(snapshot.addresses[0] || '')
+                .then(() => setCopied(true))
+                .catch(() => setCopied(false));
+              setTimeout(() => setCopied(false), 1600);
+            }}
+          >
+            {copied ? <Check size={13} className="status-ok" /> : <Copy size={13} />}
+            <span>{copied ? (ar ? 'تم النسخ' : 'Copied') : ar ? 'نسخ العنوان' : 'Copy Address'}</span>
+          </button>
+        </div>
+      )}
+
+      <div className="sharing-grid">
+        <section className="sharing-workspace">
+          {enabled && (
+            <div className="section-title">
+              <h2>{ar ? 'الأجهزة القريبة' : 'Nearby Devices'}</h2>
+              <span>{ar ? 'Wi-Fi محلي' : 'Local Wi-Fi'}</span>
+            </div>
+          )}
+
+          {snapshot?.peers.length ? (
+            <div className="peer-grid">
+              {snapshot.peers.map((device) => (
+                <article key={device.id} className={`peer-card ${device.id === selectedPeerId ? 'is-selected' : ''}`}>
+                  <button
+                    className="peer-select"
+                    aria-pressed={device.id === selectedPeerId}
+                    onClick={() => client.selectPeer(device.id)}
+                  >
+                    <span className="peer-icon">
+                      {device.name.toLowerCase().includes('phone') || device.name.includes('هاتف') ? (
+                        <Smartphone size={20} />
+                      ) : (
+                        <Monitor size={20} />
+                      )}
+                    </span>
+                    <strong dir="auto">{device.name}</strong>
+                    <span className="peer-status">
+                      {device.trusted ? (
+                        <ShieldCheck size={13} className="status-ok" />
+                      ) : (
+                        <ShieldQuestion size={13} className="status-warn" />
+                      )}
+                      <span>
+                        {device.trusted
+                          ? ar ? 'مقترن وموثوق' : 'Paired & Verified'
+                          : ar ? 'غير مقترن' : 'Not paired'}
+                      </span>
+                      <i className={`presence ${device.online ? 'online' : ''}`} />
+                    </span>
+                    <code dir="ltr">{device.address}</code>
+                  </button>
+
+                  <button
+                    className="peer-pair text-button"
+                    disabled={!enabled || pending.includes('flow_pair_peer')}
+                    onClick={() =>
+                      runFlow(client.execute(device.trusted ? 'flow_revoke_peer' : 'flow_pair_peer', { peerId: device.id }))
+                    }
+                  >
+                    {device.trusted ? <Unplug size={13} /> : <Link2 size={13} />}
+                    <span>{device.trusted ? (ar ? 'إلغاء الاقتران' : 'Unpair') : ar ? 'بدء الاقتران' : 'Pair Device'}</span>
+                  </button>
+                </article>
+              ))}
+            </div>
+          ) : (
+            <div className="device-empty glass-panel">
+              <Cable size={24} />
+              <strong>{enabled ? (ar ? 'لم يتم العثور على أجهزة بعد' : 'Searching for local devices...') : ar ? 'المشاركة المحلية متوقفة' : 'Local Sharing is Off'}</strong>
+              <p>
+                {enabled
+                  ? ar
+                    ? 'تأكد من فتح تطبيق ARGON على الجهاز الآخر والاتصال بنفس الشبكة.'
+                    : 'Ensure ARGON is open on the target device and connected to the same LAN.'
+                  : ar
+                    ? 'اضغط "تشغيل المشاركة" أعلاه لبدء استقبال وإرسال الملفات بأمان.'
+                    : 'Click "Enable Sharing" above to securely send and receive files.'}
+              </p>
+            </div>
+          )}
+
+          <div className="manual-connect">
+            <label htmlFor="flow-address">{ar ? 'اتصال مباشر بعنوان IP' : 'Direct IP Connect'}</label>
+            <div>
+              <input
+                id="flow-address"
+                dir="ltr"
+                value={address}
+                onChange={(e) => setAddress(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') connect();
+                }}
+                placeholder="192.168.1.5:54127"
+                autoComplete="off"
+              />
+              <button
+                className="action-button"
+                disabled={!enabled || !address.trim() || pending.includes('flow_connect')}
+                onClick={connect}
+              >
+                <Link2 size={14} />
+                <span>{ar ? 'اتصال' : 'Connect'}</span>
+              </button>
+            </div>
+          </div>
+
+          <PairingQr lang={lang} />
+
+          <div className="send-drop glass-panel">
+            <div>
+              <h2>{peer ? (ar ? `إرسال إلى: ${peer.name}` : `Target: ${peer.name}`) : ar ? 'إرسال ملفات' : 'Send Files'}</h2>
+              <p>
+                {peer?.trusted
+                  ? ar
+                    ? 'اختر ملفات للإرسال المشفر عبر بروتوكول Noise XX.'
+                    : 'Select files for end-to-end encrypted transfer.'
+                  : ar
+                    ? 'اختر جهازاً مقترناً أولاً للبدء بالإرسال.'
+                    : 'Pair with a device above to begin sending.'}
+              </p>
+            </div>
+            <button
+              className="action-button primary"
+              disabled={!nativeRuntime() || pending.includes('flow_choose_files')}
+              onClick={() => runFlow(client.chooseFiles())}
+            >
+              <Plus size={15} />
+              <span>{ar ? 'اختيار ملفات' : 'Select Files'}</span>
+            </button>
+          </div>
+
+          {selectedFiles.length > 0 && (
+            <div className="glass-panel" style={{ marginTop: 14, padding: 16 }}>
+              <div className="section-title">
+                <h2>{ar ? 'الملفات المحددة' : 'Staged Files'}</h2>
+                <span>
+                  {selectedFiles.length} · {formatBytes(selectedFiles.reduce((sum, f) => sum + f.size, 0))}
+                </span>
+              </div>
+
+              <div style={{ display: 'grid', gap: 6, margin: '10px 0' }}>
+                {selectedFiles.map((file) => (
+                  <div
+                    key={file.id}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 10,
+                      padding: '8px 10px',
+                      background: 'var(--argon-surface)',
+                      borderRadius: 7
+                    }}
+                  >
+                    <FileText size={15} className="accent-text" />
+                    <span dir="auto" style={{ flex: 1, fontSize: 12.5 }}>
+                      {file.name}
+                    </span>
+                    <small dir="ltr" style={{ color: 'var(--argon-subtle)', fontFamily: 'monospace' }}>
+                      {formatBytes(file.size)}
+                    </small>
+                    <button className="icon-button" aria-label={ar ? 'إزالة' : 'Remove'} onClick={() => client.removeSelected(file.id)}>
+                      <X size={13} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 10, borderTop: '1px solid var(--argon-border)' }}>
+                <span style={{ fontSize: 11.5, color: 'var(--argon-subtle)' }}>
+                  {peer?.trusted
+                    ? ar ? 'سيتلقى الطرف الآخر طلب قبول قبل الحفظ.' : 'Receiver must confirm prompt before transfer.'
+                    : ar ? 'يلزم اقتران الجهاز أولاً.' : 'Pair device before sending.'}
+                </span>
+
+                <button
+                  className="action-button primary"
+                  disabled={!enabled || !peer?.trusted || pending.includes('flow_send_files')}
+                  onClick={() => runFlow(client.sendFiles())}
+                >
+                  <Send size={14} />
+                  <span>{ar ? 'إرسال الآن' : 'Dispatch Files'}</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {(enabled || (snapshot?.transfers.length ?? 0) > 0) && (
+            <>
+              <div className="section-title" style={{ marginTop: 18 }}>
+                <h2>{ar ? 'عمليات النقل' : 'Transfers'}</h2>
+              </div>
+              <div className="glass-panel">
+                <FlowTransferList lang={lang} />
+              </div>
+            </>
+          )}
+        </section>
+
+        <aside className="sharing-aside glass-panel">
+          <ShieldCheck size={20} className="accent-text" />
+          <h2>{ar ? 'حماية مشفرة نقطة لنقطة' : 'Zero-Knowledge Security'}</h2>
+          <p>
+            {ar
+              ? 'تتم جميع الاتصالات محلياً عبر بروتوكول Noise XX دون المرور عبر أي خوادم أو طرف ثالث.'
+              : 'All communication is direct peer-to-peer over encrypted Noise XX sockets without intermediary servers.'}
+          </p>
+          <div className="aside-rule" />
+          <div className="sharing-feature-list">
+            <span>
+              <Check size={13} className="status-ok" />
+              <span>{ar ? 'تشفير ChaChaPoly مع توثيق BLAKE2s' : 'ChaCha20-Poly1305 + BLAKE2s'}</span>
+            </span>
+            <span>
+              <Check size={13} className="status-ok" />
+              <span>{ar ? 'فحص تلقائي لبصمة SHA-256 للملفات' : 'Mandatory SHA-256 integrity'}</span>
+            </span>
+            <span>
+              <Check size={13} className="status-ok" />
+              <span>{ar ? 'رمز اقتران بصري 6 أرقام' : '6-digit visual handshake'}</span>
+            </span>
+            <span>
+              <Check size={13} className="status-ok" />
+              <span>{ar ? 'استئناف تلقائي للملفات بعد الانقطاع' : 'Resume on reconnection'}</span>
+            </span>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}

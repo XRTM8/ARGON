@@ -2,13 +2,14 @@ import {
   ArrowDownToLine,
   Send,
   History,
+  Puzzle,
   Sliders
 } from 'lucide-react';
 import { ArgonMark } from './ArgonMark';
 import type { DownloadStats } from '../types/downloader';
 
 export type MainViewTab = 'downloads' | 'sharing' | 'clipboard' | 'history' | 'browser' | 'settings';
-export const CURRENT_VERSION = '3.2.7';
+export const CURRENT_VERSION = '3.2.8';
 
 interface Props {
   lang: 'ar' | 'en';
@@ -28,6 +29,7 @@ export function Header({ lang, activeTab, onTabChange, stats, runtime }: Props) 
     icon: typeof ArrowDownToLine;
     count?: number;
     active: boolean;
+    hideOnMobile?: boolean;
   }> = [
     {
       id: 'downloads',
@@ -49,10 +51,17 @@ export function Header({ lang, activeTab, onTabChange, stats, runtime }: Props) 
       active: activeTab === 'history'
     },
     {
+      id: 'browser',
+      label: ar ? 'المتصفح' : 'Extension',
+      icon: Puzzle,
+      active: activeTab === 'browser',
+      hideOnMobile: true
+    },
+    {
       id: 'settings',
       label: ar ? 'الإعدادات' : 'Settings',
       icon: Sliders,
-      active: activeTab === 'settings' || activeTab === 'browser'
+      active: activeTab === 'settings'
     }
   ];
 
@@ -60,23 +69,23 @@ export function Header({ lang, activeTab, onTabChange, stats, runtime }: Props) 
     <aside className="argon-sidebar">
       <div className="argon-brand" dir={ar ? 'rtl' : 'ltr'}>
         <div className="argon-emblem-wrap">
-          <ArgonMark size={24} />
+          <ArgonMark size={22} />
         </div>
         <div className="argon-brand-text">
           <div className="argon-brand-title-row">
             <strong>{ar ? 'آرغون' : 'ARGON'}</strong>
             <span className="argon-version-pill" dir="ltr">v{CURRENT_VERSION}</span>
           </div>
-          <span>{ar ? 'مدير التنزيلات السريع' : 'DOWNLOAD STUDIO'}</span>
+          <span>{ar ? 'استوديو التنزيلات' : 'DOWNLOAD STUDIO'}</span>
         </div>
       </div>
 
       <nav className="sidebar-navigation" aria-label={ar ? 'أقسام التطبيق' : 'Application sections'}>
-        {links.map(({ id, label, icon: Icon, count, active }) => (
+        {links.map(({ id, label, icon: Icon, count, active, hideOnMobile }) => (
           <button
             key={id}
             type="button"
-            className={active ? 'is-active' : ''}
+            className={`${active ? 'is-active' : ''} ${hideOnMobile ? 'hide-on-mobile' : ''}`.trim()}
             aria-current={active ? 'page' : undefined}
             onClick={() => onTabChange(id)}
           >
@@ -94,7 +103,7 @@ export function Header({ lang, activeTab, onTabChange, stats, runtime }: Props) 
             {({
               preview: ar ? 'معاينة' : 'Preview',
               starting: ar ? 'جاري التشغيل…' : 'Starting…',
-              ready: ar ? 'جاهز' : 'Ready',
+              ready: ar ? 'المحرك جاهز' : 'Engine ready',
               error: ar ? 'متوقف' : 'Offline'
             })[runtime]}
           </span>

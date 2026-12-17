@@ -174,6 +174,18 @@ object UpdateChecker {
         )
     }
 
+    internal fun resolveSafeApkDestination(apkUrl: String, apkName: String, updatesDir: File): File {
+        require(apkUrl.startsWith("https://", ignoreCase = true)) {
+            "Refusing non-HTTPS APK update URL"
+        }
+        val safeName = File(apkName).name.ifBlank { "ARGON_update.apk" }
+        val destFile = File(updatesDir, safeName)
+        require(destFile.canonicalPath.startsWith(updatesDir.canonicalPath + File.separator)) {
+            "Invalid APK filename"
+        }
+        return destFile
+    }
+
     fun downloadAndVerifyApk(
         context: Context,
         info: AppUpdateInfo,
@@ -183,7 +195,7 @@ object UpdateChecker {
             mkdirs()
             listFiles()?.forEach { it.delete() }
         }
-        val destFile = File(updatesDir, info.apkName)
+        val destFile = resolveSafeApkDestination(info.apkUrl, info.apkName, updatesDir)
         val conn = (URL(info.apkUrl).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15000
             readTimeout = 30000

@@ -13,39 +13,28 @@ mkdirSync(scratchDir, { recursive: true });
 const sharedDefs = `
   <defs>
     <linearGradient id="bg" x1="128" y1="64" x2="896" y2="960" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#11050A"/>
-      <stop offset="100%" stop-color="#070204"/>
+      <stop offset="0%" stop-color="#0B0C10"/>
+      <stop offset="100%" stop-color="#000000"/>
     </linearGradient>
-    <radialGradient id="halo" cx="50%" cy="46%" r="54%">
-      <stop offset="0%" stop-color="#9E1B42" stop-opacity="0.34"/>
-      <stop offset="55%" stop-color="#72142B" stop-opacity="0.15"/>
-      <stop offset="100%" stop-color="#070204" stop-opacity="0"/>
-    </radialGradient>
     <linearGradient id="stroke" x1="64" y1="64" x2="960" y2="960" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#E02447" stop-opacity="0.48"/>
-      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.14"/>
-      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.06"/>
-    </linearGradient>
-    <linearGradient id="crimson" x1="512" y1="590" x2="512" y2="816" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#E02447"/>
-      <stop offset="55%" stop-color="#9E1B42"/>
-      <stop offset="100%" stop-color="#72142B"/>
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
+      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.09"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.04"/>
     </linearGradient>
   </defs>`;
 
+// Phone icon geometry (from android/app/src/main/res/drawable/ic_launcher_foreground.xml)
+// Scaled cleanly from 108x108 (center 54,54) into 1024x1024 (center 512,512)
 const emblemPaths = `
-  <circle cx="512" cy="576" r="224" fill="#FF3366" fill-opacity="0.09"/>
-  <path d="M440 208H584L832 800H688L512 376L336 800H192L440 208Z" fill="#F5F6F8"/>
-  <path d="M512 376L584 208L832 800H688L512 376Z" fill="#000000" fill-opacity="0.12"/>
-  <path d="M512 488L560 536L512 584L464 536Z" fill="#FFFFFF"/>
-  <path d="M512 509L539 536L512 563L485 536Z" fill="#FFB3C1"/>
-  <path d="M478 611H546V691H605L512 816L419 691H478V611Z" fill="url(#crimson)"/>
-  <path d="M512 611H546V691H605L512 816V611Z" fill="#72142B" fill-opacity="0.45"/>`;
+  <g transform="translate(512, 512) scale(10.8) translate(-54, -54)">
+    <circle cx="54" cy="54" r="32" fill="none" stroke="#2E323C" stroke-width="2.4"/>
+    <path d="M54,32 L73,73 L64.5,73 L54,49 L43.5,73 L35,73 Z" fill="#FFFFFF"/>
+    <path d="M52,55 L56,55 L56,66 L60.5,66 L54,74 L47.5,66 L52,66 Z" fill="#E0E0E0"/>
+  </g>`;
 
 const appIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
   ${sharedDefs}
   <rect x="48" y="48" width="928" height="928" rx="224" fill="url(#bg)"/>
-  <rect x="48" y="48" width="928" height="928" rx="224" fill="url(#halo)"/>
   <rect x="52" y="52" width="920" height="920" rx="220" stroke="url(#stroke)" stroke-width="10"/>
   ${emblemPaths}
 </svg>`;
@@ -53,7 +42,6 @@ const appIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height=
 const fullCanvasIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
   ${sharedDefs}
   <rect width="1024" height="1024" fill="url(#bg)"/>
-  <rect width="1024" height="1024" fill="url(#halo)"/>
   ${emblemPaths}
 </svg>`;
 

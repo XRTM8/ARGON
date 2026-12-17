@@ -75,7 +75,8 @@ fun BoxScope.FloatingNavBar(
         Surface(
             color = ArgonSurface.copy(alpha = 0.96f),
             shape = RoundedCornerShape(24.dp),
-            shadowElevation = 4.dp,
+            border = BorderStroke(1.dp, ArgonBorderStrong),
+            shadowElevation = 8.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -133,7 +134,7 @@ private fun NavPillItem(
     modifier: Modifier = Modifier
 ) {
     val containerColor by animateColorAsState(
-        targetValue = if (selected) ArgonSurfaceElevated else Color.Transparent,
+        targetValue = if (selected) ArgonAccent.copy(alpha = 0.14f) else Color.Transparent,
         label = "navPillBg"
     )
     val contentColor by animateColorAsState(

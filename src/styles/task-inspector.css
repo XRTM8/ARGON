@@ -1,0 +1,60 @@
+/* Task Inspector Side Panel */
+.task-inspector {
+  position: sticky;
+  top: 68px;
+  padding: 16px;
+  border: 1px solid var(--argon-border);
+  border-radius: var(--argon-radius);
+  background: var(--argon-panel);
+  box-shadow: var(--argon-panel-shadow);
+  display: grid;
+  gap: 14px;
+}
+.inspector-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--argon-border);
+}
+.inspector-head h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--argon-bright);
+  overflow-wrap: anywhere;
+}
+.inspector-head span { font-size: 11px; color: var(--argon-subtle); }
+.segment-matrix {
+  display: grid;
+  gap: 6px;
+}
+.segment-row {
+  display: grid;
+  grid-template-columns: 26px minmax(0, 1fr) 54px;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--argon-muted);
+  font-variant-numeric: tabular-nums;
+}
+.segment-bar {
+  height: 6px;
+  border-radius: 3px;
+  background: var(--argon-surface);
+  overflow: hidden;
+}
+.segment-bar > i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, var(--argon-telemetry) 0%, #34D399 100%);
+}
+.inspector-field { display: grid; gap: 6px; }
+.inspector-field label { font-size: 11px; font-weight: 600; color: var(--argon-muted); }
+
+/* Virtualized off-screen rendering optimization for large download lists */
+.download-row {
+  content-visibility: auto;
+  contain-intrinsic-size: 72px;
+}

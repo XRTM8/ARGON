@@ -1,7 +1,8 @@
 import { memo, useState, useEffect, useRef } from 'react';
-import { Search, X, ArrowDownToLine, CheckCircle2, Pause, Play, Trash2, SlidersHorizontal, Copy, Check, CheckSquare } from 'lucide-react';
+import { Search, X, ArrowDownToLine, CheckCircle2, SlidersHorizontal, Copy, Check, CheckSquare } from 'lucide-react';
 import type { DownloadTask } from '../types/downloader';
 import { TaskCard } from './TaskCard';
+import { TaskSelectionBar } from './tasks/TaskSelectionBar';
 import { downloadManager } from '../core/downloadManager';
 import { writeClipboardText } from '../core/clipboard';
 
@@ -158,6 +159,33 @@ export const TaskList = memo(function TaskList({
     <section className="download-list" aria-label={ar ? 'قائمة التنزيلات' : 'Download list'}>
       {inMode.length > 0 && (
         <div className="list-tools">
+          {(mode === 'all' || mode === 'downloads') && (
+            <div className="quick-status-pills" role="tablist" aria-label={ar ? 'تصفية سريعة بالحالة' : 'Quick status filter'}>
+              {(['all', 'downloading', 'paused', 'completed', 'error'] as const).map((key) => {
+                const count =
+                  key === 'all'
+                    ? inMode.length
+                    : inMode.filter((t) => t.status === key).length;
+                if (key === 'error' && count === 0 && status !== 'error') return null;
+                if (key === 'paused' && count === 0 && status !== 'paused') return null;
+                const activePill = status === key;
+                return (
+                  <button
+                    key={key}
+                    type="button"
+                    role="tab"
+                    aria-selected={activePill}
+                    className={`quick-status-pill ${activePill ? 'is-active' : ''}`}
+                    onClick={() => setStatus(key)}
+                  >
+                    <span>{labels[key]}</span>
+                    {count > 0 && <b dir="ltr">{count}</b>}
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           <div className="list-search-row">
             <div className="search-field">
               <Search size={14} />
@@ -276,53 +304,19 @@ export const TaskList = memo(function TaskList({
         </div>
       )}
 
-      {selection.length > 0 && (
-        <div className="selection-bar" role="group" aria-label={ar ? 'إجراءات المحددة' : 'Selected download actions'}>
-          <span>
-            {selection.length} {ar ? 'محددة' : 'selected'}
-          </span>
-          {selection.some((task) => ['downloading', 'queued'].includes(task.status)) && (
-            <button className="text-button" onClick={() => selection.forEach((task) => onPause(task.id))}>
-              <Pause size={14} />
-              {ar ? 'إيقاف مؤقت' : 'Pause'}
-            </button>
-          )}
-          {selection.some((task) => ['paused', 'error', 'queued'].includes(task.status)) && (
-            <button className="text-button" onClick={() => selection.forEach((task) => onResume(task.id))}>
-              <Play size={14} />
-              {ar ? 'استئناف' : 'Resume'}
-            </button>
-          )}
-          <button className="text-button danger-text" onClick={() => setConfirmRemove(!confirmRemove)}>
-            <Trash2 size={14} />
-            {ar ? 'إزالة' : 'Remove'}
-          </button>
-          <button
-            className="text-button"
-            onClick={() => {
-              setSelected(new Set());
-              setConfirmRemove(false);
-            }}
-          >
-            {ar ? 'إلغاء' : 'Clear'}
-          </button>
-          {confirmRemove && (
-            <div className="selection-confirm">
-              <span>{ar ? 'ستبقى الملفات على القرص.' : 'Files stay on disk.'}</span>
-              <button
-                className="action-button"
-                onClick={() => {
-                  selection.forEach((task) => onRemove(task.id, false));
-                  setSelected(new Set());
-                  setConfirmRemove(false);
-                }}
-              >
-                {ar ? 'تأكيد الإزالة' : 'Confirm'}
-              </button>
-            </div>
-          )}
-        </div>
-      )}
+      <TaskSelectionBar
+        lang={lang}
+        selection={selection}
+        confirmRemove={confirmRemove}
+        onToggleConfirmRemove={() => setConfirmRemove(!confirmRemove)}
+        onPause={onPause}
+        onResume={onResume}
+        onRemove={onRemove}
+        onClearSelection={() => {
+          setSelected(new Set());
+          setConfirmRemove(false);
+        }}
+      />
 
       {filtered.length > 0 ? (
         <div className={`download-table ${selectMode ? 'is-select-mode' : ''}`}>

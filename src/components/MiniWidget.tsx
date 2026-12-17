@@ -91,6 +91,11 @@ export function MiniWidget({
             <div className="mini-task-info">
               <span className="mini-filename" title={firstActive.filename} dir="ltr">
                 {firstActive.filename}
+                {activeTasks.length > 1 && (
+                  <span style={{ opacity: 0.65, fontSize: '0.85em', marginInlineStart: 6 }}>
+                    {ar ? `(+${activeTasks.length - 1} أخرى)` : `(+${activeTasks.length - 1} more)`}
+                  </span>
+                )}
               </span>
               <div className="mini-stats-line">
                 <span className="mini-speed" dir="ltr">

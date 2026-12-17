@@ -143,6 +143,8 @@ fun InAppBrowserDialog(
                         WebView(ctx).apply {
                             settings.javaScriptEnabled = true
                             settings.domStorageEnabled = true
+                            settings.allowFileAccess = false
+                            settings.allowContentAccess = false
                             settings.useWideViewPort = true
                             settings.loadWithOverviewMode = true
                             settings.builtInZoomControls = true
@@ -156,7 +158,10 @@ fun InAppBrowserDialog(
                                 override fun shouldOverrideUrlLoading(
                                     view: WebView?,
                                     request: WebResourceRequest?
-                                ): Boolean = false
+                                ): Boolean {
+                                    val scheme = request?.url?.scheme?.lowercase() ?: return true
+                                    return scheme != "http" && scheme != "https"
+                                }
 
                                 override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                                     isLoading = true
@@ -177,6 +182,8 @@ fun InAppBrowserDialog(
                             }
 
                             setDownloadListener { downloadUrl, userAgent, contentDisposition, mimetype, _ ->
+                                val lower = downloadUrl.trim().lowercase()
+                                if (!lower.startsWith("http://") && !lower.startsWith("https://")) return@setDownloadListener
                                 val guessedName = URLUtil.guessFileName(downloadUrl, contentDisposition, mimetype)
                                     ?.takeIf { it.isNotBlank() && it != "downloadfile.bin" }
                                 val cookie = CookieManager.getInstance().getCookie(downloadUrl)

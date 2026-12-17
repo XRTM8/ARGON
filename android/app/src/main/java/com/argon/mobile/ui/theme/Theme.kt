@@ -9,22 +9,23 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-val ArgonBackground = Color(0xFF090A0D)
-val ArgonSurface = Color(0xFF13151B)
-val ArgonSurfaceVariant = Color(0xFF1B1E27)
-val ArgonSurfaceElevated = Color(0xFF262A36)
-val ArgonBorder = Color(0x0FFFFFFF)
-val ArgonBorderStrong = Color(0x1AFFFFFF)
+val ArgonBackground = Color(0xFF090A0E)
+val ArgonSurface = Color(0xFF13161E)
+val ArgonSurfaceVariant = Color(0xFF191D27)
+val ArgonSurfaceElevated = Color(0xFF212634)
+val ArgonBorder = Color(0x14FFFFFF)
+val ArgonBorderStrong = Color(0x24FFFFFF)
 val ArgonAccent = Color(0xFFD93866)
 val ArgonOnAccent = Color(0xFFFFFFFF)
+val ArgonTelemetry = Color(0xFF10B981)
 val ArgonPrimary = Color(0xFFF3F4F6)
 val ArgonOnPrimary = Color(0xFF0B0D12)
 val ArgonTextPrimary = Color(0xFFF3F4F6)
 val ArgonTextSecondary = Color(0xFF9CA3AF)
 val ArgonTextMuted = Color(0xFF6B7280)
-val ArgonSuccess = Color(0xFF34C759)
-val ArgonWarning = Color(0xFFFF9F0A)
-val ArgonError = Color(0xFFFF453A)
+val ArgonSuccess = Color(0xFF10B981)
+val ArgonWarning = Color(0xFFF59E0B)
+val ArgonError = Color(0xFFEF4444)
 
 private val ArgonTypography = Typography(
     titleLarge = TextStyle(fontSize = 22.sp, lineHeight = 28.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),

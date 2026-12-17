@@ -1,20 +1,14 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
-  Globe,
   AlertCircle,
   X,
   ArrowDownToLine,
-  Puzzle,
   Pause,
   Play,
-  Trash2,
-  Sun,
-  Moon,
-  Command,
-  Minimize2
+  Trash2
 } from 'lucide-react';
 import { Header, type MainViewTab } from './components/Header';
-import { ArgonMark } from './components/ArgonMark';
+import { Topbar } from './components/Topbar';
 import { QuickAddBar } from './components/QuickAddBar';
 import { TaskList } from './components/TaskList';
 import { TaskInspector } from './components/TaskInspector';
@@ -24,15 +18,13 @@ import { BrowserView } from './components/BrowserView';
 import { HistoryView } from './components/HistoryView';
 import { MiniWidget } from './components/MiniWidget';
 import { SharingView, ClipboardView, FlowDialogs, SendDownloadDialog } from './components/FlowPanels';
-import { ThroughputSparkline } from './components/ThroughputSparkline';
 import { downloadManager } from './core/downloadManager';
 import { updateManager } from './core/updates/updateManager';
 import { useFlow } from './core/useFlow';
-import { extractSharedUrl } from './core/downloadInput';
-import { formatSpeed } from './core/segmentation';
-import { consumeInitialAndroidSharedUrl, syncSystemBarTheme } from './core/safeArea';
+import { useAppEvents } from './core/useAppEvents';
+import { syncSystemBarTheme } from './core/safeArea';
 import type { DownloadTask, MediaMetadata, QueueId } from './types/downloader';
-import { parseTorrentFile, type TorrentMetadata } from './core/torrent';
+import type { TorrentMetadata } from './core/torrent';
 
 export function App() {
   const [lang, setLang] = useState<'ar' | 'en'>(() => {
@@ -147,37 +139,13 @@ export function App() {
     }
   }, [inspectedId]);
 
-  // Android Share Sheet support (cold start & warm onNewIntent)
-  useEffect(() => {
-    const initial = consumeInitialAndroidSharedUrl();
-    if (initial) {
-      setClipboardUrl({ text: extractSharedUrl(initial), key: performance.now() });
-      setActiveView('downloads');
-    }
-    const onShared = (event: Event) => {
-      const text = (event as CustomEvent<string>).detail?.trim();
-      if (text) {
-        setClipboardUrl({ text: extractSharedUrl(text), key: performance.now() });
-        setActiveView('downloads');
-      }
-    };
-    window.addEventListener('argon-share-url', onShared);
-    return () => window.removeEventListener('argon-share-url', onShared);
-  }, []);
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        setPaletteOpen((v) => !v);
-      } else if (activeView === 'downloads' && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
-        event.preventDefault();
-        document.getElementById('download-search')?.focus();
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [activeView]);
+  useAppEvents({
+    activeView,
+    onSetClipboardUrl: setClipboardUrl,
+    onSetActiveView: setActiveView,
+    onTogglePalette: () => setPaletteOpen((v) => !v),
+    onSetDragging: setDragging
+  });
 
   useEffect(() => {
     document.documentElement.lang = lang;
@@ -186,78 +154,6 @@ export function App() {
       localStorage.setItem('argon_language', lang);
     } catch {}
   }, [lang, ar]);
-
-  useEffect(() => {
-    const handlePaste = (event: ClipboardEvent) => {
-      if ((event.target as HTMLElement)?.closest('input,textarea,[contenteditable="true"]')) return;
-      const raw = event.clipboardData?.getData('text/plain')?.trim();
-      const text = raw ? extractSharedUrl(raw) : '';
-      if (text && (/^https?:\/\//i.test(text) || /^magnet:\?/i.test(text))) {
-        event.preventDefault();
-        setClipboardUrl({ text, key: performance.now() });
-        setActiveView('downloads');
-      }
-    };
-
-    const handleDragOver = (event: DragEvent) => {
-      const types = event.dataTransfer?.types;
-      if (types?.includes('text/plain') || types?.includes('text/uri-list') || types?.includes('Files')) {
-        event.preventDefault();
-        setDragging(true);
-      }
-    };
-
-    const handleDragLeave = (event: DragEvent) => {
-      if (!event.relatedTarget) setDragging(false);
-    };
-
-    const handleDrop = async (event: DragEvent) => {
-      event.preventDefault();
-      setDragging(false);
-      const files = event.dataTransfer?.files;
-      if (files && files.length > 0) {
-        const file = files[0];
-        if (file.name.toLowerCase().endsWith('.torrent') || file.type === 'application/x-bittorrent') {
-          try {
-            const buffer = await file.arrayBuffer();
-            const meta = await parseTorrentFile(new Uint8Array(buffer));
-            const magnet = `magnet:?xt=urn:btih:${meta.infoHash}&dn=${encodeURIComponent(meta.name)}`;
-            setClipboardUrl({ text: magnet, key: performance.now() });
-            setActiveView('downloads');
-            return;
-          } catch {
-            // fallback to text extraction
-          }
-        }
-      }
-      const rawText = (event.dataTransfer?.getData('text/uri-list') || event.dataTransfer?.getData('text/plain') || '').trim();
-      if (/^magnet:\?[\s\S]*xt=urn:btih:/i.test(rawText)) {
-        setClipboardUrl({ text: rawText, key: performance.now() });
-        setActiveView('downloads');
-        return;
-      }
-      const urls = rawText
-        .split(/\r?\n/)
-        .filter((line) => /^https?:\/\//i.test(line))
-        .join('\n');
-      if (urls) {
-        setClipboardUrl({ text: urls, key: performance.now() });
-        setActiveView('downloads');
-      }
-    };
-
-    window.addEventListener('paste', handlePaste);
-    window.addEventListener('dragover', handleDragOver);
-    window.addEventListener('dragleave', handleDragLeave);
-    window.addEventListener('drop', handleDrop);
-
-    return () => {
-      window.removeEventListener('paste', handlePaste);
-      window.removeEventListener('dragover', handleDragOver);
-      window.removeEventListener('dragleave', handleDragLeave);
-      window.removeEventListener('drop', handleDrop);
-    };
-  }, []);
 
   const add = (
     url: string,
@@ -326,86 +222,19 @@ export function App() {
       <Header lang={lang} activeTab={activeView} onTabChange={setActiveView} stats={stats} runtime={runtime} />
 
       <div className="argon-content">
-        <header className="argon-topbar">
-          <div className="topbar-leading">
-            <div className="mobile-brand-pill" dir={ar ? 'rtl' : 'ltr'}>
-              <ArgonMark size={22} />
-              <span className="brand-title">{ar ? 'آرغون' : 'ARGON'}</span>
-            </div>
-            <div className="breadcrumb">
-              <strong>{viewNames[activeView]}</strong>
-            </div>
-          </div>
-
-          <div className="topbar-actions">
-            <div className="topbar-sparkline-pill" dir="ltr" title={ar ? 'مراقب الأداء الحي' : 'Live throughput HUD'}>
-              <span className={`hud-dot ${stats.activeCount > 0 ? 'is-active' : ''}`} />
-              {stats.currentTotalSpeed > 0 && (
-                <ThroughputSparkline history={speedHistory} width={48} height={16} />
-              )}
-              <span className="download-speed">
-                <ArrowDownToLine size={12} />
-                {formatSpeed(stats.currentTotalSpeed)}
-              </span>
-              {stats.activeCount > 0 && (
-                <span className="hud-count">{stats.activeCount}</span>
-              )}
-            </div>
-
-            <button
-              type="button"
-              className="topbar-chip hide-on-mobile"
-              onClick={() => setActiveView('browser')}
-              aria-label={ar ? 'إضافة المتصفح' : 'Browser extension'}
-              title={ar ? 'إضافة المتصفح' : 'Browser extension'}
-            >
-              <Puzzle size={14} />
-              <span>{ar ? 'المتصفح' : 'Extension'}</span>
-            </button>
-
-            <button
-              type="button"
-              className="topbar-chip command-trigger"
-              onClick={() => setPaletteOpen(true)}
-              aria-label={ar ? 'لوحة الأوامر' : 'Command Palette'}
-            >
-              <Command size={13} />
-              <span>{ar ? 'أوامر' : 'Commands'}</span>
-              <kbd dir="ltr">Ctrl+K</kbd>
-            </button>
-
-            <button
-              type="button"
-              className="topbar-chip hide-on-mobile"
-              onClick={() => void toggleMiniMode(true)}
-              aria-label={ar ? 'الوضع المصغر' : 'Mini Mode'}
-              title={ar ? 'الوضع المصغر' : 'Mini Mode'}
-            >
-              <Minimize2 size={13} />
-              <span>{ar ? 'مصغر' : 'Mini'}</span>
-            </button>
-
-            <button
-              type="button"
-              className="topbar-chip"
-              onClick={toggleTheme}
-              aria-label={ar ? 'تبديل المظهر' : 'Toggle theme'}
-              title={ar ? 'تبديل المظهر' : 'Toggle theme'}
-            >
-              {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
-            </button>
-
-            <button
-              type="button"
-              className="language-button"
-              onClick={() => setLang(ar ? 'en' : 'ar')}
-              aria-label={ar ? 'Switch to English' : 'التبديل إلى العربية'}
-            >
-              <Globe size={14} />
-              <span>{ar ? 'EN' : 'عربي'}</span>
-            </button>
-          </div>
-        </header>
+        <Topbar
+          lang={lang}
+          theme={theme}
+          activeView={activeView}
+          viewName={viewNames[activeView]}
+          taskCount={tasks.length}
+          stats={stats}
+          speedHistory={speedHistory}
+          onOpenPalette={() => setPaletteOpen(true)}
+          onEnterMiniMode={() => void toggleMiniMode(true)}
+          onToggleTheme={toggleTheme}
+          onToggleLang={() => setLang(ar ? 'en' : 'ar')}
+        />
 
         {(update.phase === 'ready' || update.phase === 'available') && activeView !== 'settings' && (
           <div className="update-ready-notice" role="status">
@@ -437,17 +266,6 @@ export function App() {
         <main className="argon-main" id="main-content">
           {activeView === 'downloads' && (
             <>
-              <div className="view-header downloads-view-header">
-                <div className="view-header-title">
-                  <h1>{ar ? 'التنزيلات' : 'Downloads'}</h1>
-                  {tasks.length > 0 && (
-                    <span className="count-badge" dir="ltr">
-                      {tasks.length}
-                    </span>
-                  )}
-                </div>
-              </div>
-
               {runtime !== 'ready' && (
                 <div className="runtime-notice" role="status">
                   <AlertCircle size={16} />

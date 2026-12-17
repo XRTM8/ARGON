@@ -18,6 +18,7 @@ import { formatBytes, formatSpeed, formatEta, humanizeErrorMessage } from '../co
 import { writeClipboardText } from '../core/clipboard';
 import { downloadManager } from '../core/downloadManager';
 import { isAndroidRuntime } from '../core/safeArea';
+import { InspectorZipExplorer } from './tasks/InspectorZipExplorer';
 
 interface Props {
   task: DownloadTask;
@@ -269,39 +270,14 @@ export function TaskInspector({ task, lang, onClose }: Props) {
       </div>
 
       {zipEntries && (
-        <div className="segment-matrix" style={{ maxHeight: 160, overflowY: 'auto', marginTop: 8 }}>
-          <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 4 }}>
-            {ar ? `محتويات الأرشيف (${zipEntries.length} ملف)` : `Archive Contents (${zipEntries.length} files)`}
-            {zipStatus && <span style={{ marginInlineStart: 8, opacity: 0.8 }}>{zipStatus}</span>}
-          </div>
-          {zipEntries.slice(0, 50).map((entry) => (
-            <div key={entry.index} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 11, padding: '2px 0' }}>
-              <span dir="ltr" className="ellipsis" style={{ flex: 1 }}>{entry.path}</span>
-              <span dir="ltr" style={{ opacity: 0.7 }}>{formatBytes(entry.size)}</span>
-              {entry.extractable && (
-                <button
-                  type="button"
-                  className="text-button"
-                  onClick={async () => {
-                    const baseDir = downloadManager.getSettings().defaultDirectory;
-                    const sep = baseDir.includes('/') && !baseDir.includes('\\') ? '/' : '\\';
-                    const leaf = entry.path.split('/').pop() || `file_${entry.index}`;
-                    const dest = `${baseDir.replace(/[\\/]+$/, '')}${sep}${leaf}`;
-                    setZipStatus(ar ? `جارٍ استخراج ${leaf}…` : `Extracting ${leaf}…`);
-                    try {
-                      await downloadManager.zipPeekExtract(task.url, entry, dest, task.headers);
-                      setZipStatus(ar ? `تم استخراج ${leaf}` : `Extracted ${leaf}`);
-                    } catch (e) {
-                      setActionError(String(e));
-                    }
-                  }}
-                >
-                  {ar ? 'استخراج' : 'Extract'}
-                </button>
-              )}
-            </div>
-          ))}
-        </div>
+        <InspectorZipExplorer
+          lang={lang}
+          task={task}
+          zipEntries={zipEntries}
+          zipStatus={zipStatus}
+          onSetZipStatus={setZipStatus}
+          onActionError={setActionError}
+        />
       )}
 
       {/* SHA-256 Checksum */}

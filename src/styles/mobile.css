@@ -63,11 +63,11 @@
     font-size: 9.5px;
   }
 
-  /* Critical: Push Topbar safely below Android Status Bar & Camera Cutout */
+  /* Push Topbar safely below Android Status Bar & Camera Cutout without dead padding */
   .argon-topbar {
-    padding-top: max(var(--safe-top), 40px);
+    padding-top: calc(8px + var(--safe-top));
     padding-inline: max(14px, var(--safe-left)) max(14px, var(--safe-right));
-    min-height: calc(52px + max(var(--safe-top), 40px));
+    min-height: calc(52px + var(--safe-top));
     gap: 8px;
   }
   .mobile-brand-pill { display: inline-flex; }

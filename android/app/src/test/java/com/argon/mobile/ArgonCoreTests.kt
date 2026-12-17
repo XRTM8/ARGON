@@ -135,4 +135,25 @@ class ArgonCoreTests {
         assertNull(QrHelpers.parseQrEndpoint("   "))
         assertEquals("10.0.0.5:54127", QrHelpers.parseQrEndpoint("  argon-flow://10.0.0.5:54127  "))
     }
+
+    @Test
+    fun updaterRejectsNonHttpsApkUrlAndSanitizesPath() {
+        val tmpDir = kotlin.io.path.createTempDirectory("argon-upd-test").toFile()
+        try {
+            val nonHttps = runCatching {
+                UpdateChecker.resolveSafeApkDestination("http://insecure.example.com/app.apk", "app.apk", tmpDir)
+            }
+            assertTrue(nonHttps.isFailure)
+
+            val resolved = UpdateChecker.resolveSafeApkDestination(
+                "https://github.com/XRTM8/ARGON/releases/download/v3.2.8/app.apk",
+                "../../evil/ARGON_3.2.8.apk",
+                tmpDir
+            )
+            assertEquals("ARGON_3.2.8.apk", resolved.name)
+            assertEquals(tmpDir.canonicalPath, resolved.parentFile?.canonicalPath)
+        } finally {
+            tmpDir.deleteRecursively()
+        }
+    }
 }

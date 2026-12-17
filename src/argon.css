@@ -1,5 +1,13 @@
 @import './styles/tokens.css';
-@import './styles/layout.css';
-@import './styles/downloads.css';
-@import './styles/views.css';
+@import './styles/sidebar.css';
+@import './styles/topbar.css';
+@import './styles/controls.css';
+@import './styles/mini-widget.css';
+@import './styles/quick-add.css';
+@import './styles/task-toolbar.css';
+@import './styles/task-rows.css';
+@import './styles/task-inspector.css';
+@import './styles/view-settings.css';
+@import './styles/view-flow.css';
+@import './styles/view-dialogs.css';
 @import './styles/mobile.css';

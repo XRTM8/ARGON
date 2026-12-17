@@ -8,9 +8,8 @@ interface ArgonMarkProps {
 }
 
 /**
- * Obsidian Crimson Prism emblem for ARGON.
- * Dual architectural "A" prism blades framing a platinum-rose diamond core
- * and a velvet burgundy download vector.
+ * Unified Monochrome Ring + A-Frame + Transfer Arrow emblem for ARGON
+ * (synced with Android ic_launcher_foreground geometry).
  */
 export const ArgonMark: React.FC<ArgonMarkProps> = ({
   className,
@@ -20,60 +19,43 @@ export const ArgonMark: React.FC<ArgonMarkProps> = ({
 }) => {
   const uid = useId();
   const bgId = `argon-bg-${uid}`;
-  const haloId = `argon-halo-${uid}`;
   const strokeId = `argon-stroke-${uid}`;
-  const crimsonId = `argon-crimson-${uid}`;
 
   if (withTile) {
     return (
       <svg
         width={size}
         height={size}
-        viewBox="0 0 64 64"
+        viewBox="0 0 108 108"
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
         className={className}
         aria-hidden="true"
       >
         <defs>
-          <linearGradient id={bgId} x1="8" y1="4" x2="56" y2="60" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#11050A" />
-            <stop offset="100%" stopColor="#070204" />
+          <linearGradient id={bgId} x1="12" y1="8" x2="96" y2="100" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#0B0C10" />
+            <stop offset="100%" stopColor="#000000" />
           </linearGradient>
-          <radialGradient id={haloId} cx="50%" cy="46%" r="54%">
-            <stop offset="0%" stopColor="#9E1B42" stopOpacity="0.32" />
-            <stop offset="55%" stopColor="#72142B" stopOpacity="0.14" />
-            <stop offset="100%" stopColor="#070204" stopOpacity="0" />
-          </radialGradient>
-          <linearGradient id={strokeId} x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#E02447" stopOpacity="0.45" />
-            <stop offset="50%" stopColor="#FFFFFF" stopOpacity="0.14" />
-            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.06" />
-          </linearGradient>
-          <linearGradient id={crimsonId} x1="32" y1="37" x2="32" y2="51" gradientUnits="userSpaceOnUse">
-            <stop offset="0%" stopColor="#E02447" />
-            <stop offset="55%" stopColor="#9E1B42" />
-            <stop offset="100%" stopColor="#72142B" />
+          <linearGradient id={strokeId} x1="0" y1="0" x2="108" y2="108" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stopColor="#FFFFFF" stopOpacity="0.22" />
+            <stop offset="50%" stopColor="#FFFFFF" stopOpacity="0.09" />
+            <stop offset="100%" stopColor="#FFFFFF" stopOpacity="0.04" />
           </linearGradient>
         </defs>
-        <rect width="64" height="64" rx="16" fill={monochrome ? 'var(--argon-surface, #14151B)' : `url(#${bgId})`} />
-        {!monochrome && <rect width="64" height="64" rx="16" fill={`url(#${haloId})`} />}
+        <rect width="108" height="108" rx="26" fill={monochrome ? 'var(--argon-surface, #14151B)' : `url(#${bgId})`} />
         <rect
-          x="0.75"
-          y="0.75"
-          width="62.5"
-          height="62.5"
-          rx="15.25"
+          x="1.25"
+          y="1.25"
+          width="105.5"
+          height="105.5"
+          rx="24.75"
           stroke={monochrome ? 'var(--argon-border, rgba(255,255,255,0.12))' : `url(#${strokeId})`}
-          strokeWidth="1.25"
+          strokeWidth="2"
         />
-        <path d="M27.5 13H36.5L52 50H43L32 23.5L21 50H12L27.5 13Z" fill="currentColor" />
-        <path d="M32 30.5L35 33.5L32 36.5L29 33.5Z" fill={monochrome ? 'currentColor' : '#FFFFFF'} />
-        {!monochrome && <path d="M32 31.8L33.7 33.5L32 35.2L30.3 33.5Z" fill="#FFB3C1" />}
-        <path
-          d="M29.9 38.2H34.1V43.2H37.8L32 51L26.2 43.2H29.9V38.2Z"
-          fill={monochrome ? 'currentColor' : `url(#${crimsonId})`}
-        />
+        <circle cx="54" cy="54" r="32" stroke="#2E323C" strokeWidth="2.4" />
+        <path d="M54 32L73 73H64.5L54 49L43.5 73H35L54 32Z" fill="#FFFFFF" />
+        <path d="M52 55H56V66H60.5L54 74L47.5 66H52V55Z" fill="#E0E0E0" />
       </svg>
     );
   }
@@ -82,26 +64,17 @@ export const ArgonMark: React.FC<ArgonMarkProps> = ({
     <svg
       width={size}
       height={size}
-      viewBox="0 0 64 64"
+      viewBox="0 0 108 108"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
       className={className}
       aria-hidden="true"
     >
-      <defs>
-        <linearGradient id={crimsonId} x1="32" y1="37" x2="32" y2="52" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#E02447" />
-          <stop offset="55%" stopColor="#9E1B42" />
-          <stop offset="100%" stopColor="#72142B" />
-        </linearGradient>
-      </defs>
-      <path d="M27.5 12H36.5L52.5 51H43L32 23.5L21 51H11.5L27.5 12Z" fill="currentColor" />
-      <path d="M32 30L35.2 33.2L32 36.4L28.8 33.2Z" fill={monochrome ? 'currentColor' : 'var(--argon-bright, #FFFFFF)'} />
-      {!monochrome && <path d="M32 31.4L33.8 33.2L32 35L30.2 33.2Z" fill="#E02447" />}
-      <path
-        d="M29.8 38H34.2V43.2H38.2L32 52L25.8 43.2H29.8V38Z"
-        fill={monochrome ? 'currentColor' : `url(#${crimsonId})`}
-      />
+      <circle cx="54" cy="54" r="36" stroke="currentColor" strokeOpacity="0.22" strokeWidth="3.2" />
+      <path d="M54 27L77 77H66.5L54 48.5L41.5 77H31L54 27Z" fill="currentColor" />
+      <path d="M51.5 55H56.5V68H62L54 78L46 68H51.5V55Z" fill="currentColor" fillOpacity="0.82" />
     </svg>
   );
 };
+
+export default ArgonMark;
