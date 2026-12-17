@@ -119,5 +119,20 @@ class ArgonCoreTests {
 
         val muxedSelected = findHdMuxPair(probe, "yt-18")
         assertNull(muxedSelected)
+
+        val explicitHdSelected = findHdMuxPair(probe, "yt-137")
+        assertNotNull(explicitHdSelected)
+        assertEquals("yt-137", explicitHdSelected?.first?.id)
+    }
+
+    @Test
+    fun edgeCasesForFormattingAndQrWork() {
+        assertEquals("0 B", formatBytes(-10))
+        assertEquals("1.0 GB", formatBytes(1024L * 1024L * 1024L))
+        assertEquals("0s", formatEta(0))
+        assertEquals("0s", formatEta(-5))
+        assertTrue(extractBatchUrls("   \n  \n ").isEmpty())
+        assertNull(QrHelpers.parseQrEndpoint("   "))
+        assertEquals("10.0.0.5:54127", QrHelpers.parseQrEndpoint("  argon-flow://10.0.0.5:54127  "))
     }
 }

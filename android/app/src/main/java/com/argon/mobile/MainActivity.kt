@@ -38,6 +38,8 @@ import com.argon.mobile.ui.stringsFor
 import com.argon.mobile.ui.theme.*
 
 class MainActivity : ComponentActivity() {
+    private var shortcutEvent by mutableStateOf<Pair<Long, String>?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -47,7 +49,7 @@ class MainActivity : ComponentActivity() {
             val direction = if (state.lang == AppLang.AR) LayoutDirection.Rtl else LayoutDirection.Ltr
             CompositionLocalProvider(LocalLayoutDirection provides direction) {
                 ArgonTheme {
-                    ArgonAppShell(state = state)
+                    ArgonAppShell(state = state, shortcutEvent = shortcutEvent)
                 }
             }
         }
@@ -61,6 +63,17 @@ class MainActivity : ComponentActivity() {
     private fun handleIncomingIntent(intent: Intent?) {
         intent ?: return
         when (intent.action) {
+            ACTION_PASTE_DOWNLOAD -> {
+                val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                val clip = cm.primaryClip?.getItemAt(0)?.text?.toString()?.trim()
+                if (!clip.isNullOrBlank()) {
+                    EngineHolder.setPendingSharedUrl(clip)
+                }
+                shortcutEvent = System.currentTimeMillis() to ACTION_PASTE_DOWNLOAD
+            }
+            ACTION_OPEN_FLOW -> {
+                shortcutEvent = System.currentTimeMillis() to ACTION_OPEN_FLOW
+            }
             Intent.ACTION_SEND -> {
                 val text = intent.getStringExtra(Intent.EXTRA_TEXT)
                 if (!text.isNullOrBlank() && (text.contains("http://") || text.contains("https://"))) {
@@ -91,13 +104,25 @@ class MainActivity : ComponentActivity() {
             }
         }
     }
+
+    companion object {
+        const val ACTION_PASTE_DOWNLOAD = "com.argon.mobile.ACTION_PASTE_DOWNLOAD"
+        const val ACTION_OPEN_FLOW = "com.argon.mobile.ACTION_OPEN_FLOW"
+    }
 }
 
 @Composable
-fun ArgonAppShell(state: EngineUiState) {
+fun ArgonAppShell(state: EngineUiState, shortcutEvent: Pair<Long, String>? = null) {
     val strings = remember(state.lang) { stringsFor(state.lang) }
     var currentTab by remember { mutableStateOf(ArgonTab.DOWNLOADS) }
     var urlInput by remember { mutableStateOf("") }
+
+    LaunchedEffect(shortcutEvent) {
+        when (shortcutEvent?.second) {
+            MainActivity.ACTION_PASTE_DOWNLOAD -> currentTab = ArgonTab.DOWNLOADS
+            MainActivity.ACTION_OPEN_FLOW -> currentTab = ArgonTab.FLOW
+        }
+    }
 
     LaunchedEffect(state.pendingSharedUrl) {
         state.pendingSharedUrl?.let { url ->

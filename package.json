@@ -1,7 +1,7 @@
 {
   "name": "argon-downloader",
   "private": true,
-  "version": "3.2.3",
+  "version": "3.2.4",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "description": "ARGON — Sovereign, High-Performance Multi-Segment Download Accelerator",
@@ -11,6 +11,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "version:check": "node scripts/check-version.mjs",
+    "version:bump": "node scripts/bump-version.mjs",
     "make:icon": "node scripts/make-icon.mjs",
     "tauri": "tauri",
     "tauri:dev": "tauri dev",

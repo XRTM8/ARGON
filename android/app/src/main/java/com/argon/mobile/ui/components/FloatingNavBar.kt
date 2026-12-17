@@ -39,6 +39,8 @@ import com.argon.mobile.ui.theme.ArgonAccent
 import com.argon.mobile.ui.theme.ArgonBackground
 import com.argon.mobile.ui.theme.ArgonBorderStrong
 import com.argon.mobile.ui.theme.ArgonSurface
+import com.argon.mobile.ui.theme.ArgonSurfaceElevated
+import com.argon.mobile.ui.theme.ArgonTextPrimary
 import com.argon.mobile.ui.theme.ArgonTextSecondary
 
 enum class ArgonTab { DOWNLOADS, FLOW, SETTINGS }
@@ -120,12 +122,16 @@ private fun NavPillItem(
     modifier: Modifier = Modifier
 ) {
     val containerColor by animateColorAsState(
-        targetValue = if (selected) ArgonAccent.copy(alpha = 0.16f) else Color.Transparent,
+        targetValue = if (selected) ArgonSurfaceElevated else Color.Transparent,
         label = "navPillBg"
     )
     val contentColor by animateColorAsState(
-        targetValue = if (selected) ArgonAccent else ArgonTextSecondary,
+        targetValue = if (selected) ArgonTextPrimary else ArgonTextSecondary,
         label = "navPillContent"
+    )
+    val iconColor by animateColorAsState(
+        targetValue = if (selected) ArgonAccent else ArgonTextSecondary,
+        label = "navPillIcon"
     )
 
     Surface(
@@ -152,7 +158,7 @@ private fun NavPillItem(
                 Icon(
                     imageVector = icon,
                     contentDescription = label,
-                    tint = contentColor,
+                    tint = iconColor,
                     modifier = Modifier.size(18.dp)
                 )
             }

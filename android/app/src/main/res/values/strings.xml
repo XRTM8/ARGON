@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">ARGON</string>
+    <string name="shortcut_paste_download">Paste &amp; Download</string>
+    <string name="shortcut_open_flow">ARGON Flow</string>
 </resources>

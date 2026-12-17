@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="paste_download"
+        android:enabled="true"
+        android:icon="@android:drawable/stat_sys_download"
+        android:shortcutShortLabel="@string/shortcut_paste_download"
+        android:shortcutLongLabel="@string/shortcut_paste_download">
+        <intent
+            android:action="com.argon.mobile.ACTION_PASTE_DOWNLOAD"
+            android:targetPackage="com.otium.downloader"
+            android:targetClass="com.argon.mobile.MainActivity" />
+    </shortcut>
+    <shortcut
+        android:shortcutId="open_flow"
+        android:enabled="true"
+        android:icon="@drawable/ic_quick_tile"
+        android:shortcutShortLabel="@string/shortcut_open_flow"
+        android:shortcutLongLabel="@string/shortcut_open_flow">
+        <intent
+            android:action="com.argon.mobile.ACTION_OPEN_FLOW"
+            android:targetPackage="com.otium.downloader"
+            android:targetClass="com.argon.mobile.MainActivity" />
+    </shortcut>
+</shortcuts>

@@ -16,9 +16,9 @@ val hasReleaseSigning = releaseKeystorePath != null &&
     !releaseKeyPassword.isNullOrEmpty()
 
 val releaseVersionName = providers.environmentVariable("ARGON_ANDROID_VERSION_NAME")
-    .orNull?.takeIf { it.isNotBlank() } ?: "3.2.3"
+    .orNull?.takeIf { it.isNotBlank() } ?: "3.2.4"
 val releaseVersionCode = providers.environmentVariable("ARGON_ANDROID_VERSION_CODE")
-    .orNull?.toIntOrNull() ?: 3020300
+    .orNull?.toIntOrNull() ?: 3020400
 
 android {
     namespace = "com.argon.mobile"
@@ -71,10 +71,6 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
-    kotlinOptions {
-        jvmTarget = "17"
-    }
-
     buildFeatures {
         compose = true
     }
@@ -83,6 +79,12 @@ android {
         jniLibs {
             useLegacyPackaging = false
         }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
     }
 }
 

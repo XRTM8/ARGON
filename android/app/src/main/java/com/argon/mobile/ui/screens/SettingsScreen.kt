@@ -21,6 +21,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Remove
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,6 +33,9 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -83,6 +88,11 @@ fun SettingsScreen(state: EngineUiState, strings: UiStrings) {
     var realDebridKey by remember(state.engineSettings) {
         mutableStateOf(state.engineSettings.realDebridApiKey)
     }
+    var showApiKey by remember { mutableStateOf(false) }
+
+    val networkDirty = proxyMode != state.engineSettings.proxyMode.ifBlank { "system" } ||
+        proxyUrl != state.engineSettings.proxyUrl ||
+        realDebridKey != state.engineSettings.realDebridApiKey
 
     val folderPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
@@ -177,9 +187,8 @@ fun SettingsScreen(state: EngineUiState, strings: UiStrings) {
                     }
                     if (!ignoringBattery) {
                         Surface(
-                            color = ArgonAccent.copy(alpha = 0.16f),
+                            color = ArgonSurfaceElevated,
                             shape = RoundedCornerShape(10.dp),
-                            border = BorderStroke(1.dp, ArgonAccent.copy(alpha = 0.4f)),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
                                 .clickable {
@@ -194,7 +203,7 @@ fun SettingsScreen(state: EngineUiState, strings: UiStrings) {
                             Text(
                                 text = strings.enableExemption,
                                 style = MaterialTheme.typography.labelMedium,
-                                color = ArgonAccent,
+                                color = ArgonTextPrimary,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
                             )
                         }
@@ -276,11 +285,11 @@ fun SettingsScreen(state: EngineUiState, strings: UiStrings) {
                         Text(
                             text = if (speedMbps <= 0.0) strings.unlimitedHint else String.format("%.1f MB/s", speedMbps),
                             style = MaterialTheme.typography.labelMedium,
-                            color = ArgonAccent
+                            color = ArgonTextSecondary
                         )
                     }
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState())
@@ -322,7 +331,7 @@ fun SettingsScreen(state: EngineUiState, strings: UiStrings) {
                 ) {
                     Text(strings.proxyTitle, style = MaterialTheme.typography.titleSmall, color = ArgonTextPrimary)
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(rememberScrollState())
@@ -337,63 +346,94 @@ fun SettingsScreen(state: EngineUiState, strings: UiStrings) {
                             SelectPill(
                                 label = modeLabel,
                                 selected = proxyMode.equals(modeKey, ignoreCase = true),
-                                onClick = { proxyMode = modeKey }
+                                onClick = {
+                                    proxyMode = modeKey
+                                    if (modeKey == "system" || modeKey == "none") {
+                                        EngineHolder.updateNetworkSettings(
+                                            proxyMode = modeKey,
+                                            proxyUrl = proxyUrl,
+                                            realDebridApiKey = realDebridKey,
+                                        )
+                                    }
+                                }
                             )
                         }
                     }
 
                     if (proxyMode == "http" || proxyMode == "socks5") {
-                        OutlinedTextField(
-                            value = proxyUrl,
-                            onValueChange = { proxyUrl = it },
-                            label = { Text(strings.proxyUrlLabel) },
-                            singleLine = true,
-                            shape = RoundedCornerShape(12.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = ArgonAccent,
-                                unfocusedBorderColor = ArgonBorder,
-                                focusedContainerColor = ArgonSurfaceVariant,
-                                unfocusedContainerColor = ArgonSurfaceVariant
-                            ),
-                            modifier = Modifier.fillMaxWidth()
-                        )
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            TextField(
+                                value = proxyUrl,
+                                onValueChange = { proxyUrl = it },
+                                placeholder = { Text(strings.proxyUrlLabel, color = ArgonTextSecondary) },
+                                singleLine = true,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = TextFieldDefaults.colors(
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent,
+                                    focusedContainerColor = ArgonSurfaceVariant,
+                                    unfocusedContainerColor = ArgonSurfaceVariant,
+                                    focusedTextColor = ArgonTextPrimary,
+                                    unfocusedTextColor = ArgonTextPrimary,
+                                    cursorColor = ArgonAccent
+                                ),
+                                modifier = Modifier.fillMaxWidth()
+                            )
+                        }
                     }
 
                     HorizontalDivider(color = ArgonBorder, modifier = Modifier.padding(vertical = 2.dp))
 
                     Text(strings.realDebridTitle, style = MaterialTheme.typography.titleSmall, color = ArgonTextPrimary)
                     Text(strings.realDebridHint, style = MaterialTheme.typography.bodySmall, color = ArgonTextSecondary)
-                    OutlinedTextField(
-                        value = realDebridKey,
-                        onValueChange = { realDebridKey = it },
-                        label = { Text("API Key") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(12.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = ArgonAccent,
-                            unfocusedBorderColor = ArgonBorder,
-                            focusedContainerColor = ArgonSurfaceVariant,
-                            unfocusedContainerColor = ArgonSurfaceVariant
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        TextField(
+                            value = realDebridKey,
+                            onValueChange = { realDebridKey = it },
+                            placeholder = { Text("API Key", color = ArgonTextSecondary) },
+                            singleLine = true,
+                            visualTransformation = if (showApiKey) VisualTransformation.None else PasswordVisualTransformation(),
+                            trailingIcon = {
+                                IconButton(onClick = { showApiKey = !showApiKey }) {
+                                    Icon(
+                                        imageVector = if (showApiKey) Icons.Default.VisibilityOff else Icons.Default.Visibility,
+                                        contentDescription = null,
+                                        tint = ArgonTextSecondary
+                                    )
+                                }
+                            },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = TextFieldDefaults.colors(
+                                focusedIndicatorColor = Color.Transparent,
+                                unfocusedIndicatorColor = Color.Transparent,
+                                focusedContainerColor = ArgonSurfaceVariant,
+                                unfocusedContainerColor = ArgonSurfaceVariant,
+                                focusedTextColor = ArgonTextPrimary,
+                                unfocusedTextColor = ArgonTextPrimary,
+                                cursorColor = ArgonAccent
+                            ),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
 
-                    Button(
-                        onClick = {
-                            EngineHolder.updateNetworkSettings(
-                                proxyMode = proxyMode,
-                                proxyUrl = proxyUrl,
-                                realDebridApiKey = realDebridKey,
-                            )
-                        },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = ArgonAccent,
-                            contentColor = ArgonOnAccent
-                        ),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.fillMaxWidth().height(44.dp)
-                    ) {
-                        Text(strings.saveNetworkSettings, fontWeight = FontWeight.SemiBold)
+                    if (networkDirty) {
+                        Button(
+                            onClick = {
+                                EngineHolder.updateNetworkSettings(
+                                    proxyMode = proxyMode,
+                                    proxyUrl = proxyUrl,
+                                    realDebridApiKey = realDebridKey,
+                                )
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = ArgonAccent,
+                                contentColor = ArgonOnAccent
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth().height(42.dp)
+                        ) {
+                            Text(strings.saveNetworkSettings, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }
@@ -423,16 +463,21 @@ fun SettingsScreen(state: EngineUiState, strings: UiStrings) {
             containerColor = ArgonSurface,
             title = { Text(strings.speedLimitMbpsLabel, color = ArgonTextPrimary) },
             text = {
-                OutlinedTextField(
+                TextField(
                     value = speedText,
                     onValueChange = { speedText = it },
                     placeholder = { Text(strings.unlimitedHint, color = ArgonTextSecondary) },
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = ArgonAccent,
-                        unfocusedBorderColor = ArgonBorder
+                    colors = TextFieldDefaults.colors(
+                        focusedIndicatorColor = Color.Transparent,
+                        unfocusedIndicatorColor = Color.Transparent,
+                        focusedContainerColor = ArgonSurfaceVariant,
+                        unfocusedContainerColor = ArgonSurfaceVariant,
+                        focusedTextColor = ArgonTextPrimary,
+                        unfocusedTextColor = ArgonTextPrimary,
+                        cursorColor = ArgonAccent
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -496,7 +541,7 @@ private fun LanguageSegmentedPill(
             listOf(AppLang.AR to "العربية", AppLang.EN to "EN").forEach { (lang, label) ->
                 val selected = currentLang == lang
                 Surface(
-                    color = if (selected) ArgonAccent.copy(alpha = 0.18f) else Color.Transparent,
+                    color = if (selected) ArgonSurfaceElevated else Color.Transparent,
                     shape = RoundedCornerShape(9.dp),
                     modifier = Modifier
                         .clip(RoundedCornerShape(9.dp))
@@ -506,7 +551,7 @@ private fun LanguageSegmentedPill(
                         text = label,
                         style = MaterialTheme.typography.labelMedium,
                         fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        color = if (selected) ArgonAccent else ArgonTextSecondary,
+                        color = if (selected) ArgonTextPrimary else ArgonTextSecondary,
                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
                     )
                 }
@@ -550,7 +595,7 @@ private fun StepperSettingRow(
                 fontWeight = FontWeight.SemiBold,
                 color = ArgonTextPrimary,
                 modifier = Modifier.widthIn(min = 24.dp),
-                textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                textAlign = TextAlign.Center
             )
             StepperButton(
                 icon = Icons.Default.Add,
@@ -578,7 +623,7 @@ private fun StepperButton(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (enabled) ArgonAccent else ArgonTextMuted,
+            tint = if (enabled) ArgonTextPrimary else ArgonTextMuted,
             modifier = Modifier.size(16.dp)
         )
     }
@@ -591,9 +636,9 @@ private fun SelectPill(
     onClick: () -> Unit
 ) {
     Surface(
-        color = if (selected) ArgonAccent.copy(alpha = 0.16f) else ArgonSurfaceVariant,
+        color = if (selected) ArgonSurfaceElevated else ArgonSurfaceVariant,
         shape = RoundedCornerShape(10.dp),
-        border = BorderStroke(1.dp, if (selected) ArgonAccent.copy(alpha = 0.5f) else ArgonBorder),
+        border = if (selected) null else BorderStroke(1.dp, ArgonBorder),
         modifier = Modifier
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
@@ -602,8 +647,8 @@ private fun SelectPill(
             text = label,
             style = MaterialTheme.typography.labelMedium,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-            color = if (selected) ArgonAccent else ArgonTextSecondary,
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+            color = if (selected) ArgonTextPrimary else ArgonTextSecondary,
+            modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
         )
     }
 }

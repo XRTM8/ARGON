@@ -17,6 +17,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -27,10 +29,13 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
@@ -42,21 +47,30 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.argon.mobile.DownloadItem
 import com.argon.mobile.EngineHolder
 import com.argon.mobile.MediaFormatItem
 import com.argon.mobile.MediaProbeResult
 import com.argon.mobile.ui.UiStrings
+import com.argon.mobile.ui.components.InAppBrowserDialog
 import com.argon.mobile.ui.theme.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -81,20 +95,42 @@ fun DownloadsScreen(
     onStartDownload: (String, String?) -> Unit,
 ) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     var searchQuery by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(DownloadFilter.ALL) }
     var categoryFilter by remember { mutableStateOf<String?>(null) }
     var showAdvancedSheet by remember { mutableStateOf(false) }
+    var showInAppBrowser by remember { mutableStateOf(false) }
     var inspectorItem by remember { mutableStateOf<DownloadItem?>(null) }
     var refreshUrlItem by remember { mutableStateOf<DownloadItem?>(null) }
     var selectionMode by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
     var confirmBatchDelete by remember { mutableStateOf(false) }
     var confirmClearCompleted by remember { mutableStateOf(false) }
+    var clipboardCandidate by remember { mutableStateOf<String?>(null) }
+
+    fun refreshClipboardCandidate() {
+        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val clip = cm.primaryClip?.getItemAt(0)?.text?.toString()?.trim()
+        clipboardCandidate = clip?.takeIf {
+            it.startsWith("http://") || it.startsWith("https://") || it.startsWith("magnet:?")
+        }
+    }
+
+    LaunchedEffect(Unit) { refreshClipboardCandidate() }
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) refreshClipboardCandidate()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     // Media picker state synced with current probe result
     var mediaTab by remember { mutableStateOf(MediaTab.VIDEO) }
     var selectedFormatId by remember { mutableStateOf<String?>(null) } // null = Best Auto
+    var lastProbedUrl by remember { mutableStateOf<String?>(null) }
 
     // Auto-probe when a social/media URL is entered
     LaunchedEffect(urlInput) {
@@ -108,9 +144,11 @@ fun DownloadsScreen(
         }
     }
 
-    // Reset tab/format selection when a new probe arrives
+    // Reset tab/format selection ONLY when a genuinely new URL probe arrives
     LaunchedEffect(mediaProbe?.url) {
         val probe = mediaProbe ?: return@LaunchedEffect
+        if (probe.url == lastProbedUrl) return@LaunchedEffect
+        lastProbedUrl = probe.url
         val hasVideo = probe.formats.any { it.hasVideo }
         val hasAudio = probe.formats.any { !it.hasVideo && it.hasAudio }
         mediaTab = when {
@@ -155,25 +193,50 @@ fun DownloadsScreen(
         item {
             Surface(
                 color = ArgonSurface,
-                shape = RoundedCornerShape(20.dp),
+                shape = RoundedCornerShape(18.dp),
                 border = BorderStroke(1.dp, ArgonBorder),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
-                    OutlinedTextField(
+                Column(modifier = Modifier.padding(12.dp)) {
+                    fun triggerSubmit() {
+                        if (urlInput.isBlank()) return
+                        focusManager.clearFocus()
+                        if (batchUrls.size > 1) {
+                            batchUrls.forEach { u -> EngineHolder.addDownload(u) }
+                            onUrlChange("")
+                        } else {
+                            val probe = mediaProbe
+                            val muxPair = if (probe != null && mediaTab == MediaTab.VIDEO) {
+                                findHdMuxPair(probe, selectedFormatId)
+                            } else null
+                            if (probe != null && muxPair != null) {
+                                EngineHolder.addHdMuxedDownload(urlInput, probe, muxPair.first, muxPair.second)
+                                onUrlChange("")
+                            } else {
+                                val mediaJson = buildMediaInfoJson(probe, mediaTab, selectedFormatId)
+                                onStartDownload(urlInput, mediaJson)
+                            }
+                        }
+                    }
+
+                    TextField(
                         value = urlInput,
                         onValueChange = onUrlChange,
                         placeholder = { Text(strings.urlPlaceholder, color = ArgonTextSecondary) },
-                        maxLines = 3,
+                        maxLines = 2,
+                        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                        keyboardActions = KeyboardActions(onGo = { triggerSubmit() }),
                         textStyle = LocalTextStyle.current.merge(TextStyle(textDirection = TextDirection.Ltr)),
-                        shape = RoundedCornerShape(14.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = ArgonAccent,
-                            unfocusedBorderColor = ArgonBorder,
+                        shape = RoundedCornerShape(12.dp),
+                        colors = TextFieldDefaults.colors(
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                            disabledIndicatorColor = Color.Transparent,
                             focusedContainerColor = ArgonSurfaceVariant,
                             unfocusedContainerColor = ArgonSurfaceVariant,
                             focusedTextColor = ArgonTextPrimary,
-                            unfocusedTextColor = ArgonTextPrimary
+                            unfocusedTextColor = ArgonTextPrimary,
+                            cursorColor = ArgonAccent
                         ),
                         trailingIcon = {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -187,12 +250,71 @@ fun DownloadsScreen(
                                     val clip = cm.primaryClip?.getItemAt(0)?.text?.toString()?.trim()
                                     if (!clip.isNullOrBlank()) onUrlChange(clip)
                                 }) {
-                                    Icon(Icons.Default.ContentPaste, contentDescription = strings.paste, tint = ArgonAccent)
+                                    Icon(Icons.Default.ContentPaste, contentDescription = strings.paste, tint = ArgonTextPrimary)
+                                }
+                                if (urlInput.isBlank()) {
+                                    IconButton(onClick = { showInAppBrowser = true }) {
+                                        Icon(Icons.Default.Public, contentDescription = strings.inAppBrowserTitle, tint = ArgonTextSecondary)
+                                    }
+                                    IconButton(onClick = { showAdvancedSheet = true }) {
+                                        Icon(Icons.Default.Tune, contentDescription = strings.advancedOptions, tint = ArgonTextSecondary)
+                                    }
                                 }
                             }
                         },
                         modifier = Modifier.fillMaxWidth()
                     )
+
+                    val clipPreview = clipboardCandidate
+                    if (urlInput.isBlank() && clipPreview != null) {
+                        Spacer(Modifier.height(8.dp))
+                        Surface(
+                            color = ArgonSurfaceVariant,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    onUrlChange(clipPreview)
+                                    clipboardCandidate = null
+                                }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.ContentPaste,
+                                    contentDescription = null,
+                                    tint = ArgonAccent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = strings.clipboardReady,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = ArgonAccent
+                                    )
+                                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                        Text(
+                                            text = clipPreview,
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = ArgonTextSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = strings.paste,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = ArgonTextPrimary
+                                )
+                            }
+                        }
+                    }
 
                     if (probingMedia) {
                         Spacer(Modifier.height(10.dp))
@@ -236,123 +358,102 @@ fun DownloadsScreen(
                         )
                     }
 
-                    Spacer(Modifier.height(10.dp))
+                    if (urlInput.isNotBlank()) {
+                        Spacer(Modifier.height(10.dp))
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(
-                            enabled = urlInput.isNotBlank(),
-                            onClick = {
-                                if (batchUrls.size > 1) {
-                                    batchUrls.forEach { u -> EngineHolder.addDownload(u) }
-                                    onUrlChange("")
-                                } else {
-                                    val probe = mediaProbe
-                                    val muxPair = if (probe != null && mediaTab == MediaTab.VIDEO) {
-                                        findHdMuxPair(probe, selectedFormatId)
-                                    } else null
-                                    if (probe != null && muxPair != null) {
-                                        EngineHolder.addHdMuxedDownload(urlInput, probe, muxPair.first, muxPair.second)
-                                        onUrlChange("")
-                                    } else {
-                                        val mediaJson = buildMediaInfoJson(probe, mediaTab, selectedFormatId)
-                                        onStartDownload(urlInput, mediaJson)
-                                    }
-                                }
-                            },
-                            shape = RoundedCornerShape(14.dp),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = ArgonAccent,
-                                contentColor = ArgonOnAccent,
-                                disabledContainerColor = ArgonSurfaceVariant,
-                                disabledContentColor = ArgonTextMuted
-                            ),
-                            modifier = Modifier
-                                .weight(1f)
-                                .height(46.dp)
-                        ) {
-                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.width(8.dp))
-                            val btnLabel = if (batchUrls.size > 1) "${strings.startDownload} (${batchUrls.size})" else strings.startDownload
-                            Text(btnLabel, fontWeight = FontWeight.SemiBold)
-                        }
-
-                        if (urlInput.isNotBlank() && !probingMedia) {
-                            OutlinedButton(
-                                onClick = { EngineHolder.probeMedia(urlInput) },
-                                border = BorderStroke(1.dp, ArgonBorder),
-                                shape = RoundedCornerShape(14.dp),
-                                contentPadding = PaddingValues(horizontal = 12.dp),
-                                modifier = Modifier.height(46.dp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = { triggerSubmit() },
+                                shape = RoundedCornerShape(12.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = ArgonAccent,
+                                    contentColor = ArgonOnAccent
+                                ),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .height(44.dp)
                             ) {
-                                Text(
-                                    strings.probeMediaBtn,
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = ArgonPrimary
-                                )
+                                Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(8.dp))
+                                val btnLabel = if (batchUrls.size > 1) "${strings.startDownload} (${batchUrls.size})" else strings.startDownload
+                                Text(btnLabel, fontWeight = FontWeight.SemiBold)
                             }
-                        }
 
-                        OutlinedButton(
-                            onClick = { showAdvancedSheet = true },
-                            border = BorderStroke(1.dp, ArgonBorder),
-                            shape = RoundedCornerShape(14.dp),
-                            contentPadding = PaddingValues(horizontal = 14.dp),
-                            modifier = Modifier.height(46.dp)
-                        ) {
-                            Icon(Icons.Default.Tune, contentDescription = strings.advancedOptions, tint = ArgonPrimary)
+                            if (!probingMedia && mediaProbe?.url != urlInput.trim()) {
+                                OutlinedButton(
+                                    onClick = { EngineHolder.probeMedia(urlInput) },
+                                    border = BorderStroke(1.dp, ArgonBorder),
+                                    shape = RoundedCornerShape(12.dp),
+                                    contentPadding = PaddingValues(horizontal = 12.dp),
+                                    modifier = Modifier.height(44.dp)
+                                ) {
+                                    Text(
+                                        strings.probeMediaBtn,
+                                        style = MaterialTheme.typography.labelMedium,
+                                        color = ArgonTextPrimary
+                                    )
+                                }
+                            }
+
+                            OutlinedButton(
+                                onClick = { showAdvancedSheet = true },
+                                border = BorderStroke(1.dp, ArgonBorder),
+                                shape = RoundedCornerShape(12.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp),
+                                modifier = Modifier.height(44.dp)
+                            ) {
+                                Icon(Icons.Default.Tune, contentDescription = strings.advancedOptions, tint = ArgonTextPrimary)
+                            }
                         }
                     }
                 }
             }
         }
 
-        item {
-            val completedCount = items.count { it.status.equals("completed", ignoreCase = true) }
-            val errorCount = items.count { it.status.equals("error", ignoreCase = true) }
-            val activeCount = items.size - completedCount - errorCount
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
+        if (items.isNotEmpty()) {
+            item {
+                val completedCount = items.count { it.status.equals("completed", ignoreCase = true) }
+                val errorCount = items.count { it.status.equals("error", ignoreCase = true) }
+                val activeCount = items.size - completedCount - errorCount
                 Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .weight(1f)
-                        .horizontalScroll(rememberScrollState())
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    DownloadFilter.entries.forEach { entry ->
-                        if (entry == DownloadFilter.ERROR && errorCount == 0) return@forEach
-                        val label = when (entry) {
-                            DownloadFilter.ALL -> "${strings.filterAll} (${items.size})"
-                            DownloadFilter.ACTIVE -> "${strings.filterActive} ($activeCount)"
-                            DownloadFilter.COMPLETED -> "${strings.filterCompleted} ($completedCount)"
-                            DownloadFilter.ERROR -> "${strings.statusError} ($errorCount)"
-                        }
-                        val selected = filter == entry
-                        Surface(
-                            color = if (selected) ArgonAccent.copy(alpha = 0.16f) else ArgonSurface,
-                            shape = RoundedCornerShape(20.dp),
-                            border = BorderStroke(
-                                1.dp,
-                                if (selected) ArgonAccent.copy(alpha = 0.5f) else ArgonBorder
-                            ),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(20.dp))
-                                .clickable { filter = entry }
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (selected) ArgonAccent else ArgonTextSecondary,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                            )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState())
+                    ) {
+                        DownloadFilter.entries.forEach { entry ->
+                            if (entry == DownloadFilter.ERROR && errorCount == 0) return@forEach
+                            val label = when (entry) {
+                                DownloadFilter.ALL -> "${strings.filterAll} (${items.size})"
+                                DownloadFilter.ACTIVE -> "${strings.filterActive} ($activeCount)"
+                                DownloadFilter.COMPLETED -> "${strings.filterCompleted} ($completedCount)"
+                                DownloadFilter.ERROR -> "${strings.statusError} ($errorCount)"
+                            }
+                            val selected = filter == entry
+                            Surface(
+                                color = if (selected) ArgonSurfaceElevated else ArgonSurface,
+                                shape = RoundedCornerShape(16.dp),
+                                border = if (selected) null else BorderStroke(1.dp, ArgonBorder),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(16.dp))
+                                    .clickable { filter = entry }
+                            ) {
+                                Text(
+                                    text = label,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = if (selected) ArgonTextPrimary else ArgonTextSecondary,
+                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
+                                )
+                            }
                         }
                     }
-                }
 
-                if (items.isNotEmpty()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         if (completedCount > 0 && !selectionMode) {
                             IconButton(
@@ -373,7 +474,7 @@ fun DownloadsScreen(
                         }) {
                             Text(
                                 text = if (selectionMode) strings.cancelSelect else strings.selectMode,
-                                color = ArgonAccent,
+                                color = ArgonTextPrimary,
                                 style = MaterialTheme.typography.labelMedium
                             )
                         }
@@ -477,24 +578,16 @@ fun DownloadsScreen(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 48.dp, horizontal = 24.dp),
+                        .padding(vertical = 56.dp, horizontal = 28.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(CircleShape)
-                            .background(ArgonSurfaceVariant),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Default.Download,
-                            contentDescription = null,
-                            tint = ArgonAccent,
-                            modifier = Modifier.size(26.dp)
-                        )
-                    }
+                    Icon(
+                        Icons.Default.Download,
+                        contentDescription = null,
+                        tint = ArgonTextMuted,
+                        modifier = Modifier.size(28.dp)
+                    )
                     Text(
                         text = if (items.isEmpty()) strings.noDownloads else strings.noMatches,
                         style = MaterialTheme.typography.titleSmall,
@@ -573,6 +666,23 @@ fun DownloadsScreen(
             onConfirm = { newUrl ->
                 EngineHolder.refreshDownloadUrl(target.id, newUrl)
                 refreshUrlItem = null
+            }
+        )
+    }
+
+    if (showInAppBrowser) {
+        InAppBrowserDialog(
+            initialUrl = urlInput,
+            strings = strings,
+            onDismiss = { showInAppBrowser = false },
+            onCaptureDownload = { capturedUrl, capturedName, capturedHeaders ->
+                EngineHolder.addDownload(
+                    url = capturedUrl,
+                    filename = capturedName,
+                    headersJson = capturedHeaders
+                )
+                onUrlChange("")
+                showInAppBrowser = false
             }
         )
     }
@@ -802,9 +912,9 @@ private fun MediaTabChip(
     onClick: () -> Unit,
 ) {
     Surface(
-        color = if (selected) ArgonPrimary else ArgonSurface,
+        color = if (selected) ArgonSurfaceElevated else ArgonSurface,
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, if (selected) ArgonPrimary else ArgonBorder),
+        border = if (selected) null else BorderStroke(1.dp, ArgonBorder),
         modifier = Modifier
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
@@ -817,14 +927,14 @@ private fun MediaTabChip(
             Icon(
                 imageVector = icon,
                 contentDescription = null,
-                tint = if (selected) ArgonOnPrimary else ArgonTextSecondary,
+                tint = if (selected) ArgonAccent else ArgonTextSecondary,
                 modifier = Modifier.size(14.dp)
             )
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (selected) ArgonOnPrimary else ArgonTextSecondary
+                color = if (selected) ArgonTextPrimary else ArgonTextSecondary
             )
         }
     }
@@ -838,24 +948,26 @@ private fun FormatChip(
     onClick: () -> Unit,
 ) {
     Surface(
-        color = if (selected) ArgonPrimary.copy(alpha = 0.16f) else ArgonSurface,
+        color = if (selected) ArgonSurfaceElevated else ArgonSurface,
         shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, if (selected) ArgonPrimary else ArgonBorder),
+        border = if (selected) BorderStroke(1.dp, ArgonAccent.copy(alpha = 0.6f)) else BorderStroke(1.dp, ArgonBorder),
         modifier = Modifier
             .clip(RoundedCornerShape(12.dp))
             .clickable(onClick = onClick)
     ) {
         Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = if (selected) ArgonPrimary else ArgonTextPrimary
-            )
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Text(
+                    text = title,
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = ArgonTextPrimary
+                )
+            }
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.labelSmall,
-                color = ArgonTextSecondary
+                color = if (selected) ArgonAccent else ArgonTextSecondary
             )
         }
     }
@@ -1251,10 +1363,21 @@ private fun AdvancedDownloadSheet(
 ) {
     var url by remember { mutableStateOf(initialUrl) }
     var filename by remember { mutableStateOf("") }
-    var segments by remember { mutableStateOf("") }
+    var selectedSegments by remember { mutableStateOf<Int?>(null) }
     var sha256 by remember { mutableStateOf("") }
     var headersJson by remember { mutableStateOf("") }
     var mirrorsText by remember { mutableStateOf("") }
+    var showExpert by remember { mutableStateOf(false) }
+
+    val fieldColors = TextFieldDefaults.colors(
+        focusedIndicatorColor = Color.Transparent,
+        unfocusedIndicatorColor = Color.Transparent,
+        focusedContainerColor = ArgonSurfaceVariant,
+        unfocusedContainerColor = ArgonSurfaceVariant,
+        focusedTextColor = ArgonTextPrimary,
+        unfocusedTextColor = ArgonTextPrimary,
+        cursorColor = ArgonAccent
+    )
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -1270,54 +1393,118 @@ private fun AdvancedDownloadSheet(
         ) {
             Text(strings.advancedOptions, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
 
-            OutlinedTextField(
-                value = url,
-                onValueChange = { url = it },
-                label = { Text(strings.urlPlaceholder) },
-                singleLine = true,
-                trailingIcon = {
-                    IconButton(onClick = { url = EngineHolder.cleanUrl(url) }) {
-                        Icon(Icons.Default.CleaningServices, contentDescription = strings.cleanLink, tint = ArgonPrimary)
-                    }
-                },
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                TextField(
+                    value = url,
+                    onValueChange = { url = it },
+                    placeholder = { Text(strings.urlPlaceholder, color = ArgonTextSecondary) },
+                    maxLines = 2,
+                    trailingIcon = {
+                        IconButton(onClick = { url = EngineHolder.cleanUrl(url) }) {
+                            Icon(Icons.Default.CleaningServices, contentDescription = strings.cleanLink, tint = ArgonAccent)
+                        }
+                    },
+                    shape = RoundedCornerShape(12.dp),
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
+            TextField(
                 value = filename,
                 onValueChange = { filename = it },
-                label = { Text(strings.customFilename) },
+                placeholder = { Text(strings.customFilename, color = ArgonTextSecondary) },
                 singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                colors = fieldColors,
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedTextField(
-                value = segments,
-                onValueChange = { segments = it.filter { c -> c.isDigit() } },
-                label = { Text(strings.segmentsCount) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = sha256,
-                onValueChange = { sha256 = it },
-                label = { Text(strings.expectedSha256) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = headersJson,
-                onValueChange = { headersJson = it },
-                label = { Text(strings.customHeadersJson) },
-                placeholder = { Text("{\"Authorization\":\"Bearer ...\"}") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            OutlinedTextField(
-                value = mirrorsText,
-                onValueChange = { mirrorsText = it },
-                label = { Text("Mirrors (1 URL per line)") },
-                maxLines = 3,
-                modifier = Modifier.fillMaxWidth()
-            )
+
+            Text(strings.segmentsCount, style = MaterialTheme.typography.labelMedium, color = ArgonTextSecondary)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf(4, 8, 16, 32).forEach { seg ->
+                    val selected = selectedSegments == seg
+                    Surface(
+                        color = if (selected) ArgonSurfaceElevated else ArgonSurfaceVariant,
+                        shape = RoundedCornerShape(10.dp),
+                        border = if (selected) null else BorderStroke(1.dp, ArgonBorder),
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { selectedSegments = if (selected) null else seg }
+                    ) {
+                        Text(
+                            text = seg.toString(),
+                            style = MaterialTheme.typography.labelMedium,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            color = if (selected) ArgonTextPrimary else ArgonTextSecondary,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.padding(vertical = 8.dp)
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                color = ArgonSurfaceVariant.copy(alpha = 0.6f),
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .clickable { showExpert = !showExpert }
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = strings.expertOptionsLabel,
+                        style = MaterialTheme.typography.labelMedium,
+                        color = ArgonTextSecondary,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Icon(
+                        imageVector = if (showExpert) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = null,
+                        tint = ArgonTextSecondary
+                    )
+                }
+            }
+
+            if (showExpert) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextField(
+                            value = sha256,
+                            onValueChange = { sha256 = it },
+                            placeholder = { Text(strings.expectedSha256, color = ArgonTextSecondary) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = fieldColors,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        TextField(
+                            value = headersJson,
+                            onValueChange = { headersJson = it },
+                            placeholder = { Text("{\"Authorization\":\"Bearer ...\"}", color = ArgonTextSecondary) },
+                            singleLine = true,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = fieldColors,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        TextField(
+                            value = mirrorsText,
+                            onValueChange = { mirrorsText = it },
+                            placeholder = { Text(strings.mirrorsLabel, color = ArgonTextSecondary) },
+                            maxLines = 3,
+                            shape = RoundedCornerShape(12.dp),
+                            colors = fieldColors,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                }
+            }
 
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -1326,6 +1513,7 @@ private fun AdvancedDownloadSheet(
                 OutlinedButton(
                     onClick = onDismiss,
                     border = BorderStroke(1.dp, ArgonBorder),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f)
                 ) { Text(strings.cancel, color = ArgonTextSecondary) }
 
@@ -1340,15 +1528,21 @@ private fun AdvancedDownloadSheet(
                         onStart(
                             url,
                             filename.takeIf { it.isNotBlank() },
-                            segments.toIntOrNull()?.coerceIn(1, 32),
+                            selectedSegments,
                             sha256.takeIf { it.isNotBlank() },
                             headersJson.takeIf { it.isNotBlank() },
                             mirrors
                         )
                     },
-                    colors = ButtonDefaults.buttonColors(containerColor = ArgonPrimary, contentColor = ArgonOnPrimary),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = ArgonAccent,
+                        contentColor = ArgonOnAccent,
+                        disabledContainerColor = ArgonSurfaceVariant,
+                        disabledContentColor = ArgonTextMuted
+                    ),
+                    shape = RoundedCornerShape(12.dp),
                     modifier = Modifier.weight(1f)
-                ) { Text(strings.applyAndDownload) }
+                ) { Text(strings.applyAndDownload, fontWeight = FontWeight.SemiBold) }
             }
             Spacer(Modifier.height(16.dp))
         }

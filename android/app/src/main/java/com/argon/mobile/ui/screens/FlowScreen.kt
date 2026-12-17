@@ -28,6 +28,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -120,28 +121,30 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
             }
         }
 
-        item {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf(
-                    FlowSubTab.DEVICES to strings.flowDevicesSubtab,
-                    FlowSubTab.CLIPBOARD to "${strings.flowClipboardSubtab} (${state.flowClipboard.size})"
-                ).forEach { (tab, label) ->
-                    val selected = subTab == tab
-                    Surface(
-                        color = if (selected) ArgonAccent.copy(alpha = 0.16f) else ArgonSurface,
-                        shape = RoundedCornerShape(20.dp),
-                        border = BorderStroke(1.dp, if (selected) ArgonAccent.copy(alpha = 0.5f) else ArgonBorder),
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(20.dp))
-                            .clickable { subTab = tab }
-                    ) {
-                        Text(
-                            text = label,
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            color = if (selected) ArgonAccent else ArgonTextSecondary,
-                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                        )
+        if (state.flowEnabled || state.flowPairings.isNotEmpty() || state.flowIncoming.isNotEmpty()) {
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(
+                        FlowSubTab.DEVICES to strings.flowDevicesSubtab,
+                        FlowSubTab.CLIPBOARD to "${strings.flowClipboardSubtab} (${state.flowClipboard.size})"
+                    ).forEach { (tab, label) ->
+                        val selected = subTab == tab
+                        Surface(
+                            color = if (selected) ArgonSurfaceElevated else ArgonSurface,
+                            shape = RoundedCornerShape(16.dp),
+                            border = if (selected) null else BorderStroke(1.dp, ArgonBorder),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(16.dp))
+                                .clickable { subTab = tab }
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelMedium,
+                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                                color = if (selected) ArgonTextPrimary else ArgonTextSecondary,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -303,42 +306,19 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 36.dp, horizontal = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(vertical = 32.dp, horizontal = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(CircleShape)
-                            .background(ArgonSurfaceVariant),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            Icons.Default.Share,
-                            contentDescription = null,
-                            tint = ArgonAccent,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    }
                     Text(
                         text = strings.flowGuideTitle,
                         style = MaterialTheme.typography.titleSmall,
                         color = ArgonTextPrimary
                     )
-                    Surface(
-                        color = ArgonSurface,
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, ArgonBorder),
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(
-                            text = strings.flowGuideSteps,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ArgonTextSecondary,
-                            modifier = Modifier.padding(16.dp)
-                        )
-                    }
+                    Text(
+                        text = strings.flowGuideSteps,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ArgonTextSecondary
+                    )
                 }
             }
         }
@@ -352,19 +332,21 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                            OutlinedTextField(
+                            TextField(
                                 value = addressInput,
                                 onValueChange = { addressInput = it },
                                 placeholder = { Text("192.168.1.5:54127", color = ArgonTextSecondary) },
                                 singleLine = true,
-                                shape = RoundedCornerShape(14.dp),
-                                colors = OutlinedTextFieldDefaults.colors(
-                                    focusedBorderColor = ArgonAccent,
-                                    unfocusedBorderColor = ArgonBorder,
-                                    focusedContainerColor = ArgonSurface,
-                                    unfocusedContainerColor = ArgonSurface,
+                                shape = RoundedCornerShape(12.dp),
+                                colors = TextFieldDefaults.colors(
+                                    focusedIndicatorColor = Color.Transparent,
+                                    unfocusedIndicatorColor = Color.Transparent,
+                                    disabledIndicatorColor = Color.Transparent,
+                                    focusedContainerColor = ArgonSurfaceVariant,
+                                    unfocusedContainerColor = ArgonSurfaceVariant,
                                     focusedTextColor = ArgonTextPrimary,
-                                    unfocusedTextColor = ArgonTextPrimary
+                                    unfocusedTextColor = ArgonTextPrimary,
+                                    cursorColor = ArgonAccent
                                 ),
                                 modifier = Modifier.weight(1f)
                             )
