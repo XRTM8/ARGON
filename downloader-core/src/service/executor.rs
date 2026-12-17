@@ -301,6 +301,9 @@ impl DownloaderService {
                     .media_info
                     .as_ref()
                     .and_then(|m| m.selected_format_id.as_deref());
+                if task.error_message.as_deref().is_some_and(|e| e.contains("403")) {
+                    crate::social::invalidate_social_cache(&task.original_url);
+                }
                 let resolved = crate::social::resolve_social_media(
                     &http_client,
                     &task.original_url,

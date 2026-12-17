@@ -13,6 +13,7 @@ const IPHONE_UA: &str = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) 
 const ANDROID_YT_UA: &str = "com.google.android.youtube/20.10.38 (Linux; U; Android 14) gzip";
 const IOS_YT_UA: &str = "com.google.ios.youtube/20.10.4 (iPhone16,2; U; CPU iOS 18_3_2 like Mac OS X;)";
 const VR_YT_UA: &str = "com.google.android.apps.youtube.vr.oculus/1.60.19 (Linux; U; Android 12L; eureka-user Build/SQ3A.220605.009.A1) gzip";
+const TV_YT_UA: &str = "Mozilla/5.0 (ChromiumStylePlatform) Cobalt/Version";
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -75,6 +76,13 @@ pub fn put_cached_social_bundle(url: &str, bundle: SocialMediaBundle) {
             cache.retain(|_, (_, inserted_at)| inserted_at.elapsed() < Duration::from_secs(300));
         }
         cache.insert(key, (bundle, Instant::now()));
+    }
+}
+
+pub fn invalidate_social_cache(url: &str) {
+    let key = url.trim();
+    if let Ok(mut cache) = get_social_cache().write() {
+        cache.remove(key);
     }
 }
 
@@ -566,6 +574,25 @@ async fn extract_youtube(client: &Client, url: &str) -> Result<SocialMediaBundle
             }),
         ),
         (
+            TV_YT_UA,
+            json!({
+                "videoId": video_id,
+                "context": {
+                    "client": {
+                        "clientName": "TVHTML5_SIMPLY_EMBEDDED_PLAYER",
+                        "clientVersion": "2.0",
+                        "hl": "en",
+                        "gl": "US"
+                    },
+                    "thirdParty": {
+                        "embedUrl": "https://www.youtube.com/"
+                    }
+                },
+                "contentCheckOk": true,
+                "racyCheckOk": true
+            }),
+        ),
+        (
             ANDROID_YT_UA,
             json!({
                 "videoId": video_id,
@@ -606,7 +633,6 @@ async fn extract_youtube(client: &Client, url: &str) -> Result<SocialMediaBundle
         ),
     ];
 
-    let mut adaptive_fallback: Option<SocialMediaBundle> = None;
     let mut last_err = "تعذر استخراج فيديو YouTube".to_owned();
     for (ua, body) in clients {
         let Ok(resp) = tokio::time::timeout(
@@ -630,17 +656,12 @@ async fn extract_youtube(client: &Client, url: &str) -> Result<SocialMediaBundle
                 for f in &mut bundle.formats {
                     f.headers.insert("User-Agent".into(), ua.to_owned());
                 }
-                if bundle.formats.iter().any(|f| f.has_video && f.has_audio) {
-                    return Ok(bundle);
-                }
-                if adaptive_fallback.is_none() {
-                    adaptive_fallback = Some(bundle);
-                }
+                return Ok(bundle);
             }
             Err(e) => last_err = e,
         }
     }
-    adaptive_fallback.ok_or(last_err)
+    Err(last_err)
 }
 
 pub fn extract_instagram_shortcode(raw_url: &str) -> Option<String> {

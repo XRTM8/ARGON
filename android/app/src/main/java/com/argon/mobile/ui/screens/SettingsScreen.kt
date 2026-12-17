@@ -284,11 +284,13 @@ fun SettingsScreen(state: EngineUiState, strings: UiStrings) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(strings.speedLimitMbpsLabel, style = MaterialTheme.typography.titleSmall, color = ArgonTextPrimary)
-                        Text(
-                            text = if (speedMbps <= 0.0) strings.unlimitedHint else String.format("%.1f MB/s", speedMbps),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = ArgonTextSecondary
-                        )
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            Text(
+                                text = if (speedMbps <= 0.0) strings.unlimitedHint else String.format("%.1f MB/s", speedMbps),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = ArgonTextSecondary
+                            )
+                        }
                     }
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),

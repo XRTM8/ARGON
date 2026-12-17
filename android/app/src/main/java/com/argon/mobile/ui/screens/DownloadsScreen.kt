@@ -570,24 +570,27 @@ fun DownloadsScreen(
                 }
             }
 
-            item {
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = { Text(strings.searchPlaceholder, color = ArgonTextSecondary) },
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = ArgonTextSecondary) },
-                    singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = ArgonBorder,
-                        unfocusedBorderColor = ArgonBorder,
-                        focusedContainerColor = ArgonSurface,
-                        unfocusedContainerColor = ArgonSurface,
-                        focusedTextColor = ArgonTextPrimary,
-                        unfocusedTextColor = ArgonTextPrimary
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
+            if (items.size >= 4) {
+                item {
+                    TextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text(strings.searchPlaceholder, color = ArgonTextSecondary) },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = ArgonTextSecondary) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(14.dp),
+                        colors = TextFieldDefaults.colors(
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                            focusedContainerColor = ArgonSurface,
+                            unfocusedContainerColor = ArgonSurface,
+                            focusedTextColor = ArgonTextPrimary,
+                            unfocusedTextColor = ArgonTextPrimary,
+                            cursorColor = ArgonAccent
+                        ),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
             }
         }
 

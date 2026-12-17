@@ -350,17 +350,31 @@ pub async fn probe_resource(
         return Err("Only HTTP and HTTPS URLs are allowed".into());
     }
     let headers = build_headers(custom)?;
-    let response = tokio::time::timeout(
+    let mut response = tokio::time::timeout(
         Duration::from_secs(30),
         client
-            .get(parsed)
-            .headers(headers)
+            .get(parsed.clone())
+            .headers(headers.clone())
             .header(header::RANGE, "bytes=0-0")
             .send(),
     )
     .await
     .map_err(|_| "URL probe timed out")?
     .map_err(|e| format!("URL probe failed: {}", e.without_url()))?;
+
+    if matches!(
+        response.status(),
+        StatusCode::FORBIDDEN | StatusCode::BAD_REQUEST | StatusCode::METHOD_NOT_ALLOWED
+    ) {
+        if let Ok(Ok(plain_resp)) = tokio::time::timeout(
+            Duration::from_secs(30),
+            client.get(parsed).headers(headers).send(),
+        )
+        .await
+        {
+            response = plain_resp;
+        }
+    }
 
     let empty = response.status() == StatusCode::RANGE_NOT_SATISFIABLE
         && response
