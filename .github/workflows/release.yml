@@ -301,7 +301,7 @@ jobs:
             const release = releases.find(item => item.tag_name === process.env.TAG && item.draft);
             if (!release) throw new Error('Draft release missing.');
             const assets = await github.paginate(github.rest.repos.listReleaseAssets, { ...context.repo, release_id: release.id, per_page: 100 });
-            const required = [`ARGON_${process.env.VERSION}_x64-setup.exe`, `ARGON_${process.env.VERSION}_x64-setup.exe.sig`, `argon-${process.env.VERSION}-portable.zip`, `argon-${process.env.VERSION}-browser-extension.zip`, `ARGON_${process.env.VERSION}_arm64.apk`, `ARGON_${process.env.VERSION}_universal.apk`, 'latest.json', 'SHA256SUMS.txt'];
+            const required = [`ARGON_${process.env.VERSION}_x64-setup.exe`, `ARGON_${process.env.VERSION}_x64-setup.exe.sig`, `argon-${process.env.VERSION}-portable.zip`, `argon-${process.env.VERSION}-browser-extension.zip`, `ARGON_${process.env.VERSION}_arm64.apk`, 'latest.json', 'SHA256SUMS.txt'];
             for (const name of required) {
               const asset = assets.find(item => item.name === name && item.state === 'uploaded');
               if (!asset || asset.size !== fs.statSync(`upload/${name}`).size) throw new Error(`Uploaded asset is missing or incomplete: ${name}`);
