@@ -93,7 +93,12 @@ check('src/components/Header.tsx CURRENT_VERSION', headerVersionMatch ? headerVe
 const tagArg = process.argv.slice(2).find((arg) => !arg.startsWith('--'));
 if (tagArg) {
   const expectedTag = `v${canonicalVersion}`;
-  check('Release git tag argument', tagArg, expectedTag);
+  const expectedAndroidTag = `android-v${canonicalVersion}`;
+  if (tagArg === expectedAndroidTag) {
+    check('Release git tag argument', tagArg, expectedAndroidTag);
+  } else {
+    check('Release git tag argument', tagArg, expectedTag);
+  }
 }
 
 console.log(`ARGON Version Guard: v${canonicalVersion}`);

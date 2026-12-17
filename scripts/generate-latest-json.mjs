@@ -66,7 +66,9 @@ const pkg = readJson('package.json');
 const version = pkg.version;
 const tag = args.get('tag') || `v${version}`;
 const repository = 'XRTM8/ARGON';
-if (tag !== `v${version}`) fail('release tag must match package.json');
+if (tag !== `v${version}` && tag !== `android-v${version}`) {
+  fail('release tag must match package.json');
+}
 
 const outDir = path.resolve(root, args.get('out-dir') || 'release');
 mkdirSync(outDir, { recursive: true });
