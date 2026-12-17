@@ -84,6 +84,9 @@ jobs:
             exit 1
           fi
           echo "$(dirname "$SDKM")" >> "$GITHUB_PATH"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
           yes | "$SDKM" --licenses >/dev/null || true
           "$SDKM" "platforms;android-35" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018"
 
@@ -104,8 +107,6 @@ jobs:
 
       - name: Build Rust mobile-core and UniFFI bindings
         shell: bash
-        env:
-          ANDROID_NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/27.2.12479018
         run: |
           set -euo pipefail
           cd mobile-core
