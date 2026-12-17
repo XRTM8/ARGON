@@ -3,6 +3,7 @@ package com.argon.mobile.ui.screens
 import com.argon.mobile.MediaFormatItem
 import com.argon.mobile.MediaProbeResult
 import com.argon.mobile.ui.UiStrings
+import java.util.Locale
 
 internal fun extractBatchUrls(raw: String): List<String> {
     return raw.lines()
@@ -61,8 +62,8 @@ fun formatEta(seconds: Long): String {
     val m = (seconds % 3600) / 60
     val s = seconds % 60
     return when {
-        h > 0 -> String.format("%d:%02d:%02d", h, m, s)
-        m > 0 -> String.format("%d:%02d", m, s)
+        h > 0 -> String.format(Locale.US, "%d:%02d:%02d", h, m, s)
+        m > 0 -> String.format(Locale.US, "%d:%02d", m, s)
         else -> "${s}s"
     }
 }
@@ -76,5 +77,5 @@ fun formatBytes(bytes: Long): String {
         value /= 1024
         idx++
     }
-    return String.format("%.1f %s", value, units[idx])
+    return String.format(Locale.US, "%.1f %s", value, units[idx])
 }

@@ -6,6 +6,10 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -17,7 +21,10 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
@@ -93,6 +100,20 @@ fun ArgonAppShell(state: EngineUiState, shortcutEvent: Pair<Long, String>? = nul
         modifier = Modifier.fillMaxSize()
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
+            // Subtle top ambient sheen over true AMOLED black
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(190.dp)
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                ArgonAccent.copy(alpha = 0.06f),
+                                Color.Transparent
+                            )
+                        )
+                    )
+            )
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -126,28 +147,35 @@ fun ArgonAppShell(state: EngineUiState, shortcutEvent: Pair<Long, String>? = nul
                     )
                 }
 
-                when (currentTab) {
-                    ArgonTab.DOWNLOADS -> DownloadsScreen(
-                        items = state.downloads,
-                        strings = strings,
-                        urlInput = urlInput,
-                        probingMedia = state.probingMedia,
-                        mediaProbe = state.mediaProbe,
-                        mediaProbeError = state.mediaProbeError,
-                        onUrlChange = { next ->
-                            urlInput = next
-                            if (next.isBlank()) {
-                                EngineHolder.clearMediaProbe()
-                            }
-                        },
-                        onStartDownload = { url, mediaInfoJson ->
-                            EngineHolder.addDownload(url = url, mediaInfoJson = mediaInfoJson)
-                            urlInput = ""
-                        },
-                        onOpenFlow = { currentTab = ArgonTab.FLOW }
-                    )
-                    ArgonTab.FLOW -> FlowScreen(state = state, strings = strings)
-                    ArgonTab.SETTINGS -> SettingsScreen(state = state, strings = strings)
+                Crossfade(
+                    targetState = currentTab,
+                    animationSpec = tween(180),
+                    label = "tabCrossfade",
+                    modifier = Modifier.weight(1f)
+                ) { tab ->
+                    when (tab) {
+                        ArgonTab.DOWNLOADS -> DownloadsScreen(
+                            items = state.downloads,
+                            strings = strings,
+                            urlInput = urlInput,
+                            probingMedia = state.probingMedia,
+                            mediaProbe = state.mediaProbe,
+                            mediaProbeError = state.mediaProbeError,
+                            onUrlChange = { next ->
+                                urlInput = next
+                                if (next.isBlank()) {
+                                    EngineHolder.clearMediaProbe()
+                                }
+                            },
+                            onStartDownload = { url, mediaInfoJson ->
+                                EngineHolder.addDownload(url = url, mediaInfoJson = mediaInfoJson)
+                                urlInput = ""
+                            },
+                            onOpenFlow = { currentTab = ArgonTab.FLOW }
+                        )
+                        ArgonTab.FLOW -> FlowScreen(state = state, strings = strings)
+                        ArgonTab.SETTINGS -> SettingsScreen(state = state, strings = strings)
+                    }
                 }
             }
 
@@ -246,6 +274,22 @@ private fun CompactHeader(
                 if (activeDownloads > 0) ArgonTelemetry.copy(alpha = 0.32f) else ArgonBorder
             )
         ) {
+            val isLive = activeDownloads > 0 || flowEnabled
+            val pulseAlpha = if (isLive) {
+                val transition = rememberInfiniteTransition(label = "statusPulse")
+                val animated by transition.animateFloat(
+                    initialValue = 0.45f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(1200),
+                        repeatMode = RepeatMode.Reverse
+                    ),
+                    label = "statusDotAlpha"
+                )
+                animated
+            } else {
+                1f
+            }
             Row(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -254,6 +298,7 @@ private fun CompactHeader(
                 Box(
                     modifier = Modifier
                         .size(7.dp)
+                        .alpha(pulseAlpha)
                         .clip(CircleShape)
                         .background(dotColor)
                 )
@@ -292,15 +337,20 @@ private fun StatusBanner(
     onDismiss: () -> Unit,
 ) {
     Surface(
-        color = ArgonSurface,
+        color = Color.Transparent,
         shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, if (isError) ArgonError.copy(alpha = 0.6f) else ArgonBorder),
+        border = if (isError) BorderStroke(1.dp, ArgonError.copy(alpha = 0.35f)) else ArgonObsidianBorder,
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 8.dp)
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(
+                    if (isError) argonTintedCardBrush(ArgonError, 0.06f) else ArgonObsidianCardBrush
+                )
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
@@ -310,7 +360,7 @@ private fun StatusBanner(
                 color = if (isError) ArgonError else ArgonTextPrimary
             )
             TextButton(onClick = onDismiss) {
-                Text(dismissLabel, color = ArgonPrimary)
+                Text(dismissLabel, color = ArgonAccent)
             }
         }
     }

@@ -49,6 +49,7 @@ import com.argon.mobile.EngineUiState
 import com.argon.mobile.ui.AppLang
 import com.argon.mobile.ui.UiStrings
 import com.argon.mobile.ui.theme.*
+import java.util.Locale
 import kotlin.math.abs
 
 @SuppressLint("BatteryLife")
@@ -286,7 +287,7 @@ fun SettingsScreen(state: EngineUiState, strings: UiStrings) {
                         Text(strings.speedLimitMbpsLabel, style = MaterialTheme.typography.titleSmall, color = ArgonTextPrimary)
                         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                             Text(
-                                text = if (speedMbps <= 0.0) strings.unlimitedHint else String.format("%.1f MB/s", speedMbps),
+                                text = if (speedMbps <= 0.0) strings.unlimitedHint else String.format(Locale.US, "%.1f MB/s", speedMbps),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = ArgonTextSecondary
                             )
@@ -317,7 +318,7 @@ fun SettingsScreen(state: EngineUiState, strings: UiStrings) {
                         }
                         val isCustom = presets.none { abs(speedMbps - it.first) < 0.05 }
                         SelectPill(
-                            label = if (isCustom) String.format("%.1f MB/s", speedMbps) else "···",
+                            label = if (isCustom) String.format(Locale.US, "%.1f MB/s", speedMbps) else "···",
                             selected = isCustom,
                             onClick = { showCustomSpeedDialog = true }
                         )
@@ -466,7 +467,7 @@ fun SettingsScreen(state: EngineUiState, strings: UiStrings) {
 
     if (showCustomSpeedDialog) {
         var speedText by remember {
-            mutableStateOf(if (speedMbps <= 0.0) "" else String.format("%.1f", speedMbps))
+            mutableStateOf(if (speedMbps <= 0.0) "" else String.format(Locale.US, "%.1f", speedMbps))
         }
         AlertDialog(
             onDismissRequest = { showCustomSpeedDialog = false },

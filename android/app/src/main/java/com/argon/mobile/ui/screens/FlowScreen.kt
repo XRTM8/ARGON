@@ -28,6 +28,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
@@ -82,14 +83,25 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
     ) {
         item {
             Surface(
-                color = ArgonSurface,
+                color = Color.Transparent,
                 shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, if (state.flowEnabled) ArgonTelemetry.copy(alpha = 0.35f) else ArgonBorder),
+                border = if (state.flowEnabled) {
+                    BorderStroke(1.dp, ArgonTelemetry.copy(alpha = 0.35f))
+                } else {
+                    ArgonObsidianBorder
+                },
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .background(
+                            if (state.flowEnabled) {
+                                argonTintedCardBrush(ArgonTelemetry, 0.07f)
+                            } else {
+                                ArgonObsidianCardBrush
+                            }
+                        )
                         .padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -302,22 +314,68 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
 
         if (!state.flowEnabled && state.flowPairings.isEmpty() && state.flowIncoming.isEmpty()) {
             item {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 32.dp, horizontal = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                Surface(
+                    color = Color.Transparent,
+                    shape = RoundedCornerShape(18.dp),
+                    border = ArgonObsidianBorder,
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(
-                        text = strings.flowGuideTitle,
-                        style = MaterialTheme.typography.titleSmall,
-                        color = ArgonTextPrimary
-                    )
-                    Text(
-                        text = strings.flowGuideSteps,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ArgonTextSecondary
-                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .background(argonTintedCardBrush(ArgonAccent, 0.06f))
+                            .padding(18.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Surface(
+                                color = ArgonAccentSoft,
+                                shape = RoundedCornerShape(10.dp),
+                                border = BorderStroke(1.dp, ArgonAccent.copy(alpha = 0.3f)),
+                                modifier = Modifier.size(36.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Default.Share,
+                                        contentDescription = null,
+                                        tint = ArgonAccent,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            Column {
+                                Text(
+                                    text = strings.flowGuideTitle,
+                                    style = MaterialTheme.typography.titleSmall,
+                                    color = ArgonTextPrimary
+                                )
+                                Text(
+                                    text = state.deviceName,
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ArgonTextSecondary
+                                )
+                            }
+                        }
+                        Text(
+                            text = strings.flowGuideSteps,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = ArgonTextSecondary
+                        )
+                        Button(
+                            onClick = { EngineHolder.toggleFlow(true) },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = ArgonAccent,
+                                contentColor = ArgonOnAccent
+                            ),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(strings.enableFlowNow, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
             }
         }
@@ -415,12 +473,21 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
 
         items(state.flowPeers, key = { it.id }) { peer ->
             Surface(
-                color = ArgonSurface,
+                color = Color.Transparent,
                 shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(1.dp, ArgonBorder),
+                border = if (peer.online) {
+                    BorderStroke(1.dp, ArgonTelemetry.copy(alpha = 0.28f))
+                } else {
+                    ArgonObsidianBorder
+                },
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ArgonObsidianCardBrush)
+                        .padding(14.dp)
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(peer.name, style = MaterialTheme.typography.titleMedium, color = ArgonTextPrimary)
@@ -443,7 +510,7 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
                             Button(
                                 enabled = state.flowEnabled && peer.online,
                                 onClick = { EngineHolder.pairPeer(peer.id) },
-                                colors = ButtonDefaults.buttonColors(containerColor = ArgonPrimary, contentColor = ArgonOnPrimary),
+                                colors = ButtonDefaults.buttonColors(containerColor = ArgonAccent, contentColor = ArgonOnAccent),
                                 shape = RoundedCornerShape(12.dp)
                             ) { Text(strings.pair) }
                         } else {
@@ -451,7 +518,7 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
                                 Button(
                                     enabled = state.flowEnabled && peer.online,
                                     onClick = { EngineHolder.sendFilesFromUris(peer.id, state.pendingSharedFiles) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = ArgonPrimary, contentColor = ArgonOnPrimary),
+                                    colors = ButtonDefaults.buttonColors(containerColor = ArgonAccent, contentColor = ArgonOnAccent),
                                     shape = RoundedCornerShape(12.dp)
                                 ) { Text(strings.sendQueued) }
                             }
@@ -461,7 +528,7 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
                                     pendingFilePeerId = peer.id
                                     filePicker.launch(arrayOf("*/*"))
                                 },
-                                colors = ButtonDefaults.buttonColors(containerColor = ArgonPrimary, contentColor = ArgonOnPrimary),
+                                colors = ButtonDefaults.buttonColors(containerColor = ArgonAccent, contentColor = ArgonOnAccent),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
                                 Icon(Icons.Default.AttachFile, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -497,12 +564,17 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
 
         items(state.flowTransfers, key = { "tr_${it.id}" }) { tr ->
             Surface(
-                color = ArgonSurface,
+                color = Color.Transparent,
                 shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, ArgonBorder),
+                border = ArgonObsidianBorder,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(12.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(ArgonObsidianCardBrush)
+                        .padding(12.dp)
+                ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(tr.name, maxLines = 1, overflow = TextOverflow.Ellipsis, color = ArgonTextPrimary)
@@ -532,11 +604,12 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
                         Spacer(Modifier.height(8.dp))
                         LinearProgressIndicator(
                             progress = { (tr.bytes.toFloat() / tr.total.toFloat()).coerceIn(0f, 1f) },
-                            color = ArgonPrimary,
+                            color = ArgonTelemetry,
                             trackColor = ArgonSurfaceVariant,
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .height(2.dp)
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(2.dp))
                         )
                     }
                 }

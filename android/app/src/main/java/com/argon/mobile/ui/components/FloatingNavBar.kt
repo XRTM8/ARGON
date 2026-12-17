@@ -39,9 +39,9 @@ import androidx.compose.ui.unit.dp
 import com.argon.mobile.ui.UiStrings
 import com.argon.mobile.ui.theme.ArgonAccent
 import com.argon.mobile.ui.theme.ArgonBackground
-import com.argon.mobile.ui.theme.ArgonBorderStrong
+import com.argon.mobile.ui.theme.ArgonBorder
+import com.argon.mobile.ui.theme.ArgonBorderTop
 import com.argon.mobile.ui.theme.ArgonSurface
-import com.argon.mobile.ui.theme.ArgonSurfaceElevated
 import com.argon.mobile.ui.theme.ArgonTextPrimary
 import com.argon.mobile.ui.theme.ArgonTextSecondary
 
@@ -73,10 +73,13 @@ fun BoxScope.FloatingNavBar(
             .padding(horizontal = 20.dp, vertical = 10.dp)
     ) {
         Surface(
-            color = ArgonSurface.copy(alpha = 0.96f),
+            color = ArgonSurface.copy(alpha = 0.94f),
             shape = RoundedCornerShape(24.dp),
-            border = BorderStroke(1.dp, ArgonBorderStrong),
-            shadowElevation = 8.dp,
+            border = BorderStroke(
+                1.dp,
+                Brush.verticalGradient(listOf(ArgonBorderTop, ArgonBorder))
+            ),
+            shadowElevation = 10.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
@@ -149,6 +152,7 @@ private fun NavPillItem(
     Surface(
         color = containerColor,
         shape = RoundedCornerShape(22.dp),
+        border = if (selected) BorderStroke(1.dp, ArgonAccent.copy(alpha = 0.28f)) else null,
         modifier = modifier
             .clip(RoundedCornerShape(22.dp))
             .combinedClickable(onClick = onClick)

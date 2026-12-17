@@ -22,7 +22,9 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CleaningServices
@@ -32,6 +34,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.FolderZip
 import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Pause
@@ -109,14 +112,20 @@ internal fun DownloadItemCard(
         else -> ArgonTextSecondary
     }
 
+    val cardBrush = when {
+        selected -> argonTintedCardBrush(ArgonAccent, 0.10f)
+        isDownloading -> argonTintedCardBrush(ArgonTelemetry, 0.06f)
+        else -> ArgonObsidianCardBrush
+    }
+
     Surface(
-        color = if (selected) ArgonSurfaceElevated else ArgonSurface,
+        color = Color.Transparent,
         shape = RoundedCornerShape(16.dp),
         border = when {
             selected -> BorderStroke(1.dp, ArgonAccent)
-            isError -> BorderStroke(1.dp, ArgonError.copy(alpha = 0.5f))
-            isDownloading -> BorderStroke(1.dp, ArgonTelemetry.copy(alpha = 0.25f))
-            else -> BorderStroke(1.dp, ArgonBorder)
+            isError -> BorderStroke(1.dp, ArgonError.copy(alpha = 0.28f))
+            isDownloading -> BorderStroke(1.dp, ArgonTelemetry.copy(alpha = 0.28f))
+            else -> ArgonObsidianBorder
         },
         modifier = Modifier
             .fillMaxWidth()
@@ -126,7 +135,12 @@ internal fun DownloadItemCard(
                 onLongClick = onLongPress
             )
     ) {
-        Column(modifier = Modifier.padding(14.dp)) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(cardBrush)
+                .padding(14.dp)
+        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
@@ -135,22 +149,42 @@ internal fun DownloadItemCard(
                     Icon(
                         imageVector = Icons.Default.CheckCircle,
                         contentDescription = null,
-                        tint = if (selected) ArgonPrimary else ArgonBorder
+                        tint = if (selected) ArgonAccent else ArgonBorder
                     )
+                }
+
+                val fileIcon = when (ext) {
+                    "MP4", "MKV", "WEBM", "MOV", "AVI" -> Icons.Default.Videocam
+                    "M4A", "MP3", "FLAC", "OGG", "WAV", "AAC", "OPUS" -> Icons.Default.Audiotrack
+                    "JPG", "JPEG", "PNG", "WEBP", "GIF" -> Icons.Default.Image
+                    "ZIP", "RAR", "7Z", "TAR", "GZ" -> Icons.Default.FolderZip
+                    "APK" -> Icons.Default.Android
+                    else -> Icons.AutoMirrored.Filled.InsertDriveFile
                 }
 
                 Surface(
                     color = ArgonSurfaceVariant,
-                    shape = RoundedCornerShape(10.dp),
-                    border = BorderStroke(1.dp, ArgonBorder)
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, statusColor.copy(alpha = 0.22f))
                 ) {
-                    Text(
-                        text = ext,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontWeight = FontWeight.Bold,
-                        color = statusColor,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp)
-                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(2.dp),
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
+                    ) {
+                        Icon(
+                            imageVector = fileIcon,
+                            contentDescription = ext,
+                            tint = statusColor,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = ext,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = statusColor
+                        )
+                    }
                 }
 
                 Column(modifier = Modifier.weight(1f)) {
@@ -205,14 +239,20 @@ internal fun DownloadItemCard(
                     }
 
                     if (!item.errorMessage.isNullOrBlank()) {
-                        Spacer(Modifier.height(3.dp))
-                        Text(
-                            text = item.errorMessage,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = ArgonError,
-                            maxLines = 3,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        Spacer(Modifier.height(5.dp))
+                        Surface(
+                            color = ArgonError.copy(alpha = 0.10f),
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = item.errorMessage,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ArgonError.copy(alpha = 0.92f),
+                                maxLines = 3,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                            )
+                        }
                     }
 
                     item.exported?.let { exp ->

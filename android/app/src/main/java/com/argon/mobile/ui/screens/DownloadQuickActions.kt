@@ -93,6 +93,7 @@ internal fun OmniActionPill(
     Surface(
         color = ArgonSurfaceVariant,
         shape = RoundedCornerShape(10.dp),
+        border = BorderStroke(1.dp, ArgonBorder),
         modifier = modifier
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
@@ -128,14 +129,18 @@ internal fun EmptyQuickActionCard(
     modifier: Modifier = Modifier
 ) {
     Surface(
-        color = ArgonSurface,
+        color = Color.Transparent,
         shape = RoundedCornerShape(16.dp),
+        border = ArgonObsidianBorder,
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
             .clickable(onClick = onClick)
     ) {
         Column(
-            modifier = Modifier.padding(vertical = 16.dp, horizontal = 8.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(ArgonObsidianCardBrush)
+                .padding(vertical = 16.dp, horizontal = 8.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
@@ -143,7 +148,7 @@ internal fun EmptyQuickActionCard(
                 modifier = Modifier
                     .size(36.dp)
                     .clip(CircleShape)
-                    .background(ArgonSurfaceVariant),
+                    .background(ArgonAccentSoft),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(

@@ -48,6 +48,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -221,12 +222,23 @@ fun DownloadsScreen(
     ) {
         item {
             Surface(
-                color = ArgonSurface,
+                color = Color.Transparent,
                 shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(1.dp, ArgonBorderStrong),
+                border = BorderStroke(
+                    1.dp,
+                    Brush.verticalGradient(
+                        listOf(ArgonAccent.copy(alpha = 0.28f), ArgonBorder)
+                    )
+                ),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(argonTintedCardBrush(ArgonAccent, 0.08f))
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     TextField(
                         value = urlInput,
                         onValueChange = onUrlChange,
@@ -453,8 +465,12 @@ fun DownloadsScreen(
                             }
                             val selected = filter == entry
                             Surface(
-                                color = if (selected) ArgonSurfaceElevated else ArgonSurface,
+                                color = if (selected) ArgonAccentSoft else ArgonSurface,
                                 shape = RoundedCornerShape(14.dp),
+                                border = BorderStroke(
+                                    1.dp,
+                                    if (selected) ArgonAccent.copy(alpha = 0.35f) else ArgonBorder
+                                ),
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(14.dp))
                                     .clickable {
@@ -466,7 +482,7 @@ fun DownloadsScreen(
                                     text = label,
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = if (selected) ArgonTextPrimary else ArgonTextSecondary,
+                                    color = if (selected) ArgonAccent else ArgonTextSecondary,
                                     modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
                                 )
                             }

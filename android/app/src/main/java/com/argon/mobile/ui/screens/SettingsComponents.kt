@@ -67,12 +67,17 @@ internal fun SettingsGroup(
             )
         }
         Surface(
-            color = ArgonSurface,
+            color = Color.Transparent,
             shape = RoundedCornerShape(16.dp),
-            border = BorderStroke(1.dp, ArgonBorder),
+            border = ArgonObsidianBorder,
             modifier = Modifier.fillMaxWidth()
         ) {
-            Column(content = content)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .background(ArgonObsidianCardBrush),
+                content = content
+            )
         }
     }
 }

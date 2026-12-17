@@ -28,6 +28,7 @@ import org.json.JSONObject
 import uniffi.argon_mobile_core.ArgonMobileEngine
 import uniffi.argon_mobile_core.MobileEventListener
 import java.io.File
+import java.util.Locale
 
 data class DownloadItem(
     val id: String,
@@ -129,7 +130,7 @@ data class EngineSettingsUi(
 
 data class EngineUiState(
     val initialized: Boolean = false,
-    val appVersion: String = "3.2.8",
+    val appVersion: String = "3.2.9",
     val lang: AppLang = AppLang.AR,
     val error: String? = null,
     val infoMessage: String? = null,
@@ -1232,8 +1233,8 @@ object EngineHolder : MobileEventListener {
     private fun formatRate(bytesPerSec: Double): String {
         if (bytesPerSec <= 0.0) return "0 B/s"
         val kb = bytesPerSec / 1024.0
-        if (kb < 1024.0) return String.format("%.1f KB/s", kb)
-        return String.format("%.1f MB/s", kb / 1024.0)
+        if (kb < 1024.0) return String.format(Locale.US, "%.1f KB/s", kb)
+        return String.format(Locale.US, "%.1f MB/s", kb / 1024.0)
     }
 
     private fun loadExportedMap(
