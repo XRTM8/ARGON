@@ -1,9 +1,12 @@
 package com.argon.mobile.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -22,16 +25,21 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.argon.mobile.ui.UiStrings
-import com.argon.mobile.ui.theme.ArgonBorder
+import com.argon.mobile.ui.theme.ArgonAccent
+import com.argon.mobile.ui.theme.ArgonBackground
+import com.argon.mobile.ui.theme.ArgonBorderStrong
 import com.argon.mobile.ui.theme.ArgonSurface
+import com.argon.mobile.ui.theme.ArgonTextSecondary
 
 enum class ArgonTab { DOWNLOADS, FLOW, SETTINGS }
 
@@ -43,47 +51,60 @@ fun BoxScope.FloatingNavBar(
     settingsUpdateBadge: Boolean,
     onSelectTab: (ArgonTab) -> Unit,
 ) {
-    Surface(
-        color = ArgonSurface.copy(alpha = 0.96f),
-        shape = RoundedCornerShape(30.dp),
-        border = BorderStroke(1.dp, ArgonBorder),
-        shadowElevation = 8.dp,
+    Box(
         modifier = Modifier
             .align(Alignment.BottomCenter)
+            .fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        ArgonBackground.copy(alpha = 0.85f),
+                        ArgonBackground
+                    )
+                )
+            )
             .navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 12.dp)
-            .fillMaxWidth()
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 6.dp, vertical = 5.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically
+        Surface(
+            color = ArgonSurface.copy(alpha = 0.94f),
+            shape = RoundedCornerShape(28.dp),
+            border = BorderStroke(1.dp, ArgonBorderStrong),
+            shadowElevation = 12.dp,
+            modifier = Modifier.fillMaxWidth()
         ) {
-            NavPillItem(
-                label = strings.tabDownloads,
-                icon = Icons.Default.Download,
-                selected = currentTab == ArgonTab.DOWNLOADS,
-                onClick = { onSelectTab(ArgonTab.DOWNLOADS) },
-                modifier = Modifier.weight(1f)
-            )
-            NavPillItem(
-                label = strings.tabFlow,
-                icon = Icons.Default.Share,
-                selected = currentTab == ArgonTab.FLOW,
-                showBadge = flowBadgeCount > 0,
-                onClick = { onSelectTab(ArgonTab.FLOW) },
-                modifier = Modifier.weight(1f)
-            )
-            NavPillItem(
-                label = strings.tabSettings,
-                icon = Icons.Default.Settings,
-                selected = currentTab == ArgonTab.SETTINGS,
-                showBadge = settingsUpdateBadge,
-                onClick = { onSelectTab(ArgonTab.SETTINGS) },
-                modifier = Modifier.weight(1f)
-            )
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 6.dp, vertical = 5.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                NavPillItem(
+                    label = strings.tabDownloads,
+                    icon = Icons.Default.Download,
+                    selected = currentTab == ArgonTab.DOWNLOADS,
+                    onClick = { onSelectTab(ArgonTab.DOWNLOADS) },
+                    modifier = Modifier.weight(1f)
+                )
+                NavPillItem(
+                    label = strings.tabFlow,
+                    icon = Icons.Default.Share,
+                    selected = currentTab == ArgonTab.FLOW,
+                    showBadge = flowBadgeCount > 0,
+                    onClick = { onSelectTab(ArgonTab.FLOW) },
+                    modifier = Modifier.weight(1f)
+                )
+                NavPillItem(
+                    label = strings.tabSettings,
+                    icon = Icons.Default.Settings,
+                    selected = currentTab == ArgonTab.SETTINGS,
+                    showBadge = settingsUpdateBadge,
+                    onClick = { onSelectTab(ArgonTab.SETTINGS) },
+                    modifier = Modifier.weight(1f)
+                )
+            }
         }
     }
 }
@@ -98,11 +119,20 @@ private fun NavPillItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val containerColor by animateColorAsState(
+        targetValue = if (selected) ArgonAccent.copy(alpha = 0.16f) else Color.Transparent,
+        label = "navPillBg"
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (selected) ArgonAccent else ArgonTextSecondary,
+        label = "navPillContent"
+    )
+
     Surface(
-        color = if (selected) MaterialTheme.colorScheme.primary else Color.Transparent,
-        shape = RoundedCornerShape(24.dp),
+        color = containerColor,
+        shape = RoundedCornerShape(22.dp),
         modifier = modifier
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(22.dp))
             .combinedClickable(onClick = onClick)
     ) {
         Row(
@@ -114,8 +144,7 @@ private fun NavPillItem(
                 badge = {
                     if (showBadge) {
                         Badge(
-                            containerColor = if (selected) MaterialTheme.colorScheme.onPrimary
-                            else MaterialTheme.colorScheme.primary
+                            containerColor = ArgonAccent
                         )
                     }
                 }
@@ -123,17 +152,15 @@ private fun NavPillItem(
                 Icon(
                     imageVector = icon,
                     contentDescription = label,
-                    tint = if (selected) MaterialTheme.colorScheme.onPrimary
-                    else MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(19.dp)
+                    tint = contentColor,
+                    modifier = Modifier.size(18.dp)
                 )
             }
             Text(
                 text = label,
                 style = MaterialTheme.typography.labelMedium,
-                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (selected) MaterialTheme.colorScheme.onPrimary
-                else MaterialTheme.colorScheme.onSurfaceVariant,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = contentColor,
                 modifier = Modifier.padding(start = 6.dp)
             )
         }

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<network-security-config>
+    <!-- Allow cleartext for user-provided direct HTTP download URLs and local LAN argon-flow/2 -->
+    <base-config cleartextTrafficPermitted="true" />
+    <!-- Strictly enforce HTTPS for app update feeds and GitHub releases -->
+    <domain-config cleartextTrafficPermitted="false">
+        <domain includeSubdomains="true">github.com</domain>
+        <domain includeSubdomains="true">githubusercontent.com</domain>
+    </domain-config>
+</network-security-config>

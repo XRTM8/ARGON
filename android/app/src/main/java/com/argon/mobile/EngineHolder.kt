@@ -129,7 +129,7 @@ data class EngineSettingsUi(
 
 data class EngineUiState(
     val initialized: Boolean = false,
-    val appVersion: String = "3.2.2",
+    val appVersion: String = "3.2.3",
     val lang: AppLang = AppLang.AR,
     val error: String? = null,
     val infoMessage: String? = null,
@@ -1197,11 +1197,12 @@ object EngineHolder : MobileEventListener {
         val activeDownloads = state.downloads.filter {
             it.status.equals("Downloading", ignoreCase = true)
         }
-        val activeFlow = state.flowEnabled || state.flowTransfers.any {
+        val hasActiveDownloads = eng.hasActiveDownloads()
+        val hasActiveFlowTransfer = state.flowTransfers.any {
             it.status == "active" || it.status == "pending"
         }
 
-        if (eng.hasActiveDownloads() || activeFlow) {
+        if (hasActiveDownloads || state.flowEnabled || hasActiveFlowTransfer) {
             val top = activeDownloads.firstOrNull()
             val (title, text, progress) = if (top != null) {
                 val pct = if (top.totalBytes > 0) {
@@ -1216,7 +1217,13 @@ object EngineHolder : MobileEventListener {
             } else {
                 Triple("ARGON Flow v2", "Local encrypted sharing active", null)
             }
-            ArgonTransferService.startOrUpdate(ctx, title, text, progress)
+            ArgonTransferService.startOrUpdate(
+                context = ctx,
+                title = title,
+                text = text,
+                progress = progress,
+                activeTransfer = hasActiveDownloads || hasActiveFlowTransfer
+            )
         } else {
             ArgonTransferService.stop(ctx)
         }

@@ -226,19 +226,20 @@ private fun CompactHeader(
     }
     val dotColor = when {
         !initialized -> ArgonWarning
-        activeDownloads > 0 || flowEnabled -> ArgonSuccess
-        else -> ArgonTextSecondary
+        activeDownloads > 0 -> ArgonAccent
+        flowEnabled -> ArgonSuccess
+        else -> ArgonSuccess.copy(alpha = 0.75f)
     }
     val statusText = when {
         !initialized -> strings.startingEngine
-        activeDownloads > 0 -> "v$version · $activeDownloads"
-        flowEnabled -> "v$version · Flow"
-        else -> "v$version · ${strings.statusReady}"
+        activeDownloads > 0 -> "$activeDownloads ${strings.filterActive}"
+        flowEnabled -> "Flow"
+        else -> strings.statusReady
     }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 12.dp, bottom = 10.dp),
+            .padding(top = 10.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
@@ -262,7 +263,7 @@ private fun CompactHeader(
             border = BorderStroke(1.dp, ArgonBorder)
         ) {
             Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
