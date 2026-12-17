@@ -55,7 +55,7 @@ jobs:
           INPUT_TAG: ${{ inputs.tag }}
         run: |
           set -euo pipefail
-          version="$(node -p "require('./package.json').version")"
+          version="$(node -p "require('./android/version.json').version")"
           if [[ "$GITHUB_EVENT_NAME" == 'workflow_dispatch' ]]; then
             tag="$INPUT_TAG"
           elif [[ "$GITHUB_REF_TYPE" == 'tag' ]]; then

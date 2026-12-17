@@ -63,11 +63,16 @@ function parseArgs(argv) {
 
 const args = parseArgs(process.argv.slice(2));
 const pkg = readJson('package.json');
-const version = pkg.version;
-const tag = args.get('tag') || `v${version}`;
+const androidMeta = existsSync(path.join(root, 'android', 'version.json'))
+  ? readJson('android/version.json')
+  : null;
+const requestedTag = args.get('tag');
+const isAndroidRelease = Boolean(requestedTag && requestedTag.startsWith('android-v'));
+const version = isAndroidRelease && androidMeta?.version ? androidMeta.version : pkg.version;
+const tag = requestedTag || `v${version}`;
 const repository = 'XRTM8/ARGON';
 if (tag !== `v${version}` && tag !== `android-v${version}`) {
-  fail('release tag must match package.json');
+  fail('release tag must match version source of truth');
 }
 
 const outDir = path.resolve(root, args.get('out-dir') || 'release');

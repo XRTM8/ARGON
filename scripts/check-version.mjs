@@ -52,6 +52,42 @@ function cargoLockVersion(lock) {
   return null;
 }
 
+const tagArg = process.argv.slice(2).find((arg) => !arg.startsWith('--'));
+const isAndroidCheck = process.argv.includes('--android') || (tagArg && tagArg.startsWith('android-v'));
+
+if (isAndroidCheck) {
+  const androidMeta = parseJson('android/version.json');
+  const androidVersion = androidMeta?.version;
+  if (!androidVersion) {
+    console.error('android/version.json missing version field');
+    process.exit(1);
+  }
+
+  const gradle = read('android/app/build.gradle.kts');
+  const gradleVersionMatch = /ARGON_ANDROID_VERSION_NAME[\s\S]*?\?:\s*"([^"]+)"/.exec(gradle);
+  check('android/app/build.gradle.kts versionName', gradleVersionMatch ? gradleVersionMatch[1] : null, androidVersion);
+
+  const engineHolder = read('android/app/src/main/java/com/argon/mobile/EngineHolder.kt');
+  const holderMatch = /val appVersion:\s*String\s*=\s*"([^"]+)"/.exec(engineHolder);
+  check('EngineHolder.kt appVersion', holderMatch ? holderMatch[1] : null, androidVersion);
+
+  if (tagArg) {
+    check('Release git tag argument', tagArg, `android-v${androidVersion}`);
+  }
+
+  console.log(`ARGON Android Version Guard: v${androidVersion}`);
+  for (const c of checks) {
+    console.log(`  ${c.ok ? '✓' : '✗'} ${c.label} (${c.actual})`);
+  }
+  if (failures.length > 0) {
+    console.error('\nAndroid version check FAILED with mismatched versions:');
+    for (const f of failures) console.error(`  - ${f}`);
+    process.exit(1);
+  }
+  console.log('\nAll Android versions strictly consistent.');
+  process.exit(0);
+}
+
 const pkg = parseJson('package.json');
 if (!pkg) {
   console.error('Failed to parse package.json');
@@ -90,7 +126,6 @@ const headerVersionMatch = /CURRENT_VERSION\s*=\s*'([^']+)'/.exec(headerSrc);
 check('src/components/Header.tsx CURRENT_VERSION', headerVersionMatch ? headerVersionMatch[1] : null, canonicalVersion);
 
 // 5. Tag argument (if supplied)
-const tagArg = process.argv.slice(2).find((arg) => !arg.startsWith('--'));
 if (tagArg) {
   const expectedTag = `v${canonicalVersion}`;
   const expectedAndroidTag = `android-v${canonicalVersion}`;
