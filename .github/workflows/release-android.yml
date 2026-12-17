@@ -92,7 +92,9 @@ jobs:
 
       - uses: dtolnay/rust-toolchain@stable
         with:
-          targets: aarch64-linux-android,armv7-linux-androideabi
+          targets: aarch64-linux-android
+
+      - uses: gradle/actions/setup-gradle@v4
 
       - uses: Swatinem/rust-cache@v2
         with:
@@ -110,7 +112,7 @@ jobs:
         run: |
           set -euo pipefail
           cd mobile-core
-          cargo ndk -t arm64-v8a -t armeabi-v7a -o ../android/app/src/main/jniLibs build --release
+          cargo ndk -t arm64-v8a -o ../android/app/src/main/jniLibs build --release
           cargo build
           cargo run --bin uniffi-bindgen -- generate --library target/debug/libargon_mobile_core.so --language kotlin --out-dir ../android/app/src/main/java
 
@@ -151,13 +153,9 @@ jobs:
         run: |
           set -euo pipefail
           arm64_apk="$(find android/app/build/outputs/apk/release -type f -name '*arm64-v8a*.apk' ! -name '*unsigned*' | head -n1)"
-          univ_apk="$(find android/app/build/outputs/apk/release -type f -name '*universal*.apk' ! -name '*unsigned*' | head -n1)"
           mkdir -p upload
           cp "$arm64_apk" "upload/ARGON_${VERSION}_arm64.apk"
-          cp "$univ_apk" "upload/ARGON_${VERSION}_universal.apk"
-          for apk_out in "upload/ARGON_${VERSION}_arm64.apk" "upload/ARGON_${VERSION}_universal.apk"; do
-            "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$apk_out"
-          done
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "upload/ARGON_${VERSION}_arm64.apk"
           node scripts/generate-latest-json.mjs --tag "$TAG" --out-dir upload --apk "upload/ARGON_${VERSION}_arm64.apk"
           (cd upload && sha256sum * > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
 
