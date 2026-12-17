@@ -404,12 +404,16 @@ impl DownloaderService {
             }
             task.downloaded_bytes = 0;
             let segs = if use_range {
-                let host_cap = crate::host_limits::HostLimits::host_key(
-                    resource_url.unwrap_or(&effective_url),
-                )
-                .map(|h| self.host_limits.effective_limit(&h, settings.max_connections_per_host))
-                .unwrap_or(settings.max_connections_per_host);
-                task.requested_segments.min(host_cap.max(1) as u32)
+                let target_url = resource_url.unwrap_or(&effective_url);
+                let host_cap = crate::host_limits::HostLimits::host_key(target_url)
+                    .map(|h| self.host_limits.effective_limit(&h, settings.max_connections_per_host))
+                    .unwrap_or(settings.max_connections_per_host);
+                let is_youtube_cdn = target_url.contains("googlevideo.com");
+                if is_youtube_cdn {
+                    1
+                } else {
+                    task.requested_segments.min(host_cap.max(1) as u32)
+                }
             } else {
                 1
             };
@@ -478,13 +482,23 @@ impl DownloaderService {
                 .await
             {
                 Ok(()) => {}
-                Err(e) if e.contains("RANGE_UNSUPPORTED") => {
+                Err(e)
+                    if e.contains("RANGE_UNSUPPORTED")
+                        || (task.chunks.len() > 1
+                            && (e.contains("HTTP 403")
+                                || e.contains("HTTP 429")
+                                || e.contains("HTTP 503"))) =>
+                {
                     if !self.is_current_run(&task_id, run_id, &cancel_flag).await {
                         return Err("CANCELLED".into());
                     }
                     task.accept_ranges = false;
                     task.range_resource_key = None;
-                    task.resume_notice = Some("range-rejected".into());
+                    task.resume_notice = Some(if e.contains("RANGE_UNSUPPORTED") {
+                        "range-rejected".into()
+                    } else {
+                        "single-stream-fallback".into()
+                    });
                     task.downloaded_bytes = 0;
                     task.chunks = calculate_segments(0, 1);
                     self.sync_task_metadata(&task).await?;

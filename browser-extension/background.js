@@ -76,6 +76,12 @@ function updateTab(id, operation) {
 }
 
 chrome.runtime.onInstalled.addListener(() => {
+  void chrome.storage.local.get(['autoIntercept', 'forwardCookies']).then((stored) => {
+    const patch = {};
+    if (stored.autoIntercept === undefined) patch.autoIntercept = true;
+    if (stored.forwardCookies === undefined) patch.forwardCookies = true;
+    if (Object.keys(patch).length > 0) return chrome.storage.local.set(patch);
+  }).catch(() => {});
   chrome.contextMenus.removeAll(() => {
     for (const [id, title, contexts] of [
       ['argon-link', 'Download with ARGON / تنزيل بواسطة ARGON', ['link']],

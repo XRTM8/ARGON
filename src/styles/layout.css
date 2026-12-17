@@ -640,16 +640,15 @@
 /* Empty States */
 .download-empty {
   min-height: 200px;
-  border: 1px solid var(--argon-border);
+  border: 1px dashed var(--argon-border);
   border-radius: var(--argon-radius);
   padding: 36px 20px 28px;
   text-align: center;
-  background: var(--argon-panel);
+  background: rgba(21, 24, 33, 0.35);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  box-shadow: var(--argon-shadow);
 }
 .empty-file {
   width: 52px;

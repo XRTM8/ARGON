@@ -69,7 +69,11 @@ $('saveTokenBtn').addEventListener('click',async()=>{
  settings.bridgeToken=token;setBridgeToken(token);
  await chrome.storage.local.set({bridgeToken:token});
  message('');await check();
- if(!needsPairing&&online){$('bridgeTokenInput').value='';message(t('تم ربط الإضافة بنجاح.','Extension paired successfully.'));}
+ if(!needsPairing&&online){
+  $('bridgeTokenInput').value='';
+  if(!settings.autoIntercept){settings.autoIntercept=true;$('interceptToggle').checked=true;await chrome.storage.local.set({autoIntercept:true});}
+  message(t('تم ربط الإضافة وتفعيل الالتقاط التلقائي بنجاح.','Extension paired and auto-capture enabled.'));
+ }
  else if(online){message(t('مفتاح الربط غير صحيح.','Invalid Bridge Key.'),true);}
 });
 $('themeToggle').addEventListener('click',async()=>{theme=theme==='dark'?'light':'dark';await chrome.storage.local.set({theme});applyTheme();});

@@ -436,25 +436,26 @@ fun DownloadsScreen(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier
                             .weight(1f)
+                            .padding(end = 6.dp)
                             .horizontalScroll(rememberScrollState())
                     ) {
                         DownloadFilter.entries.forEach { entry ->
                             if (entry == DownloadFilter.ERROR && errorCount == 0) return@forEach
                             val label = when (entry) {
                                 DownloadFilter.ALL -> "${strings.filterAll} (${items.size})"
-                                DownloadFilter.ACTIVE -> "${strings.filterActive} ($activeCount)"
-                                DownloadFilter.COMPLETED -> "${strings.filterCompleted} ($completedCount)"
+                                DownloadFilter.ACTIVE -> if (activeCount > 0) "${strings.filterActive} ($activeCount)" else strings.filterActive
+                                DownloadFilter.COMPLETED -> if (completedCount > 0) "${strings.filterCompleted} ($completedCount)" else strings.filterCompleted
                                 DownloadFilter.ERROR -> "${strings.statusError} ($errorCount)"
                             }
                             val selected = filter == entry
                             Surface(
                                 color = if (selected) ArgonSurfaceElevated else ArgonSurface,
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(14.dp),
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(16.dp))
+                                    .clip(RoundedCornerShape(14.dp))
                                     .clickable {
                                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         filter = entry
@@ -462,10 +463,10 @@ fun DownloadsScreen(
                             ) {
                                 Text(
                                     text = label,
-                                    style = MaterialTheme.typography.labelMedium,
+                                    style = MaterialTheme.typography.labelSmall,
                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                                     color = if (selected) ArgonTextPrimary else ArgonTextSecondary,
-                                    modifier = Modifier.padding(horizontal = 13.dp, vertical = 7.dp)
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
                                 )
                             }
                         }
@@ -1475,29 +1476,46 @@ private fun DownloadItemCard(
                     )
                     Spacer(Modifier.height(2.dp))
                     val speedStr = if (isDownloading && item.speedBytesPerSec > 0) {
-                        " • ${formatBytes(item.speedBytesPerSec.toLong())}/s"
+                        "${formatBytes(item.speedBytesPerSec.toLong())}/s"
                     } else ""
                     val etaStr = if (isDownloading && item.etaSeconds > 0) {
-                        " • ${formatEta(item.etaSeconds)}"
+                        formatEta(item.etaSeconds)
                     } else ""
                     val sizeStr = if (item.totalBytes > 0) {
                         "${formatBytes(item.downloadedBytes)} / ${formatBytes(item.totalBytes)}"
                     } else if (item.downloadedBytes > 0) {
                         formatBytes(item.downloadedBytes)
                     } else ""
-                    val metaLine = buildList {
-                        add(statusLabel)
-                        if (sizeStr.isNotBlank()) add(sizeStr)
-                    }.joinToString(" • ") + speedStr + etaStr
+                    val ltrMetrics = listOf(sizeStr, speedStr, etaStr)
+                        .filter { it.isNotBlank() }
+                        .joinToString(" • ")
 
-                    Text(
-                        text = metaLine,
-                        style = TextStyle(
-                            fontSize = MaterialTheme.typography.bodySmall.fontSize,
-                            fontFeatureSettings = "tnum"
-                        ),
-                        color = statusColor
-                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = statusLabel,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = statusColor
+                        )
+                        if (ltrMetrics.isNotBlank()) {
+                            Text("•", style = MaterialTheme.typography.bodySmall, color = ArgonTextMuted)
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Text(
+                                    text = ltrMetrics,
+                                    style = TextStyle(
+                                        fontSize = MaterialTheme.typography.bodySmall.fontSize,
+                                        fontFeatureSettings = "tnum"
+                                    ),
+                                    color = ArgonTextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                            }
+                        }
+                    }
 
                     if (!item.errorMessage.isNullOrBlank()) {
                         Spacer(Modifier.height(3.dp))
