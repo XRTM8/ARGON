@@ -796,6 +796,20 @@ internal open class UniffiVTableCallbackInterfaceMobileEventListener(
 
 
 
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -826,11 +840,15 @@ internal interface UniffiLib : Library {
     ): RustBuffer.ByValue
     fun uniffi_argon_mobile_core_fn_method_argonmobileengine_add_download_advanced(`ptr`: Pointer,`url`: RustBuffer.ByValue,`filename`: RustBuffer.ByValue,`segmentCount`: RustBuffer.ByValue,`expectedSha256`: RustBuffer.ByValue,`headersJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
+    fun uniffi_argon_mobile_core_fn_method_argonmobileengine_add_download_with_media(`ptr`: Pointer,`url`: RustBuffer.ByValue,`filename`: RustBuffer.ByValue,`segmentCount`: RustBuffer.ByValue,`expectedSha256`: RustBuffer.ByValue,`headersJson`: RustBuffer.ByValue,`mediaInfoJson`: RustBuffer.ByValue,`mirrors`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
     fun uniffi_argon_mobile_core_fn_method_argonmobileengine_clean_url(`ptr`: Pointer,`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_argon_mobile_core_fn_method_argonmobileengine_clear_completed(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_argon_mobile_core_fn_method_argonmobileengine_completed_download_path(`ptr`: Pointer,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_argon_mobile_core_fn_method_argonmobileengine_detect_url_platform(`ptr`: Pointer,`url`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_argon_mobile_core_fn_method_argonmobileengine_downloader_snapshot_json(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -862,17 +880,27 @@ internal interface UniffiLib : Library {
     ): Unit
     fun uniffi_argon_mobile_core_fn_method_argonmobileengine_pause_download(`ptr`: Pointer,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
+    fun uniffi_argon_mobile_core_fn_method_argonmobileengine_probe_media(`ptr`: Pointer,`url`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_argon_mobile_core_fn_method_argonmobileengine_refresh_download_url(`ptr`: Pointer,`id`: RustBuffer.ByValue,`newUrl`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
     fun uniffi_argon_mobile_core_fn_method_argonmobileengine_remove_download(`ptr`: Pointer,`id`: RustBuffer.ByValue,`deleteFile`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_argon_mobile_core_fn_method_argonmobileengine_restart_download(`ptr`: Pointer,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_argon_mobile_core_fn_method_argonmobileengine_resume_all(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_argon_mobile_core_fn_method_argonmobileengine_resume_download(`ptr`: Pointer,`id`: RustBuffer.ByValue,`force`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    ): Unit
+    fun uniffi_argon_mobile_core_fn_method_argonmobileengine_set_download_speed_limit(`ptr`: Pointer,`id`: RustBuffer.ByValue,`bytesPerSec`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_argon_mobile_core_fn_method_argonmobileengine_settings_json(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_argon_mobile_core_fn_method_argonmobileengine_shutdown(`ptr`: Pointer,uniffi_out_err: UniffiRustCallStatus, 
     ): Unit
     fun uniffi_argon_mobile_core_fn_method_argonmobileengine_update_settings_json(`ptr`: Pointer,`patchJson`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_argon_mobile_core_fn_method_argonmobileengine_verify_download_hash(`ptr`: Pointer,`id`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_argon_mobile_core_fn_init_callback_vtable_mobileeventlistener(`vtable`: UniffiVTableCallbackInterfaceMobileEventListener,
     ): Unit
@@ -992,11 +1020,15 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_argon_mobile_core_checksum_method_argonmobileengine_add_download_advanced(
     ): Short
+    fun uniffi_argon_mobile_core_checksum_method_argonmobileengine_add_download_with_media(
+    ): Short
     fun uniffi_argon_mobile_core_checksum_method_argonmobileengine_clean_url(
     ): Short
     fun uniffi_argon_mobile_core_checksum_method_argonmobileengine_clear_completed(
     ): Short
     fun uniffi_argon_mobile_core_checksum_method_argonmobileengine_completed_download_path(
+    ): Short
+    fun uniffi_argon_mobile_core_checksum_method_argonmobileengine_detect_url_platform(
     ): Short
     fun uniffi_argon_mobile_core_checksum_method_argonmobileengine_downloader_snapshot_json(
     ): Short
@@ -1028,17 +1060,27 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_argon_mobile_core_checksum_method_argonmobileengine_pause_download(
     ): Short
+    fun uniffi_argon_mobile_core_checksum_method_argonmobileengine_probe_media(
+    ): Short
+    fun uniffi_argon_mobile_core_checksum_method_argonmobileengine_refresh_download_url(
+    ): Short
     fun uniffi_argon_mobile_core_checksum_method_argonmobileengine_remove_download(
+    ): Short
+    fun uniffi_argon_mobile_core_checksum_method_argonmobileengine_restart_download(
     ): Short
     fun uniffi_argon_mobile_core_checksum_method_argonmobileengine_resume_all(
     ): Short
     fun uniffi_argon_mobile_core_checksum_method_argonmobileengine_resume_download(
+    ): Short
+    fun uniffi_argon_mobile_core_checksum_method_argonmobileengine_set_download_speed_limit(
     ): Short
     fun uniffi_argon_mobile_core_checksum_method_argonmobileengine_settings_json(
     ): Short
     fun uniffi_argon_mobile_core_checksum_method_argonmobileengine_shutdown(
     ): Short
     fun uniffi_argon_mobile_core_checksum_method_argonmobileengine_update_settings_json(
+    ): Short
+    fun uniffi_argon_mobile_core_checksum_method_argonmobileengine_verify_download_hash(
     ): Short
     fun uniffi_argon_mobile_core_checksum_constructor_argonmobileengine_new(
     ): Short
@@ -1069,6 +1111,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_argon_mobile_core_checksum_method_argonmobileengine_add_download_advanced() != 62872.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_argon_mobile_core_checksum_method_argonmobileengine_add_download_with_media() != 25876.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_argon_mobile_core_checksum_method_argonmobileengine_clean_url() != 16058.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
@@ -1076,6 +1121,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_argon_mobile_core_checksum_method_argonmobileengine_completed_download_path() != 41221.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_argon_mobile_core_checksum_method_argonmobileengine_detect_url_platform() != 19458.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_argon_mobile_core_checksum_method_argonmobileengine_downloader_snapshot_json() != 3660.toShort()) {
@@ -1123,13 +1171,25 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_argon_mobile_core_checksum_method_argonmobileengine_pause_download() != 39120.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
+    if (lib.uniffi_argon_mobile_core_checksum_method_argonmobileengine_probe_media() != 27766.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_argon_mobile_core_checksum_method_argonmobileengine_refresh_download_url() != 12474.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
     if (lib.uniffi_argon_mobile_core_checksum_method_argonmobileengine_remove_download() != 35994.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_argon_mobile_core_checksum_method_argonmobileengine_restart_download() != 34949.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_argon_mobile_core_checksum_method_argonmobileengine_resume_all() != 30130.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_argon_mobile_core_checksum_method_argonmobileengine_resume_download() != 27778.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_argon_mobile_core_checksum_method_argonmobileengine_set_download_speed_limit() != 61988.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_argon_mobile_core_checksum_method_argonmobileengine_settings_json() != 58559.toShort()) {
@@ -1139,6 +1199,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_argon_mobile_core_checksum_method_argonmobileengine_update_settings_json() != 34414.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_argon_mobile_core_checksum_method_argonmobileengine_verify_download_hash() != 14846.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_argon_mobile_core_checksum_constructor_argonmobileengine_new() != 26461.toShort()) {
@@ -1217,6 +1280,29 @@ public object FfiConverterUInt: FfiConverter<UInt, Int> {
 
     override fun write(value: UInt, buf: ByteBuffer) {
         buf.putInt(value.toInt())
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterULong: FfiConverter<ULong, Long> {
+    override fun lift(value: Long): ULong {
+        return value.toULong()
+    }
+
+    override fun read(buf: ByteBuffer): ULong {
+        return lift(buf.getLong())
+    }
+
+    override fun lower(value: ULong): Long {
+        return value.toLong()
+    }
+
+    override fun allocationSize(value: ULong) = 8UL
+
+    override fun write(value: ULong, buf: ByteBuffer) {
+        buf.putLong(value.toLong())
     }
 }
 
@@ -1468,11 +1554,15 @@ public interface ArgonMobileEngineInterface {
     
     fun `addDownloadAdvanced`(`url`: kotlin.String, `filename`: kotlin.String?, `segmentCount`: kotlin.UInt?, `expectedSha256`: kotlin.String?, `headersJson`: kotlin.String?): kotlin.String
     
+    fun `addDownloadWithMedia`(`url`: kotlin.String, `filename`: kotlin.String?, `segmentCount`: kotlin.UInt?, `expectedSha256`: kotlin.String?, `headersJson`: kotlin.String?, `mediaInfoJson`: kotlin.String?, `mirrors`: List<kotlin.String>?): kotlin.String
+    
     fun `cleanUrl`(`text`: kotlin.String): kotlin.String
     
     fun `clearCompleted`()
     
     fun `completedDownloadPath`(`id`: kotlin.String): kotlin.String
+    
+    fun `detectUrlPlatform`(`url`: kotlin.String): kotlin.String
     
     fun `downloaderSnapshotJson`(): kotlin.String
     
@@ -1504,17 +1594,27 @@ public interface ArgonMobileEngineInterface {
     
     fun `pauseDownload`(`id`: kotlin.String)
     
+    fun `probeMedia`(`url`: kotlin.String): kotlin.String
+    
+    fun `refreshDownloadUrl`(`id`: kotlin.String, `newUrl`: kotlin.String)
+    
     fun `removeDownload`(`id`: kotlin.String, `deleteFile`: kotlin.Boolean)
+    
+    fun `restartDownload`(`id`: kotlin.String)
     
     fun `resumeAll`()
     
     fun `resumeDownload`(`id`: kotlin.String, `force`: kotlin.Boolean)
+    
+    fun `setDownloadSpeedLimit`(`id`: kotlin.String, `bytesPerSec`: kotlin.ULong)
     
     fun `settingsJson`(): kotlin.String
     
     fun `shutdown`()
     
     fun `updateSettingsJson`(`patchJson`: kotlin.String): kotlin.String
+    
+    fun `verifyDownloadHash`(`id`: kotlin.String): kotlin.String?
     
     companion object
 }
@@ -1633,6 +1733,19 @@ open class ArgonMobileEngine: Disposable, AutoCloseable, ArgonMobileEngineInterf
     }
     
 
+    
+    @Throws(MobileException::class)override fun `addDownloadWithMedia`(`url`: kotlin.String, `filename`: kotlin.String?, `segmentCount`: kotlin.UInt?, `expectedSha256`: kotlin.String?, `headersJson`: kotlin.String?, `mediaInfoJson`: kotlin.String?, `mirrors`: List<kotlin.String>?): kotlin.String {
+            return FfiConverterString.lift(
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_argon_mobile_core_fn_method_argonmobileengine_add_download_with_media(
+        it, FfiConverterString.lower(`url`),FfiConverterOptionalString.lower(`filename`),FfiConverterOptionalUInt.lower(`segmentCount`),FfiConverterOptionalString.lower(`expectedSha256`),FfiConverterOptionalString.lower(`headersJson`),FfiConverterOptionalString.lower(`mediaInfoJson`),FfiConverterOptionalSequenceString.lower(`mirrors`),_status)
+}
+    }
+    )
+    }
+    
+
     override fun `cleanUrl`(`text`: kotlin.String): kotlin.String {
             return FfiConverterString.lift(
     callWithPointer {
@@ -1664,6 +1777,18 @@ open class ArgonMobileEngine: Disposable, AutoCloseable, ArgonMobileEngineInterf
     uniffiRustCallWithError(MobileException) { _status ->
     UniffiLib.INSTANCE.uniffi_argon_mobile_core_fn_method_argonmobileengine_completed_download_path(
         it, FfiConverterString.lower(`id`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `detectUrlPlatform`(`url`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    callWithPointer {
+    uniffiRustCall() { _status ->
+    UniffiLib.INSTANCE.uniffi_argon_mobile_core_fn_method_argonmobileengine_detect_url_platform(
+        it, FfiConverterString.lower(`url`),_status)
 }
     }
     )
@@ -1854,12 +1979,49 @@ open class ArgonMobileEngine: Disposable, AutoCloseable, ArgonMobileEngineInterf
     
 
     
+    @Throws(MobileException::class)override fun `probeMedia`(`url`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_argon_mobile_core_fn_method_argonmobileengine_probe_media(
+        it, FfiConverterString.lower(`url`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(MobileException::class)override fun `refreshDownloadUrl`(`id`: kotlin.String, `newUrl`: kotlin.String)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_argon_mobile_core_fn_method_argonmobileengine_refresh_download_url(
+        it, FfiConverterString.lower(`id`),FfiConverterString.lower(`newUrl`),_status)
+}
+    }
+    
+    
+
+    
     @Throws(MobileException::class)override fun `removeDownload`(`id`: kotlin.String, `deleteFile`: kotlin.Boolean)
         = 
     callWithPointer {
     uniffiRustCallWithError(MobileException) { _status ->
     UniffiLib.INSTANCE.uniffi_argon_mobile_core_fn_method_argonmobileengine_remove_download(
         it, FfiConverterString.lower(`id`),FfiConverterBoolean.lower(`deleteFile`),_status)
+}
+    }
+    
+    
+
+    
+    @Throws(MobileException::class)override fun `restartDownload`(`id`: kotlin.String)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_argon_mobile_core_fn_method_argonmobileengine_restart_download(
+        it, FfiConverterString.lower(`id`),_status)
 }
     }
     
@@ -1884,6 +2046,18 @@ open class ArgonMobileEngine: Disposable, AutoCloseable, ArgonMobileEngineInterf
     uniffiRustCallWithError(MobileException) { _status ->
     UniffiLib.INSTANCE.uniffi_argon_mobile_core_fn_method_argonmobileengine_resume_download(
         it, FfiConverterString.lower(`id`),FfiConverterBoolean.lower(`force`),_status)
+}
+    }
+    
+    
+
+    
+    @Throws(MobileException::class)override fun `setDownloadSpeedLimit`(`id`: kotlin.String, `bytesPerSec`: kotlin.ULong)
+        = 
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_argon_mobile_core_fn_method_argonmobileengine_set_download_speed_limit(
+        it, FfiConverterString.lower(`id`),FfiConverterULong.lower(`bytesPerSec`),_status)
 }
     }
     
@@ -1920,6 +2094,19 @@ open class ArgonMobileEngine: Disposable, AutoCloseable, ArgonMobileEngineInterf
     uniffiRustCallWithError(MobileException) { _status ->
     UniffiLib.INSTANCE.uniffi_argon_mobile_core_fn_method_argonmobileengine_update_settings_json(
         it, FfiConverterString.lower(`patchJson`),_status)
+}
+    }
+    )
+    }
+    
+
+    
+    @Throws(MobileException::class)override fun `verifyDownloadHash`(`id`: kotlin.String): kotlin.String? {
+            return FfiConverterOptionalString.lift(
+    callWithPointer {
+    uniffiRustCallWithError(MobileException) { _status ->
+    UniffiLib.INSTANCE.uniffi_argon_mobile_core_fn_method_argonmobileengine_verify_download_hash(
+        it, FfiConverterString.lower(`id`),_status)
 }
     }
     )
@@ -2180,6 +2367,38 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
         } else {
             buf.put(1)
             FfiConverterString.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalSequenceString: FfiConverterRustBuffer<List<kotlin.String>?> {
+    override fun read(buf: ByteBuffer): List<kotlin.String>? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterSequenceString.read(buf)
+    }
+
+    override fun allocationSize(value: List<kotlin.String>?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterSequenceString.allocationSize(value)
+        }
+    }
+
+    override fun write(value: List<kotlin.String>?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterSequenceString.write(value, buf)
         }
     }
 }

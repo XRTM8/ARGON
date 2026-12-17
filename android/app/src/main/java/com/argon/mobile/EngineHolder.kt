@@ -11,6 +11,7 @@ import android.util.Log
 import com.argon.mobile.network.NsdDiscoveryHelper
 import com.argon.mobile.service.ArgonTransferService
 import com.argon.mobile.storage.ExportedFile
+import com.argon.mobile.storage.MediaMuxerHelper
 import com.argon.mobile.storage.MediaStoreExporter
 import com.argon.mobile.ui.AppLang
 import com.argon.mobile.update.AppUpdateInfo
@@ -32,11 +33,47 @@ data class DownloadItem(
     val id: String,
     val filename: String,
     val url: String,
+    val originalUrl: String = "",
     val status: String,
     val downloadedBytes: Long,
     val totalBytes: Long,
     val speedBytesPerSec: Double,
+    val etaSeconds: Long = 0L,
+    val errorMessage: String? = null,
+    val category: String = "other",
+    val resumeNotice: String? = null,
+    val chunksCount: Int = 0,
+    val completedChunks: Int = 0,
+    val checksumExpected: String? = null,
+    val checksumActual: String? = null,
+    val checksumVerified: Boolean? = null,
+    val mediaTitle: String? = null,
+    val mediaQuality: String? = null,
+    val isAudioOnly: Boolean = false,
     val exported: ExportedFile? = null,
+)
+
+data class MediaFormatItem(
+    val id: String,
+    val ext: String,
+    val resolution: String,
+    val fps: Int?,
+    val filesize: Long?,
+    val vcodec: String,
+    val acodec: String,
+    val hasVideo: Boolean,
+    val hasAudio: Boolean,
+    val label: String,
+)
+
+data class MediaProbeResult(
+    val url: String,
+    val platform: String,
+    val title: String,
+    val uploader: String?,
+    val thumbnail: String?,
+    val duration: Double?,
+    val formats: List<MediaFormatItem>,
 )
 
 data class FlowPeerItem(
@@ -85,15 +122,21 @@ data class EngineSettingsUi(
     val maxConcurrent: Int = 3,
     val defaultSegments: Int = 8,
     val globalSpeedLimitBytes: Long = 0L,
+    val proxyMode: String = "system",
+    val proxyUrl: String = "",
+    val realDebridApiKey: String = "",
 )
 
 data class EngineUiState(
     val initialized: Boolean = false,
-    val appVersion: String = "3.2.0",
+    val appVersion: String = "3.2.2",
     val lang: AppLang = AppLang.AR,
     val error: String? = null,
     val infoMessage: String? = null,
     val downloads: List<DownloadItem> = emptyList(),
+    val probingMedia: Boolean = false,
+    val mediaProbe: MediaProbeResult? = null,
+    val mediaProbeError: String? = null,
     val flowEnabled: Boolean = false,
     val flowPort: Int = 54127,
     val flowAddresses: List<String> = emptyList(),
@@ -126,6 +169,7 @@ object EngineHolder : MobileEventListener {
     private const val KEY_EXPORTED_FLOW_IDS = "exported_flow_ids"
     private const val KEY_EXPORTED_DOWNLOAD_MAP = "exported_download_map"
     private const val KEY_EXPORTED_FLOW_MAP = "exported_flow_map"
+    private const val KEY_PENDING_MUX_JOBS = "pending_mux_jobs"
     private const val KEY_LAST_UPDATE_CHECK = "last_update_check"
     private const val KEY_IGNORED_UPDATE_VERSION = "ignored_update_version"
     private const val UPDATE_CHECK_INTERVAL_MS = 12L * 60L * 60L * 1000L
@@ -146,6 +190,14 @@ object EngineHolder : MobileEventListener {
     private val exportedFlowMap = mutableMapOf<String, ExportedFile>()
     private val seenDiscoveredAddrs = mutableSetOf<String>()
 
+    private data class PendingMuxJob(
+        val videoTaskId: String,
+        val audioTaskId: String,
+        val outputFilename: String,
+    )
+    private val pendingMuxJobs = java.util.concurrent.ConcurrentHashMap<String, PendingMuxJob>()
+    private val muxHelperAudioIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+
     private val _uiState = MutableStateFlow(EngineUiState())
     val uiState: StateFlow<EngineUiState> = _uiState.asStateFlow()
 
@@ -160,6 +212,7 @@ object EngineHolder : MobileEventListener {
         prefs = sp
         loadExportedMap(sp, KEY_EXPORTED_DOWNLOAD_MAP, exportedDownloadMap)
         loadExportedMap(sp, KEY_EXPORTED_FLOW_MAP, exportedFlowMap)
+        loadPendingMuxJobs(sp)
 
         val wifiOnly = sp.getBoolean(KEY_WIFI_ONLY, false)
         val lang = if (sp.getString(KEY_LANG, "AR") == "EN") AppLang.EN else AppLang.AR
@@ -222,7 +275,16 @@ object EngineHolder : MobileEventListener {
         }
     }
 
+    @Volatile
+    private var lastSnapshotRefreshMs = 0L
+
     override fun onDownloaderEvent(eventJson: String) {
+        val now = System.currentTimeMillis()
+        val isProgressOnly = eventJson.contains("\"progress\"", ignoreCase = true)
+        if (isProgressOnly && now - lastSnapshotRefreshMs < 200L) {
+            return
+        }
+        lastSnapshotRefreshMs = now
         scope.launch {
             refreshDownloaderSnapshot()
             syncForegroundService()
@@ -288,23 +350,229 @@ object EngineHolder : MobileEventListener {
         segmentCount: Int? = null,
         expectedSha256: String? = null,
         headersJson: String? = null,
+        mediaInfoJson: String? = null,
+        mirrors: List<String>? = null,
     ) {
         if (!checkWifiAllowed()) return
-        val eng = engine ?: return
+        val eng = engine
+        if (eng == null) {
+            val msg = if (_uiState.value.lang == AppLang.AR) {
+                "المحرك قيد التشغيل، حاول بعد لحظة"
+            } else {
+                "Engine is still starting, please wait"
+            }
+            _uiState.value = _uiState.value.copy(error = msg)
+            return
+        }
         scope.launch {
             try {
-                eng.addDownloadAdvanced(
+                eng.addDownloadWithMedia(
                     url = url.trim(),
                     filename = filename?.takeIf { it.isNotBlank() },
                     segmentCount = segmentCount?.toUInt(),
                     expectedSha256 = expectedSha256?.takeIf { it.isNotBlank() },
                     headersJson = headersJson?.takeIf { it.isNotBlank() },
+                    mediaInfoJson = mediaInfoJson?.takeIf { it.isNotBlank() },
+                    mirrors = mirrors?.filter { it.isNotBlank() }?.takeIf { it.isNotEmpty() },
                 )
+                _uiState.value = _uiState.value.copy(mediaProbe = null, mediaProbeError = null)
                 refreshDownloaderSnapshot()
                 syncForegroundService()
             } catch (t: Throwable) {
-                _uiState.value = _uiState.value.copy(error = t.message)
+                Log.e(TAG, "addDownload failed", t)
+                _uiState.value = _uiState.value.copy(error = t.message ?: "Download failed to start")
             }
+        }
+    }
+
+    fun addHdMuxedDownload(
+        url: String,
+        probe: MediaProbeResult,
+        videoFormat: MediaFormatItem,
+        audioFormat: MediaFormatItem,
+    ) {
+        if (!checkWifiAllowed()) return
+        val eng = engine
+        if (eng == null) {
+            _uiState.value = _uiState.value.copy(
+                error = if (_uiState.value.lang == AppLang.AR) "المحرك قيد التشغيل، حاول بعد لحظة" else "Engine is still starting, please wait"
+            )
+            return
+        }
+        scope.launch {
+            try {
+                val safeTitle = probe.title
+                    .replace(Regex("""[\\/:*?"<>|]"""), "_")
+                    .trim()
+                    .ifBlank { "argon_video" }
+                    .take(120)
+
+                val videoMeta = JSONObject().apply {
+                    put("title", probe.title)
+                    probe.uploader?.let { put("author", it) }
+                    put("platform", probe.platform)
+                    put("quality", videoFormat.resolution)
+                    put("isAudioOnly", false)
+                    put("selectedFormatId", videoFormat.id)
+                }.toString()
+
+                val audioMeta = JSONObject().apply {
+                    put("title", probe.title)
+                    probe.uploader?.let { put("author", it) }
+                    put("platform", probe.platform)
+                    put("quality", "Audio")
+                    put("isAudioOnly", true)
+                    put("selectedFormatId", audioFormat.id)
+                }.toString()
+
+                val videoJson = JSONObject(
+                    eng.addDownloadWithMedia(
+                        url = url.trim(),
+                        filename = "${safeTitle}_video.${videoFormat.ext}",
+                        segmentCount = null,
+                        expectedSha256 = null,
+                        headersJson = null,
+                        mediaInfoJson = videoMeta,
+                        mirrors = null,
+                    )
+                )
+                val audioJson = JSONObject(
+                    eng.addDownloadWithMedia(
+                        url = url.trim(),
+                        filename = "${safeTitle}_audio.${audioFormat.ext}",
+                        segmentCount = null,
+                        expectedSha256 = null,
+                        headersJson = null,
+                        mediaInfoJson = audioMeta,
+                        mirrors = null,
+                    )
+                )
+                val videoId = videoJson.optString("id")
+                val audioId = audioJson.optString("id")
+                if (videoId.isNotBlank() && audioId.isNotBlank()) {
+                    pendingMuxJobs[videoId] = PendingMuxJob(videoId, audioId, "$safeTitle.mp4")
+                    muxHelperAudioIds.add(audioId)
+                    savePendingMuxJobs()
+                }
+                _uiState.value = _uiState.value.copy(mediaProbe = null, mediaProbeError = null)
+                refreshDownloaderSnapshot()
+                syncForegroundService()
+            } catch (t: Throwable) {
+                Log.e(TAG, "addHdMuxedDownload failed", t)
+                _uiState.value = _uiState.value.copy(error = t.message ?: "HD download failed to start")
+            }
+        }
+    }
+
+    fun detectPlatform(url: String): String {
+        val eng = engine ?: return "other"
+        return runCatching { eng.detectUrlPlatform(url.trim()) }.getOrDefault("other")
+    }
+
+    fun clearMediaProbe() {
+        _uiState.value = _uiState.value.copy(
+            probingMedia = false,
+            mediaProbe = null,
+            mediaProbeError = null,
+        )
+    }
+
+    fun probeMedia(rawUrl: String) {
+        val url = rawUrl.trim()
+        if (url.isBlank()) return
+        val eng = engine
+        if (eng == null) {
+            _uiState.value = _uiState.value.copy(error = "Engine is still starting")
+            return
+        }
+        _uiState.value = _uiState.value.copy(
+            probingMedia = true,
+            mediaProbe = null,
+            mediaProbeError = null,
+        )
+        scope.launch {
+            runCatching {
+                val json = JSONObject(eng.probeMedia(url))
+                val formatsArr = json.optJSONArray("formats") ?: JSONArray()
+                val formats = buildList {
+                    for (i in 0 until formatsArr.length()) {
+                        val f = formatsArr.getJSONObject(i)
+                        add(
+                            MediaFormatItem(
+                                id = f.optString("id"),
+                                ext = f.optString("ext", "mp4"),
+                                resolution = f.optString("resolution", "HD"),
+                                fps = if (f.has("fps") && !f.isNull("fps")) f.optInt("fps") else null,
+                                filesize = if (f.has("filesize") && !f.isNull("filesize")) f.optLong("filesize") else null,
+                                vcodec = f.optString("vcodec", "none"),
+                                acodec = f.optString("acodec", "none"),
+                                hasVideo = f.optBoolean("hasVideo", false),
+                                hasAudio = f.optBoolean("hasAudio", false),
+                                label = f.optString("label", f.optString("resolution", "Format")),
+                            )
+                        )
+                    }
+                }
+                MediaProbeResult(
+                    url = url,
+                    platform = json.optString("platform", "other"),
+                    title = json.optString("title", "Media"),
+                    uploader = json.optString("uploader").takeIf { it.isNotBlank() && it != "null" },
+                    thumbnail = json.optString("thumbnail").takeIf { it.isNotBlank() && it != "null" },
+                    duration = if (json.has("duration") && !json.isNull("duration")) json.optDouble("duration") else null,
+                    formats = formats,
+                )
+            }.onSuccess { result ->
+                _uiState.value = _uiState.value.copy(
+                    probingMedia = false,
+                    mediaProbe = result,
+                    mediaProbeError = null,
+                )
+            }.onFailure { err ->
+                Log.w(TAG, "probeMedia failed for $url: ${err.message}")
+                _uiState.value = _uiState.value.copy(
+                    probingMedia = false,
+                    mediaProbe = null,
+                    mediaProbeError = err.message ?: "Probe failed",
+                )
+            }
+        }
+    }
+
+    fun restartDownload(id: String) {
+        if (!checkWifiAllowed()) return
+        val eng = engine ?: return
+        scope.launch {
+            runCatching { eng.restartDownload(id) }
+                .onFailure { _uiState.value = _uiState.value.copy(error = it.message) }
+            refreshDownloaderSnapshot()
+            syncForegroundService()
+        }
+    }
+
+    fun refreshDownloadUrl(id: String, newUrl: String) {
+        val trimmed = newUrl.trim()
+        if (trimmed.isBlank()) return
+        val eng = engine ?: return
+        scope.launch {
+            runCatching { eng.refreshDownloadUrl(id, trimmed) }
+                .onFailure { _uiState.value = _uiState.value.copy(error = it.message) }
+            refreshDownloaderSnapshot()
+            syncForegroundService()
+        }
+    }
+
+    fun verifyDownloadHash(id: String) {
+        val eng = engine ?: return
+        scope.launch {
+            runCatching { eng.verifyDownloadHash(id) }
+                .onSuccess { hash ->
+                    if (!hash.isNullOrBlank()) {
+                        _uiState.value = _uiState.value.copy(infoMessage = "SHA-256: $hash")
+                    }
+                    refreshDownloaderSnapshot()
+                }
+                .onFailure { _uiState.value = _uiState.value.copy(error = it.message) }
         }
     }
 
@@ -393,6 +661,23 @@ object EngineHolder : MobileEventListener {
                 put("maxConcurrentDownloads", maxConcurrent.coerceIn(1, 16))
                 put("defaultSegmentCount", defaultSegments.coerceIn(1, 16))
                 put("globalSpeedLimitBytes", bytesLimit)
+            }
+            runCatching { eng.updateSettingsJson(patch.toString()) }
+                .onSuccess {
+                    refreshEngineSettings()
+                    _uiState.value = _uiState.value.copy(infoMessage = "✓")
+                }
+                .onFailure { _uiState.value = _uiState.value.copy(error = it.message) }
+        }
+    }
+
+    fun updateNetworkSettings(proxyMode: String, proxyUrl: String, realDebridApiKey: String) {
+        val eng = engine ?: return
+        scope.launch {
+            val patch = JSONObject().apply {
+                put("proxyMode", proxyMode.trim().lowercase())
+                put("proxyUrl", proxyUrl.trim())
+                put("realDebridApiKey", realDebridApiKey.trim())
             }
             runCatching { eng.updateSettingsJson(patch.toString()) }
                 .onSuccess {
@@ -611,9 +896,12 @@ object EngineHolder : MobileEventListener {
                     maxConcurrent = json.optInt("maxConcurrentDownloads", 3),
                     defaultSegments = json.optInt("defaultSegmentCount", 8),
                     globalSpeedLimitBytes = json.optLong("globalSpeedLimitBytes", 0L),
+                    proxyMode = json.optString("proxyMode", "system"),
+                    proxyUrl = json.optString("proxyUrl", ""),
+                    realDebridApiKey = json.optString("realDebridApiKey", ""),
                 )
             )
-        }
+        }.onFailure { Log.e(TAG, "refreshEngineSettings failed", it) }
     }
 
     private fun refreshDownloaderSnapshot() {
@@ -626,24 +914,79 @@ object EngineHolder : MobileEventListener {
         runCatching {
             val json = JSONObject(eng.downloaderSnapshotJson())
             val tasksArr = json.optJSONArray("tasks") ?: JSONArray()
+
+            // First check if any pending HD mux jobs have both tracks completed
+            if (pendingMuxJobs.isNotEmpty() && ctx != null) {
+                val statusById = HashMap<String, String>(tasksArr.length())
+                for (i in 0 until tasksArr.length()) {
+                    val o = tasksArr.getJSONObject(i)
+                    statusById[o.optString("id")] = o.optString("status", "")
+                }
+                for ((videoId, job) in pendingMuxJobs.entries.toList()) {
+                    val vStatus = statusById[job.videoTaskId] ?: ""
+                    val aStatus = statusById[job.audioTaskId] ?: ""
+                    if (vStatus.equals("completed", ignoreCase = true) &&
+                        aStatus.equals("completed", ignoreCase = true)
+                    ) {
+                        pendingMuxJobs.remove(videoId)
+                        muxHelperAudioIds.remove(job.audioTaskId)
+                        savePendingMuxJobs()
+                        runCatching {
+                            val vFile = File(eng.completedDownloadPath(job.videoTaskId))
+                            val aFile = File(eng.completedDownloadPath(job.audioTaskId))
+                            val muxDir = File(ctx.cacheDir, "mux_staging").apply { mkdirs() }
+                            val outFile = File(muxDir, job.outputFilename)
+                            MediaMuxerHelper.muxVideoAndAudio(vFile, aFile, outFile).onSuccess { muxed ->
+                                synchronized(exportLock) {
+                                    MediaStoreExporter.exportFile(ctx, muxed, job.outputFilename, customTree)
+                                        .onSuccess { exported ->
+                                            exportedSet.add(job.videoTaskId)
+                                            exportedDownloadMap[job.videoTaskId] = exported
+                                            exportedAny = true
+                                        }
+                                }
+                                runCatching { muxed.delete() }
+                                runCatching { vFile.delete() }
+                                runCatching { aFile.delete() }
+                                runCatching { eng.removeDownload(job.audioTaskId, true) }
+                            }.onFailure { err ->
+                                Log.w(TAG, "MediaMuxer failed, cleaning up helper audio: ${err.message}")
+                                runCatching { outFile.delete() }
+                                runCatching { aFile.delete() }
+                                runCatching { eng.removeDownload(job.audioTaskId, true) }
+                            }
+                        }
+                    } else if (vStatus.equals("error", ignoreCase = true) || aStatus.equals("error", ignoreCase = true)) {
+                        pendingMuxJobs.remove(videoId)
+                        muxHelperAudioIds.remove(job.audioTaskId)
+                        savePendingMuxJobs()
+                        runCatching { eng.removeDownload(job.audioTaskId, true) }
+                    }
+                }
+            }
+
             val items = buildList {
                 for (i in 0 until tasksArr.length()) {
                     val obj = tasksArr.getJSONObject(i)
                     val id = obj.optString("id")
+                    if (id in muxHelperAudioIds) continue
                     val filename = obj.optString("filename", "file")
                     val status = obj.optString("status", "unknown")
 
-                    if (status.equals("Completed", ignoreCase = true) && ctx != null) {
+                    if (status.equals("Completed", ignoreCase = true) && ctx != null && !pendingMuxJobs.containsKey(id)) {
                         synchronized(exportLock) {
                             if (id !in exportedSet || exportedDownloadMap[id] == null) {
                                 runCatching {
                                     val stagingPath = eng.completedDownloadPath(id)
-                                    if (File(stagingPath).exists()) {
-                                        MediaStoreExporter.exportFile(ctx, File(stagingPath), filename, customTree)
+                                    val stagingFile = File(stagingPath)
+                                    if (stagingFile.exists()) {
+                                        MediaStoreExporter.exportFile(ctx, stagingFile, filename, customTree)
                                             .onSuccess { exported ->
                                                 exportedSet.add(id)
                                                 exportedDownloadMap[id] = exported
                                                 exportedAny = true
+                                                // Reclaim internal staging space now that the file is safely exported
+                                                runCatching { stagingFile.delete() }
                                             }
                                     }
                                 }
@@ -651,15 +994,44 @@ object EngineHolder : MobileEventListener {
                         }
                     }
 
+                    val chunksArr = obj.optJSONArray("chunks")
+                    val chunksCount = chunksArr?.length() ?: 0
+                    var completedChunks = 0
+                    if (chunksArr != null) {
+                        for (c in 0 until chunksArr.length()) {
+                            if (chunksArr.optJSONObject(c)?.optString("status") == "completed") {
+                                completedChunks++
+                            }
+                        }
+                    }
+                    val checksumObj = obj.optJSONObject("checksum")
+                    val mediaObj = obj.optJSONObject("mediaInfo")
+                    val errorMsg = obj.optString("errorMessage").takeIf { it.isNotBlank() && it != "null" }
+
                     add(
                         DownloadItem(
                             id = id,
                             filename = filename,
                             url = obj.optString("url"),
+                            originalUrl = obj.optString("originalUrl", obj.optString("url")),
                             status = status,
                             downloadedBytes = obj.optLong("downloadedBytes", 0L),
                             totalBytes = obj.optLong("totalBytes", 0L),
                             speedBytesPerSec = obj.optDouble("speedBytesPerSec", 0.0),
+                            etaSeconds = obj.optLong("etaSeconds", 0L),
+                            errorMessage = errorMsg,
+                            category = obj.optString("category", "other"),
+                            resumeNotice = obj.optString("resumeNotice").takeIf { it.isNotBlank() && it != "null" },
+                            chunksCount = chunksCount,
+                            completedChunks = completedChunks,
+                            checksumExpected = checksumObj?.optString("expected")?.takeIf { it.isNotBlank() && it != "null" },
+                            checksumActual = checksumObj?.optString("actual")?.takeIf { it.isNotBlank() && it != "null" },
+                            checksumVerified = if (checksumObj != null && checksumObj.has("verified") && !checksumObj.isNull("verified")) {
+                                checksumObj.optBoolean("verified")
+                            } else null,
+                            mediaTitle = mediaObj?.optString("title")?.takeIf { it.isNotBlank() && it != "null" },
+                            mediaQuality = mediaObj?.optString("quality")?.takeIf { it.isNotBlank() && it != "null" },
+                            isAudioOnly = mediaObj?.optBoolean("isAudioOnly", false) == true,
                             exported = exportedDownloadMap[id],
                         )
                     )
@@ -670,7 +1042,7 @@ object EngineHolder : MobileEventListener {
                 prefs?.let { saveExportedMap(it, KEY_EXPORTED_DOWNLOAD_MAP, exportedDownloadMap) }
             }
             _uiState.value = _uiState.value.copy(downloads = items)
-        }
+        }.onFailure { Log.e(TAG, "refreshDownloaderSnapshot failed", it) }
     }
 
     private fun refreshFlowSnapshot() {
@@ -762,6 +1134,7 @@ object EngineHolder : MobileEventListener {
                                             exportedFlowSet.add(id)
                                             exportedFlowMap[id] = exported
                                             exportedAny = true
+                                            runCatching { srcFile.delete() }
                                         }
                                 }
                             }
@@ -893,6 +1266,39 @@ object EngineHolder : MobileEventListener {
                 )
             }
             sp.edit().putString(key, root.toString()).apply()
+        }
+    }
+
+    private fun loadPendingMuxJobs(sp: SharedPreferences) {
+        val raw = sp.getString(KEY_PENDING_MUX_JOBS, null) ?: return
+        runCatching {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                val vId = obj.optString("videoTaskId")
+                val aId = obj.optString("audioTaskId")
+                val out = obj.optString("outputFilename")
+                if (vId.isNotBlank() && aId.isNotBlank() && out.isNotBlank()) {
+                    pendingMuxJobs[vId] = PendingMuxJob(vId, aId, out)
+                    muxHelperAudioIds.add(aId)
+                }
+            }
+        }
+    }
+
+    private fun savePendingMuxJobs() {
+        val sp = prefs ?: return
+        runCatching {
+            val arr = JSONArray()
+            for (job in pendingMuxJobs.values) {
+                arr.put(
+                    JSONObject()
+                        .put("videoTaskId", job.videoTaskId)
+                        .put("audioTaskId", job.audioTaskId)
+                        .put("outputFilename", job.outputFilename)
+                )
+            }
+            sp.edit().putString(KEY_PENDING_MUX_JOBS, arr.toString()).apply()
         }
     }
 }

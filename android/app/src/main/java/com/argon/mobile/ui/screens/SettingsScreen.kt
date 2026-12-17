@@ -9,16 +9,20 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -58,6 +62,15 @@ fun SettingsScreen(state: EngineUiState, strings: UiStrings) {
     var speedMbps by remember(state.engineSettings) {
         val mbps = state.engineSettings.globalSpeedLimitBytes / (1024.0 * 1024.0)
         mutableStateOf(if (mbps <= 0.0) "0" else String.format("%.1f", mbps))
+    }
+    var proxyMode by remember(state.engineSettings) {
+        mutableStateOf(state.engineSettings.proxyMode.ifBlank { "system" })
+    }
+    var proxyUrl by remember(state.engineSettings) {
+        mutableStateOf(state.engineSettings.proxyUrl)
+    }
+    var realDebridKey by remember(state.engineSettings) {
+        mutableStateOf(state.engineSettings.realDebridApiKey)
     }
 
     val folderPicker = rememberLauncherForActivityResult(
@@ -243,6 +256,85 @@ fun SettingsScreen(state: EngineUiState, strings: UiStrings) {
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) { Text(strings.saveEngineSettings) }
+                }
+            }
+        }
+
+        item {
+            Surface(
+                color = ArgonSurface,
+                shape = RoundedCornerShape(18.dp),
+                border = BorderStroke(1.dp, ArgonBorder),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(strings.proxyTitle, style = MaterialTheme.typography.titleSmall, color = ArgonTextPrimary)
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                    ) {
+                        val modes = listOf(
+                            "system" to strings.proxyModeSystem,
+                            "none" to strings.proxyModeNone,
+                            "http" to strings.proxyModeHttp,
+                            "socks5" to strings.proxyModeSocks5,
+                        )
+                        modes.forEach { (modeKey, modeLabel) ->
+                            val selected = proxyMode.equals(modeKey, ignoreCase = true)
+                            Surface(
+                                color = if (selected) ArgonPrimary else ArgonSurfaceVariant,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, if (selected) ArgonPrimary else ArgonBorder),
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .clickable { proxyMode = modeKey }
+                            ) {
+                                Text(
+                                    text = modeLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = if (selected) ArgonOnPrimary else ArgonTextPrimary,
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp)
+                                )
+                            }
+                        }
+                    }
+
+                    if (proxyMode == "http" || proxyMode == "socks5") {
+                        OutlinedTextField(
+                            value = proxyUrl,
+                            onValueChange = { proxyUrl = it },
+                            label = { Text(strings.proxyUrlLabel) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+
+                    HorizontalDivider(color = ArgonBorder)
+
+                    Text(strings.realDebridTitle, style = MaterialTheme.typography.titleSmall, color = ArgonTextPrimary)
+                    Text(strings.realDebridHint, style = MaterialTheme.typography.bodySmall, color = ArgonTextSecondary)
+                    OutlinedTextField(
+                        value = realDebridKey,
+                        onValueChange = { realDebridKey = it },
+                        label = { Text("API Key") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+
+                    Button(
+                        onClick = {
+                            EngineHolder.updateNetworkSettings(
+                                proxyMode = proxyMode,
+                                proxyUrl = proxyUrl,
+                                realDebridApiKey = realDebridKey,
+                            )
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = ArgonPrimary, contentColor = ArgonOnPrimary),
+                        shape = RoundedCornerShape(12.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) { Text(strings.saveNetworkSettings) }
                 }
             }
         }

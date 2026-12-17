@@ -1,0 +1,212 @@
+use reqwest::{Client, Url};
+use std::{
+    collections::HashMap,
+    path::Path,
+    sync::{
+        atomic::{AtomicBool, Ordering},
+        Arc,
+    },
+};
+use tokio::io::AsyncWriteExt;
+
+fn resolve_url(base: &str, candidate: &str) -> Result<String, String> {
+    let trimmed = candidate.trim();
+    if trimmed.starts_with("http://") || trimmed.starts_with("https://") {
+        return Ok(trimmed.to_owned());
+    }
+    let base_url = Url::parse(base).map_err(|e| format!("Invalid HLS base URL: {e}"))?;
+    base_url
+        .join(trimmed)
+        .map(|u| u.to_string())
+        .map_err(|e| format!("Cannot resolve HLS segment URL: {e}"))
+}
+
+pub fn parse_master_playlist(base_url: &str, body: &str) -> Option<String> {
+    let mut best_bw: u64 = 0;
+    let mut best_url: Option<String> = None;
+    let mut pending_bw: Option<u64> = None;
+
+    for raw_line in body.lines() {
+        let line = raw_line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if let Some(rest) = line.strip_prefix("#EXT-X-STREAM-INF:") {
+            let mut bw = 0u64;
+            for part in rest.split(',') {
+                if let Some(val) = part.trim().strip_prefix("BANDWIDTH=") {
+                    if let Ok(parsed) = val.trim().parse::<u64>() {
+                        bw = parsed;
+                    }
+                }
+            }
+            pending_bw = Some(bw);
+        } else if !line.starts_with('#') {
+            if let Some(bw) = pending_bw.take() {
+                if let Ok(resolved) = resolve_url(base_url, line) {
+                    if best_url.is_none() || bw > best_bw {
+                        best_bw = bw;
+                        best_url = Some(resolved);
+                    }
+                }
+            }
+        }
+    }
+    best_url
+}
+
+pub fn parse_media_playlist(base_url: &str, body: &str) -> Result<Vec<String>, String> {
+    let mut segments = Vec::new();
+    for raw_line in body.lines() {
+        let line = raw_line.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if line.starts_with("#EXT-X-KEY:") && !line.contains("METHOD=NONE") {
+            return Err("البث المشفر (AES/DRM) غير مدعوم على أندرويد حالياً".into());
+        }
+        if let Some(rest) = line.strip_prefix("#EXT-X-MAP:") {
+            for part in rest.split(',') {
+                if let Some(uri) = part.trim().strip_prefix("URI=") {
+                    let clean = uri.trim().trim_matches('"');
+                    if let Ok(resolved) = resolve_url(base_url, clean) {
+                        segments.push(resolved);
+                    }
+                }
+            }
+            continue;
+        }
+        if !line.starts_with('#') {
+            segments.push(resolve_url(base_url, line)?);
+        }
+    }
+    if segments.is_empty() {
+        return Err("قائمة البث HLS لا تحتوي على مقاطع قابلة للتنزيل".into());
+    }
+    Ok(segments)
+}
+
+pub async fn download_hls_stream(
+    client: &Client,
+    url: &str,
+    headers: &HashMap<String, String>,
+    dest_path: &Path,
+    cancel_flag: &Arc<AtomicBool>,
+    on_progress: impl Fn(u64, u64),
+) -> Result<u64, String> {
+    let header_map = crate::transfer::build_headers(Some(headers))?;
+    let mut current_url = url.to_owned();
+    let mut body = client
+        .get(&current_url)
+        .headers(header_map.clone())
+        .send()
+        .await
+        .map_err(|e| format!("فشل جلب قائمة البث: {e}"))?
+        .error_for_status()
+        .map_err(|e| format!("خطأ في رابط البث: {e}"))?
+        .text()
+        .await
+        .map_err(|e| format!("تعذر قراءة قائمة البث: {e}"))?;
+
+    if let Some(variant_url) = parse_master_playlist(&current_url, &body) {
+        current_url = variant_url;
+        body = client
+            .get(&current_url)
+            .headers(header_map.clone())
+            .send()
+            .await
+            .map_err(|e| format!("فشل جلب جودة البث: {e}"))?
+            .error_for_status()
+            .map_err(|e| format!("خطأ في جودة البث: {e}"))?
+            .text()
+            .await
+            .map_err(|e| format!("تعذر قراءة مقاطع البث: {e}"))?;
+    }
+
+    let segments = parse_media_playlist(&current_url, &body)?;
+    if let Some(parent) = dest_path.parent() {
+        tokio::fs::create_dir_all(parent)
+            .await
+            .map_err(|e| format!("Cannot create HLS destination dir: {e}"))?;
+    }
+    let mut file = tokio::fs::File::create(dest_path)
+        .await
+        .map_err(|e| format!("Cannot create HLS destination file: {e}"))?;
+
+    let total_segs = segments.len() as u64;
+    let mut total_bytes: u64 = 0;
+
+    for (idx, seg_url) in segments.iter().enumerate() {
+        if cancel_flag.load(Ordering::Acquire) {
+            let _ = tokio::fs::remove_file(dest_path).await;
+            return Err("CANCELLED".into());
+        }
+        let bytes = client
+            .get(seg_url)
+            .headers(header_map.clone())
+            .send()
+            .await
+            .map_err(|e| format!("فشل تنزيل مقطع البث #{}: {e}", idx + 1))?
+            .error_for_status()
+            .map_err(|e| format!("خطأ في مقطع البث #{}: {e}", idx + 1))?
+            .bytes()
+            .await
+            .map_err(|e| format!("تعذر قراءة مقطع البث #{}: {e}", idx + 1))?;
+
+        file.write_all(&bytes)
+            .await
+            .map_err(|e| format!("فشل كتابة مقطع البث: {e}"))?;
+        total_bytes += bytes.len() as u64;
+        let avg_seg_size = total_bytes / ((idx as u64) + 1);
+        let est_total = avg_seg_size.saturating_mul(total_segs).max(total_bytes);
+        on_progress(total_bytes, est_total);
+    }
+
+    file.flush()
+        .await
+        .map_err(|e| format!("Failed to flush HLS file: {e}"))?;
+    Ok(total_bytes)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn selects_highest_bandwidth_variant_and_resolves_relative() {
+        let master = r#"
+#EXTM3U
+#EXT-X-STREAM-INF:BANDWIDTH=800000,RESOLUTION=640x360
+low/index.m3u8
+#EXT-X-STREAM-INF:BANDWIDTH=3200000,RESOLUTION=1920x1080
+hd/index.m3u8
+"#;
+        let picked = parse_master_playlist("https://cdn.example.com/video/master.m3u8", master);
+        assert_eq!(
+            picked.as_deref(),
+            Some("https://cdn.example.com/video/hd/index.m3u8")
+        );
+    }
+
+    #[test]
+    fn parses_media_segments_and_rejects_encrypted_streams() {
+        let media = r#"
+#EXTM3U
+#EXTINF:4.0,
+seg1.ts
+#EXTINF:4.0,
+https://other.cdn.com/seg2.ts
+"#;
+        let segs = parse_media_playlist("https://cdn.example.com/video/hd/index.m3u8", media).unwrap();
+        assert_eq!(
+            segs,
+            vec![
+                "https://cdn.example.com/video/hd/seg1.ts",
+                "https://other.cdn.com/seg2.ts",
+            ]
+        );
+
+        let encrypted = "#EXTM3U\n#EXT-X-KEY:METHOD=AES-128,URI=\"key.bin\"\n#EXTINF:4.0,\nseg1.ts";
+        assert!(parse_media_playlist("https://cdn.example.com/index.m3u8", encrypted).is_err());
+    }
+}

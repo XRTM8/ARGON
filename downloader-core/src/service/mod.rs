@@ -163,7 +163,9 @@ impl DownloaderService {
         let throttle = ThrottleController::default();
         throttle.set_global_limit(settings.global_speed_limit_bytes);
 
+        #[allow(unused_variables)]
         let torrent_dir = config.state_dir.join("torrents");
+        #[allow(unused_variables)]
         let default_dl_dir = config.default_download_dir.clone();
         let service = Arc::new(Self {
             config,

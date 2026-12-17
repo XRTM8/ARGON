@@ -1,7 +1,10 @@
 package com.argon.mobile
 
 import com.argon.mobile.ui.components.QrHelpers
+import com.argon.mobile.ui.screens.extractBatchUrls
+import com.argon.mobile.ui.screens.findHdMuxPair
 import com.argon.mobile.ui.screens.formatBytes
+import com.argon.mobile.ui.screens.formatEta
 import com.argon.mobile.update.UpdateChecker
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -69,5 +72,52 @@ class ArgonCoreTests {
     fun formatBytesFormatsReadableUnits() {
         assertEquals("0 B", formatBytes(0))
         assertEquals("1.0 KB", formatBytes(1024))
+    }
+
+    @Test
+    fun formatEtaFormatsHoursMinutesSeconds() {
+        assertEquals("45s", formatEta(45))
+        assertEquals("2:05", formatEta(125))
+        assertEquals("1:01:05", formatEta(3665))
+    }
+
+    @Test
+    fun batchUrlExtractionDeduplicatesAndFiltersValidLinks() {
+        val raw = """
+            https://example.com/a.zip
+            not a url
+            http://example.com/b.iso
+            https://example.com/a.zip
+            magnet:?xt=urn:btih:123456
+        """.trimIndent()
+        val urls = extractBatchUrls(raw)
+        assertEquals(3, urls.size)
+        assertEquals("https://example.com/a.zip", urls[0])
+        assertEquals("http://example.com/b.iso", urls[1])
+        assertEquals("magnet:?xt=urn:btih:123456", urls[2])
+    }
+
+    @Test
+    fun hdMuxPairSelectsHighestMp4VideoOnlyWithBestM4aAudio() {
+        val probe = MediaProbeResult(
+            url = "https://youtube.com/watch?v=1",
+            platform = "youtube",
+            title = "HD Test",
+            uploader = null,
+            thumbnail = null,
+            duration = 60.0,
+            formats = listOf(
+                MediaFormatItem("yt-18", "mp4", "360p", 30, 5_000_000, "avc1", "mp4a", true, true, "360p"),
+                MediaFormatItem("yt-137", "mp4", "1080p", 30, 25_000_000, "avc1", "none", true, false, "1080p"),
+                MediaFormatItem("yt-140", "m4a", "Audio", null, 2_000_000, "none", "mp4a", false, true, "Audio")
+            )
+        )
+        val autoPair = findHdMuxPair(probe, null)
+        assertNotNull(autoPair)
+        assertEquals("yt-137", autoPair?.first?.id)
+        assertEquals("yt-140", autoPair?.second?.id)
+
+        val muxedSelected = findHdMuxPair(probe, "yt-18")
+        assertNull(muxedSelected)
     }
 }

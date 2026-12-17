@@ -33,7 +33,8 @@ pub struct SocialFormat {
     pub headers: HashMap<String, String>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct SocialMediaBundle {
     pub title: String,
     pub uploader: Option<String>,

@@ -180,9 +180,17 @@ fun ArgonAppShell(state: EngineUiState) {
                         items = state.downloads,
                         strings = strings,
                         urlInput = urlInput,
-                        onUrlChange = { urlInput = it },
-                        onStartDownload = { url ->
-                            EngineHolder.addDownload(url)
+                        probingMedia = state.probingMedia,
+                        mediaProbe = state.mediaProbe,
+                        mediaProbeError = state.mediaProbeError,
+                        onUrlChange = { next ->
+                            urlInput = next
+                            if (next.isBlank()) {
+                                EngineHolder.clearMediaProbe()
+                            }
+                        },
+                        onStartDownload = { url, mediaInfoJson ->
+                            EngineHolder.addDownload(url = url, mediaInfoJson = mediaInfoJson)
                             urlInput = ""
                         }
                     )

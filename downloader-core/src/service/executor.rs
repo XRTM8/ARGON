@@ -139,6 +139,44 @@ impl DownloaderService {
             .and_then(|media| media.selected_format_id.clone());
         let explicit_mux = stream_manifest || selected_mux.is_some();
         if explicit_mux && !self.media.as_ref().is_some_and(|media| media.supports_hd_mux()) {
+            if stream_manifest && task.original_url.to_ascii_lowercase().contains(".m3u8") {
+                if !task.custom_filename && !task.file_prepared && !task.filename.ends_with(".ts") {
+                    let stem = task.filename.trim_end_matches(".m3u8");
+                    task.filename = self.unique_filename(&task_id, &format!("{stem}.ts")).await;
+                    task.category = TaskCategory::Media;
+                    self.sync_task_metadata(&task).await?;
+                }
+                let dest = self.resolve_task_target_path(&task, &settings);
+                self.telemetry.init_task(&task_id, 0, &[(0, 0)]);
+                let svc_prog = self.clone();
+                let tid = task_id.clone();
+                let size = crate::hls::download_hls_stream(
+                    &http_client,
+                    &task.original_url,
+                    &task.headers,
+                    &dest,
+                    &cancel_flag,
+                    move |dl, total| {
+                        svc_prog.telemetry.record_segment_progress(&tid, 0, dl, total);
+                    },
+                )
+                .await?;
+                if !self.is_current_run(&task_id, run_id, &cancel_flag).await {
+                    return Err("CANCELLED".into());
+                }
+                if let Some(parent) = dest.parent() {
+                    self.allow_root(parent.to_path_buf()).await;
+                }
+                task.save_path = Some(dest.to_string_lossy().into_owned());
+                task.filename = dest.file_name().unwrap_or_default().to_string_lossy().into_owned();
+                task.category = TaskCategory::Media;
+                task.file_prepared = true;
+                task.total_bytes = size;
+                task.downloaded_bytes = size;
+                task.status = TaskStatus::Completed;
+                task.completed_at = Some(now_ms());
+                return Ok(task);
+            }
             return Err("media_tools_required".into());
         }
         let has_media_info = task.media_info.is_some();

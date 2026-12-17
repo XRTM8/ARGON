@@ -23,6 +23,7 @@ class ArgonTransferService : Service() {
 
     override fun onCreate() {
         super.onCreate()
+        isServiceRunning = true
         acquireLocks()
         val notification = buildNotification("ARGON Active", "Running background transfers", null)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -61,6 +62,7 @@ class ArgonTransferService : Service() {
     }
 
     override fun onDestroy() {
+        isServiceRunning = false
         releaseLocks()
         super.onDestroy()
     }
@@ -148,22 +150,75 @@ class ArgonTransferService : Service() {
         private const val EXTRA_TEXT = "text"
         private const val EXTRA_PROGRESS = "progress"
 
+        @Volatile
+        private var isServiceRunning = false
+        @Volatile
+        private var lastNotifyAtMs = 0L
+
         fun startOrUpdate(context: Context, title: String, text: String, progress: Int?) {
+            val now = System.currentTimeMillis()
+            if (isServiceRunning && now - lastNotifyAtMs < 500L) {
+                return
+            }
+            lastNotifyAtMs = now
+
+            if (isServiceRunning) {
+                runCatching {
+                    val mgr = context.getSystemService(NotificationManager::class.java)
+                    val openIntent = Intent(context, MainActivity::class.java)
+                    val pendingOpen = PendingIntent.getActivity(
+                        context, 0, openIntent,
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                    )
+                    val pauseIntent = Intent(context, ArgonTransferService::class.java).apply { action = ACTION_PAUSE_ALL }
+                    val pendingPause = PendingIntent.getService(
+                        context, 1, pauseIntent,
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                    )
+                    val stopIntent = Intent(context, ArgonTransferService::class.java).apply { action = ACTION_STOP }
+                    val pendingStop = PendingIntent.getService(
+                        context, 2, stopIntent,
+                        PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+                    )
+                    val isAr = EngineHolder.uiState.value.lang == com.argon.mobile.ui.AppLang.AR
+                    val builder = NotificationCompat.Builder(context, ArgonApp.CHANNEL_TRANSFERS)
+                        .setContentTitle(title)
+                        .setContentText(text)
+                        .setSmallIcon(R.drawable.ic_quick_tile)
+                        .setOngoing(true)
+                        .setOnlyAlertOnce(true)
+                        .setContentIntent(pendingOpen)
+                        .addAction(0, if (isAr) "إيقاف الكل" else "Pause All", pendingPause)
+                        .addAction(0, if (isAr) "إيقاف" else "Stop", pendingStop)
+                    if (progress != null) {
+                        builder.setProgress(100, progress, false)
+                    }
+                    mgr.notify(NOTIFICATION_ID, builder.build())
+                }
+                return
+            }
+
             val intent = Intent(context, ArgonTransferService::class.java).apply {
                 action = ACTION_UPDATE
                 putExtra(EXTRA_TITLE, title)
                 putExtra(EXTRA_TEXT, text)
                 if (progress != null) putExtra(EXTRA_PROGRESS, progress)
             }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                context.startForegroundService(intent)
-            } else {
-                context.startService(intent)
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                    context.startForegroundService(intent)
+                } else {
+                    context.startService(intent)
+                }
             }
         }
 
         fun stop(context: Context) {
-            context.stopService(Intent(context, ArgonTransferService::class.java))
+            if (!isServiceRunning) return
+            isServiceRunning = false
+            runCatching {
+                context.stopService(Intent(context, ArgonTransferService::class.java))
+            }
         }
     }
 }

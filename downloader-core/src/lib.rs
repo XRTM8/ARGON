@@ -2,6 +2,7 @@ pub mod antivirus;
 pub mod db;
 pub mod debrid;
 pub mod disk;
+pub mod hls;
 pub mod host_limits;
 pub mod huggingface;
 pub mod model;

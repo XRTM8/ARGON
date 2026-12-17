@@ -1,5 +1,6 @@
 use argon_downloader_core::{
-    AddTaskRequest, Config as DownloaderConfig, DownloaderService,
+    resolver::detect_platform, social::fetch_social_bundle, AddTaskRequest,
+    Config as DownloaderConfig, DownloaderService, MediaMetadata,
 };
 use argon_flow_core::{clean_text, Config as FlowConfig, FlowService};
 use std::{collections::HashMap, path::PathBuf, sync::Arc};
@@ -112,10 +113,41 @@ impl ArgonMobileEngine {
         expected_sha256: Option<String>,
         headers_json: Option<String>,
     ) -> Result<String, MobileError> {
+        self.add_download_with_media(
+            url,
+            filename,
+            segment_count,
+            expected_sha256,
+            headers_json,
+            None,
+            None,
+        )
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn add_download_with_media(
+        &self,
+        url: String,
+        filename: Option<String>,
+        segment_count: Option<u32>,
+        expected_sha256: Option<String>,
+        headers_json: Option<String>,
+        media_info_json: Option<String>,
+        mirrors: Option<Vec<String>>,
+    ) -> Result<String, MobileError> {
         let headers: Option<HashMap<String, String>> = match headers_json {
             Some(raw) if !raw.trim().is_empty() => {
                 let parsed = serde_json::from_str(&raw).map_err(|e| MobileError::Message {
                     reason: format!("Invalid headers JSON: {e}"),
+                })?;
+                Some(parsed)
+            }
+            _ => None,
+        };
+        let media_info: Option<MediaMetadata> = match media_info_json {
+            Some(raw) if !raw.trim().is_empty() => {
+                let parsed = serde_json::from_str(&raw).map_err(|e| MobileError::Message {
+                    reason: format!("Invalid media info JSON: {e}"),
                 })?;
                 Some(parsed)
             }
@@ -129,9 +161,9 @@ impl ArgonMobileEngine {
             headers,
             post_body: None,
             method: None,
-            media_info: None,
+            media_info,
             queue_id: None,
-            mirrors: None,
+            mirrors: mirrors.filter(|m| !m.is_empty()),
             queue_priority: None,
         };
         let task = self
@@ -140,6 +172,30 @@ impl ArgonMobileEngine {
             .map_err(MobileError::from)?;
         serde_json::to_string(&task).map_err(|e| MobileError::Message {
             reason: format!("Failed to serialize task: {e}"),
+        })
+    }
+
+    pub fn detect_url_platform(&self, url: String) -> String {
+        detect_platform(&url).to_string()
+    }
+
+    pub fn probe_media(&self, url: String) -> Result<String, MobileError> {
+        let client = self.downloader.http_client();
+        let platform = detect_platform(&url).to_string();
+        let bundle = self
+            .runtime
+            .block_on(fetch_social_bundle(&client, &url))
+            .map_err(MobileError::from)?;
+        let payload = serde_json::json!({
+            "platform": platform,
+            "title": bundle.title,
+            "uploader": bundle.uploader,
+            "thumbnail": bundle.thumbnail,
+            "duration": bundle.duration,
+            "formats": bundle.formats,
+        });
+        serde_json::to_string(&payload).map_err(|e| MobileError::Message {
+            reason: format!("Failed to serialize media bundle: {e}"),
         })
     }
 
@@ -162,6 +218,30 @@ impl ArgonMobileEngine {
     pub fn remove_download(&self, id: String, delete_file: bool) -> Result<(), MobileError> {
         self.runtime
             .block_on(self.downloader.remove_task(&id, delete_file))
+            .map_err(MobileError::from)
+    }
+
+    pub fn restart_download(&self, id: String) -> Result<(), MobileError> {
+        self.runtime
+            .block_on(self.downloader.restart_task(&id))
+            .map_err(MobileError::from)
+    }
+
+    pub fn refresh_download_url(&self, id: String, new_url: String) -> Result<(), MobileError> {
+        self.runtime
+            .block_on(self.downloader.refresh_task_url(&id, new_url))
+            .map_err(MobileError::from)
+    }
+
+    pub fn verify_download_hash(&self, id: String) -> Result<Option<String>, MobileError> {
+        self.runtime
+            .block_on(self.downloader.verify_task_hash(&id))
+            .map_err(MobileError::from)
+    }
+
+    pub fn set_download_speed_limit(&self, id: String, bytes_per_sec: u64) -> Result<(), MobileError> {
+        self.runtime
+            .block_on(self.downloader.set_task_speed_limit(&id, bytes_per_sec))
             .map_err(MobileError::from)
     }
 

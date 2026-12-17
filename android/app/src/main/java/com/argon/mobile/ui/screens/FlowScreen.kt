@@ -13,11 +13,11 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Share
@@ -515,7 +515,7 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
                             }
                         } else if (tr.exported?.uri != null) {
                             IconButton(onClick = { EngineHolder.openExported(tr.exported) }) {
-                                Icon(Icons.Default.OpenInNew, contentDescription = strings.openFile, tint = ArgonPrimary)
+                                Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = strings.openFile, tint = ArgonPrimary)
                             }
                             IconButton(onClick = { EngineHolder.shareExported(tr.exported) }) {
                                 Icon(Icons.Default.Share, contentDescription = strings.shareFile, tint = ArgonPrimary)
