@@ -143,6 +143,10 @@ data class UiStrings(
     val clipboardReady: String,
     val inAppBrowserTitle: String,
     val inAppBrowserUrlHint: String,
+    val flowTitleFriendly: String,
+    val appUpdatesTitle: String,
+    val chooseFormatTitle: String,
+    val receiveViaFlow: String,
 )
 
 fun stringsFor(lang: AppLang): UiStrings = when (lang) {
@@ -217,7 +221,7 @@ fun stringsFor(lang: AppLang): UiStrings = when (lang) {
         wifiOnlyDesc = "منع التنزيلات والمشاركة عبر بيانات الهاتف",
         batteryTitle = "استثناء توفير طاقة البطارية",
         batteryEnabledDesc = "مفعّل — التطبيق محمي من الإيقاف في الخلفية",
-        batteryDisabledDesc = "موصى به لحماية التنزيلات الطويلة عند إطفاء الشاشة",
+        batteryDisabledDesc = "يحمي التنزيلات الطويلة في الخلفية",
         enableExemption = "تفعيل الاستثناء",
         engineSettingsTitle = "إعدادات المحرك",
         maxConcurrentLabel = "التنزيلات المتزامنة",
@@ -287,6 +291,10 @@ fun stringsFor(lang: AppLang): UiStrings = when (lang) {
         clipboardReady = "رابط منسوخ في الحافظة",
         inAppBrowserTitle = "متصفح الالتقاط",
         inAppBrowserUrlHint = "افتح أي صفحة واضغط تنزيل...",
+        flowTitleFriendly = "المشاركة القريبة",
+        appUpdatesTitle = "تحديثات التطبيق",
+        chooseFormatTitle = "اختر الصيغة والجودة",
+        receiveViaFlow = "استقبال عبر Flow",
     )
 
     AppLang.EN -> UiStrings(
@@ -430,5 +438,9 @@ fun stringsFor(lang: AppLang): UiStrings = when (lang) {
         clipboardReady = "Link in clipboard",
         inAppBrowserTitle = "Capture Browser",
         inAppBrowserUrlHint = "Open any page & tap download...",
+        flowTitleFriendly = "Nearby Flow",
+        appUpdatesTitle = "App Updates",
+        chooseFormatTitle = "Choose Format & Quality",
+        receiveViaFlow = "Receive via Flow",
     )
 }

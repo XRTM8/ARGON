@@ -29,7 +29,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -441,6 +443,12 @@ fun SettingsScreen(state: EngineUiState, strings: UiStrings) {
 
         // 5. About
         item {
+            val brand = android.os.Build.BRAND?.replaceFirstChar { it.uppercase() }.orEmpty()
+            val friendlyDevice = if (brand.isNotBlank() && !state.deviceName.contains(brand, ignoreCase = true)) {
+                "$brand ${state.deviceName}"
+            } else {
+                state.deviceName
+            }
             SettingsGroup(title = strings.settingsGroupAbout) {
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -448,7 +456,7 @@ fun SettingsScreen(state: EngineUiState, strings: UiStrings) {
                 ) {
                     InfoRow(strings.versionLabel, "v${state.appVersion}")
                     InfoRow(strings.protocolLabel, "argon-flow/2")
-                    InfoRow(strings.deviceNameLabel, state.deviceName)
+                    InfoRow(strings.deviceNameLabel, friendlyDevice)
                 }
             }
         }
@@ -519,7 +527,6 @@ private fun SettingsGroup(
         Surface(
             color = ArgonSurface,
             shape = RoundedCornerShape(18.dp),
-            border = BorderStroke(1.dp, ArgonBorder),
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(content = content)
@@ -534,8 +541,7 @@ private fun LanguageSegmentedPill(
 ) {
     Surface(
         color = ArgonSurfaceVariant,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, ArgonBorder)
+        shape = RoundedCornerShape(12.dp)
     ) {
         Row(modifier = Modifier.padding(3.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
             listOf(AppLang.AR to "العربية", AppLang.EN to "EN").forEach { (lang, label) ->
@@ -567,6 +573,7 @@ private fun StepperSettingRow(
     range: IntRange,
     onValueChange: (Int) -> Unit
 ) {
+    val haptics = LocalHapticFeedback.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -587,7 +594,10 @@ private fun StepperSettingRow(
             StepperButton(
                 icon = Icons.Default.Remove,
                 enabled = value > range.first,
-                onClick = { onValueChange((value - 1).coerceIn(range)) }
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onValueChange((value - 1).coerceIn(range))
+                }
             )
             Text(
                 text = value.toString(),
@@ -600,7 +610,10 @@ private fun StepperSettingRow(
             StepperButton(
                 icon = Icons.Default.Add,
                 enabled = value < range.last,
-                onClick = { onValueChange((value + 1).coerceIn(range)) }
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                    onValueChange((value + 1).coerceIn(range))
+                }
             )
         }
     }
@@ -638,7 +651,6 @@ private fun SelectPill(
     Surface(
         color = if (selected) ArgonSurfaceElevated else ArgonSurfaceVariant,
         shape = RoundedCornerShape(10.dp),
-        border = if (selected) null else BorderStroke(1.dp, ArgonBorder),
         modifier = Modifier
             .clip(RoundedCornerShape(10.dp))
             .clickable(onClick = onClick)
@@ -703,8 +715,8 @@ private fun UpdateSectionRow(state: EngineUiState, strings: UiStrings) {
                     text = when {
                         state.updateChecking -> strings.updateChecking
                         state.updateCheckError != null -> state.updateCheckError
-                        state.updateCheckedOnce -> "${strings.updateUpToDate} (v${state.appVersion})"
-                        else -> "${strings.versionLabel}: v${state.appVersion}"
+                        state.updateCheckedOnce -> strings.updateUpToDate
+                        else -> strings.appUpdatesTitle
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = if (state.updateCheckError != null) ArgonError else ArgonTextSecondary,

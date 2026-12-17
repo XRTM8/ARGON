@@ -217,7 +217,8 @@ fun ArgonAppShell(state: EngineUiState, shortcutEvent: Pair<Long, String>? = nul
                         onStartDownload = { url, mediaInfoJson ->
                             EngineHolder.addDownload(url = url, mediaInfoJson = mediaInfoJson)
                             urlInput = ""
-                        }
+                        },
+                        onOpenFlow = { currentTab = ArgonTab.FLOW }
                     )
                     ArgonTab.FLOW -> FlowScreen(state = state, strings = strings)
                     ArgonTab.SETTINGS -> SettingsScreen(state = state, strings = strings)
@@ -283,9 +284,8 @@ private fun CompactHeader(
         }
 
         Surface(
-            color = ArgonSurface,
-            shape = RoundedCornerShape(20.dp),
-            border = BorderStroke(1.dp, ArgonBorder)
+            color = ArgonSurfaceVariant,
+            shape = RoundedCornerShape(20.dp)
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),

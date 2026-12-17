@@ -32,6 +32,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.argon.mobile.ui.UiStrings
@@ -53,6 +55,7 @@ fun BoxScope.FloatingNavBar(
     settingsUpdateBadge: Boolean,
     onSelectTab: (ArgonTab) -> Unit,
 ) {
+    val haptics = LocalHapticFeedback.current
     Box(
         modifier = Modifier
             .align(Alignment.BottomCenter)
@@ -67,19 +70,18 @@ fun BoxScope.FloatingNavBar(
                 )
             )
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp, vertical = 12.dp)
+            .padding(horizontal = 20.dp, vertical = 10.dp)
     ) {
         Surface(
-            color = ArgonSurface.copy(alpha = 0.94f),
-            shape = RoundedCornerShape(28.dp),
-            border = BorderStroke(1.dp, ArgonBorderStrong),
-            shadowElevation = 12.dp,
+            color = ArgonSurface.copy(alpha = 0.96f),
+            shape = RoundedCornerShape(24.dp),
+            shadowElevation = 4.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 6.dp, vertical = 5.dp),
+                    .padding(horizontal = 6.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -87,7 +89,10 @@ fun BoxScope.FloatingNavBar(
                     label = strings.tabDownloads,
                     icon = Icons.Default.Download,
                     selected = currentTab == ArgonTab.DOWNLOADS,
-                    onClick = { onSelectTab(ArgonTab.DOWNLOADS) },
+                    onClick = {
+                        if (currentTab != ArgonTab.DOWNLOADS) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSelectTab(ArgonTab.DOWNLOADS)
+                    },
                     modifier = Modifier.weight(1f)
                 )
                 NavPillItem(
@@ -95,7 +100,10 @@ fun BoxScope.FloatingNavBar(
                     icon = Icons.Default.Share,
                     selected = currentTab == ArgonTab.FLOW,
                     showBadge = flowBadgeCount > 0,
-                    onClick = { onSelectTab(ArgonTab.FLOW) },
+                    onClick = {
+                        if (currentTab != ArgonTab.FLOW) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSelectTab(ArgonTab.FLOW)
+                    },
                     modifier = Modifier.weight(1f)
                 )
                 NavPillItem(
@@ -103,7 +111,10 @@ fun BoxScope.FloatingNavBar(
                     icon = Icons.Default.Settings,
                     selected = currentTab == ArgonTab.SETTINGS,
                     showBadge = settingsUpdateBadge,
-                    onClick = { onSelectTab(ArgonTab.SETTINGS) },
+                    onClick = {
+                        if (currentTab != ArgonTab.SETTINGS) haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onSelectTab(ArgonTab.SETTINGS)
+                    },
                     modifier = Modifier.weight(1f)
                 )
             }

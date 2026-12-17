@@ -84,7 +84,6 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
             Surface(
                 color = ArgonSurface,
                 shape = RoundedCornerShape(20.dp),
-                border = BorderStroke(1.dp, ArgonBorder),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -95,7 +94,7 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "argon-flow/2",
+                            text = strings.flowTitleFriendly,
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                             color = ArgonTextPrimary
@@ -132,7 +131,6 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
                         Surface(
                             color = if (selected) ArgonSurfaceElevated else ArgonSurface,
                             shape = RoundedCornerShape(16.dp),
-                            border = if (selected) null else BorderStroke(1.dp, ArgonBorder),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(16.dp))
                                 .clickable { subTab = tab }

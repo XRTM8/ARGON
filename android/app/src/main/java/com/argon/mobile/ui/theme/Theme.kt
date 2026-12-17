@@ -9,12 +9,12 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-val ArgonBackground = Color(0xFF000000)
-val ArgonSurface = Color(0xFF0E1015)
-val ArgonSurfaceVariant = Color(0xFF171A22)
-val ArgonSurfaceElevated = Color(0xFF232734)
-val ArgonBorder = Color(0x12FFFFFF)
-val ArgonBorderStrong = Color(0x22FFFFFF)
+val ArgonBackground = Color(0xFF090A0D)
+val ArgonSurface = Color(0xFF13151B)
+val ArgonSurfaceVariant = Color(0xFF1B1E27)
+val ArgonSurfaceElevated = Color(0xFF262A36)
+val ArgonBorder = Color(0x0FFFFFFF)
+val ArgonBorderStrong = Color(0x1AFFFFFF)
 val ArgonAccent = Color(0xFFD93866)
 val ArgonOnAccent = Color(0xFFFFFFFF)
 val ArgonPrimary = Color(0xFFF3F4F6)
