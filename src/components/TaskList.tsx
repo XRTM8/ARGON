@@ -1,4 +1,4 @@
-import { memo, useState, useEffect, useMemo, useRef } from 'react';
+import { memo, useState, useEffect, useRef } from 'react';
 import { Search, X, ArrowDownToLine, CheckCircle2, SlidersHorizontal, Copy, Check, CheckSquare } from 'lucide-react';
 import type { DownloadTask } from '../types/downloader';
 import { TaskCard } from './TaskCard';
@@ -49,13 +49,9 @@ export const TaskList = memo(function TaskList({
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [exported, setExported] = useState(false);
 
-  const inMode = useMemo(
-    () =>
-      mode === 'all'
-        ? tasks
-        : tasks.filter((task) => (task.status === 'completed') === (mode === 'finished')),
-    [mode, tasks]
-  );
+  const inMode = mode === 'all'
+    ? tasks
+    : tasks.filter((task) => (task.status === 'completed') === (mode === 'finished'));
   const hasActiveFilter = status !== 'all' || category !== 'all' || queue !== 'all' || sort !== 'newest';
 
   const labels: Record<string, string> = ar
@@ -76,55 +72,49 @@ export const TaskList = memo(function TaskList({
         error: 'Needs attention'
       };
 
-  const filtered = useMemo(
-    () =>
-      inMode
-        .filter(
-          (task) =>
-            (status === 'all' || task.status === status) &&
-            (category === 'all' || task.category === category) &&
-            (queue === 'all' || (task.queueId || 'main') === queue) &&
-            (!query.trim() ||
-              `${task.filename} ${task.originalUrl || task.url}`
-                .toLowerCase()
-                .includes(query.trim().toLowerCase()))
-        )
-        .sort((a, b) => {
-          if (sort === 'name') return a.filename.localeCompare(b.filename, lang);
-          if (sort === 'size') return b.totalBytes - a.totalBytes;
-          if (sort === 'oldest') return a.createdAt - b.createdAt;
+  const filtered = inMode
+    .filter(
+      (task) =>
+        (status === 'all' || task.status === status) &&
+        (category === 'all' || task.category === category) &&
+        (queue === 'all' || (task.queueId || 'main') === queue) &&
+        (!query.trim() ||
+          `${task.filename} ${task.originalUrl || task.url}`.toLowerCase().includes(query.trim().toLowerCase()))
+    )
+    .sort((a, b) => {
+      if (sort === 'name') return a.filename.localeCompare(b.filename, lang);
+      if (sort === 'size') return b.totalBytes - a.totalBytes;
+      if (sort === 'oldest') return a.createdAt - b.createdAt;
 
-          // Default: 'newest'
-          // When in 'all' mode, keep active (non-completed) downloads pinned to top
-          if (mode === 'all') {
-            const aCompleted = a.status === 'completed';
-            const bCompleted = b.status === 'completed';
-            if (aCompleted !== bCompleted) {
-              return aCompleted ? 1 : -1;
-            }
-            if (!aCompleted && !bCompleted) {
-              if (a.status === 'downloading' && b.status !== 'downloading') return -1;
-              if (b.status === 'downloading' && a.status !== 'downloading') return 1;
-              if (a.status === 'queued' && b.status === 'queued') {
-                const pA = a.queuePriority ?? 0;
-                const pB = b.queuePriority ?? 0;
-                if (pA !== pB) return pB - pA;
-                return a.createdAt - b.createdAt;
-              }
-            }
-          }
-
+      // Default: 'newest'
+      // When in 'all' mode, keep active (non-completed) downloads pinned to top
+      if (mode === 'all') {
+        const aCompleted = a.status === 'completed';
+        const bCompleted = b.status === 'completed';
+        if (aCompleted !== bCompleted) {
+          return aCompleted ? 1 : -1;
+        }
+        if (!aCompleted && !bCompleted) {
+          if (a.status === 'downloading' && b.status !== 'downloading') return -1;
+          if (b.status === 'downloading' && a.status !== 'downloading') return 1;
           if (a.status === 'queued' && b.status === 'queued') {
             const pA = a.queuePriority ?? 0;
             const pB = b.queuePriority ?? 0;
             if (pA !== pB) return pB - pA;
             return a.createdAt - b.createdAt;
           }
+        }
+      }
 
-          return b.createdAt - a.createdAt;
-        }),
-    [inMode, status, category, queue, query, sort, lang, mode]
-  );
+      if (a.status === 'queued' && b.status === 'queued') {
+        const pA = a.queuePriority ?? 0;
+        const pB = b.queuePriority ?? 0;
+        if (pA !== pB) return pB - pA;
+        return a.createdAt - b.createdAt;
+      }
+
+      return b.createdAt - a.createdAt;
+    });
 
   const [visibleLimit, setVisibleLimit] = useState(50);
   const sentinelRef = useRef<HTMLDivElement | null>(null);

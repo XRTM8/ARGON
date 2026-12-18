@@ -261,30 +261,30 @@ async fn dl_add_batch(
     queue_id: Option<QueueId>,
 ) -> Result<Vec<DownloadTask>, String> {
     let svc = ensure_downloader(&app).await?;
-    let reqs: Vec<AddTaskRequest> = urls
-        .into_iter()
-        .filter_map(|raw| {
-            let trimmed = raw.trim();
-            if trimmed.is_empty() {
-                None
-            } else {
-                Some(AddTaskRequest {
-                    url: trimmed.to_owned(),
-                    filename: None,
-                    segment_count,
-                    expected_sha256: None,
-                    headers: None,
-                    post_body: None,
-                    method: None,
-                    media_info: None,
-                    queue_id: queue_id.clone(),
-                    mirrors: None,
-                    queue_priority: None,
-                })
-            }
-        })
-        .collect();
-    svc.add_tasks_batch(reqs).await
+    let mut created = Vec::new();
+    for raw in urls {
+        let trimmed = raw.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let task = svc
+            .add_task(AddTaskRequest {
+                url: trimmed.to_owned(),
+                filename: None,
+                segment_count,
+                expected_sha256: None,
+                headers: None,
+                post_body: None,
+                method: None,
+                media_info: None,
+                queue_id: queue_id.clone(),
+                mirrors: None,
+                queue_priority: None,
+            })
+            .await?;
+        created.push(task);
+    }
+    Ok(created)
 }
 
 #[tauri::command]

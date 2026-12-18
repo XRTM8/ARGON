@@ -307,28 +307,21 @@ describe('DownloadManager Rust facade lifecycle', () => {
     expect(manager.getTasks().every((t) => t.totalBytes === 0)).toBe(true);
   });
 
-  it('rejects non-HTTP(S) URLs explicitly without invoking backend transfer', async () => {
+  it('rejects magnets and non-HTTP(S) URLs explicitly without invoking backend transfer', async () => {
     manager = new DownloadManager();
     await vi.waitFor(() => expect(manager?.getRuntimeStatus()).toBe('ready'));
 
-    for (const url of ['file:///secret', 'nonsense']) {
+    for (const url of [
+      'magnet:?xt=urn:btih:da39a3ee5e6b4b0d3255bfef95601890afd80709',
+      'file:///secret',
+      'nonsense'
+    ]) {
       const id = await manager.addTaskAsync(url);
       const t = manager.getTasks().find((item) => item.id === id);
       expect(t?.status).toBe('error');
       expect(t?.errorMessage).toBeTruthy();
     }
     expect(calls('dl_add_task')).toHaveLength(0);
-  });
-
-  it('allows desktop magnet links to invoke backend P2P transfer without Real-Debrid', async () => {
-    manager = new DownloadManager();
-    await vi.waitFor(() => expect(manager?.getRuntimeStatus()).toBe('ready'));
-
-    const magnetUrl = 'magnet:?xt=urn:btih:da39a3ee5e6b4b0d80709da39a3ee5e6b4b0d80709&dn=Ubuntu+ISO';
-    const id = await manager.addTaskAsync(magnetUrl);
-    const t = manager.getTasks().find((item) => item.id === id);
-    expect(t?.status).not.toBe('error');
-    await vi.waitFor(() => expect(calls('dl_add_task')).toHaveLength(1));
   });
 
   it('allows magnet links to invoke backend transfer when Real-Debrid is enabled and configured', async () => {

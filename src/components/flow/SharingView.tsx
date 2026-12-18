@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   Send,
   Smartphone,
@@ -30,34 +30,7 @@ export function SharingView({ lang, onSwitchTab }: { lang: FlowLang; onSwitchTab
   const { snapshot, selectedFiles, selectedPeerId, pending, client } = useFlow();
   const ar = lang === 'ar';
   const [address, setAddress] = useState('');
-  const [selectedAddr, setSelectedAddr] = useState('');
   const [copied, setCopied] = useState(false);
-  const copyTimerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    return () => {
-      if (copyTimerRef.current !== null) {
-        window.clearTimeout(copyTimerRef.current);
-      }
-    };
-  }, []);
-
-  const sortedAddresses = useMemo(() => {
-    const raw = snapshot?.addresses ?? [];
-    const score = (addr: string) => {
-      const host = addr.split(':')[0] || '';
-      if (/^192\.168\./.test(host)) return 0;
-      if (/^10\./.test(host)) return 1;
-      if (/^172\.(1[6-9]|2\d|3[01])\./.test(host)) return 2;
-      if (/^127\./.test(host)) return 4;
-      return 3;
-    };
-    return [...raw].sort((a, b) => score(a) - score(b));
-  }, [snapshot?.addresses]);
-
-  const activeAddress =
-    (selectedAddr && sortedAddresses.includes(selectedAddr) ? selectedAddr : sortedAddresses[0]) ||
-    '127.0.0.1:54127';
 
   const peer = snapshot?.peers.find((p) => p.id === selectedPeerId);
   const enabled = !!snapshot?.enabled;
@@ -119,36 +92,16 @@ export function SharingView({ lang, onSwitchTab }: { lang: FlowLang; onSwitchTab
             <Wifi size={16} className="accent-text" />
             <span style={{ fontWeight: 600 }}>{snapshot.name}</span>
             <span style={{ color: 'var(--argon-subtle)' }}>·</span>
-            {sortedAddresses.length > 1 ? (
-              <select
-                aria-label={ar ? 'عنوان الشبكة المحلية' : 'Local network address'}
-                className="argon-select"
-                value={activeAddress}
-                onChange={(e) => setSelectedAddr(e.target.value)}
-                dir="ltr"
-                style={{ fontSize: 12, paddingBlock: 2 }}
-              >
-                {sortedAddresses.map((addr) => (
-                  <option key={addr} value={addr}>
-                    {addr}
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <code dir="ltr">{activeAddress}</code>
-            )}
+            <code dir="ltr">{snapshot.addresses[0] || '127.0.0.1:54127'}</code>
           </div>
 
           <button
             className="text-button"
             onClick={() => {
-              void writeClipboardText(activeAddress)
+              void writeClipboardText(snapshot.addresses[0] || '')
                 .then(() => setCopied(true))
                 .catch(() => setCopied(false));
-              if (copyTimerRef.current !== null) {
-                window.clearTimeout(copyTimerRef.current);
-              }
-              copyTimerRef.current = window.setTimeout(() => setCopied(false), 1600);
+              setTimeout(() => setCopied(false), 1600);
             }}
           >
             {copied ? <Check size={13} className="status-ok" /> : <Copy size={13} />}

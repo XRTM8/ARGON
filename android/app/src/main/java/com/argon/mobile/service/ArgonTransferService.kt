@@ -197,21 +197,11 @@ class ArgonTransferService : Service() {
                 putExtra(EXTRA_ACTIVE_TRANSFER, activeTransfer)
                 if (progress != null) putExtra(EXTRA_PROGRESS, progress)
             }
-            try {
+            runCatching {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     context.startForegroundService(intent)
                 } else {
                     context.startService(intent)
-                }
-            } catch (e: Exception) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                    e is android.app.ForegroundServiceStartNotAllowedException
-                ) {
-                    android.util.Log.w("ArgonTransferService", "Foreground service start blocked in background; posting notification fallback")
-                    runCatching {
-                        val mgr = context.getSystemService(NotificationManager::class.java)
-                        mgr.notify(NOTIFICATION_ID, createNotification(context, title, text, progress))
-                    }
                 }
             }
         }

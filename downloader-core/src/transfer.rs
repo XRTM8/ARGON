@@ -651,16 +651,10 @@ pub async fn download_segment(
         }
 
         if spec.use_range {
-            let etag_mismatch = if let Some(expected) = spec.validator {
-                response
-                    .headers()
-                    .get(header::ETAG)
-                    .and_then(|v| v.to_str().ok())
-                    .is_some_and(|raw| strong_etag(raw) != Some(expected))
-            } else {
-                false
-            };
-            if spec.resource_url != Some(response.url().as_str()) || etag_mismatch {
+            let response_etag = response.headers().get(header::ETAG);
+            if spec.resource_url != Some(response.url().as_str())
+                || response_etag.is_some_and(|tag| tag.to_str().ok() != spec.validator)
+            {
                 break Err("RANGE_UNSUPPORTED: ranged response changed resource or ETag".into());
             }
             let range = response
