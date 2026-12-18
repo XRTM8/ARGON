@@ -19,6 +19,33 @@ impl DownloaderService {
         Ok(task)
     }
 
+    pub async fn add_tasks_batch(
+        self: &Arc<Self>,
+        reqs: Vec<AddTaskRequest>,
+    ) -> Result<Vec<DownloadTask>, String> {
+        if reqs.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut created = Vec::with_capacity(reqs.len());
+        let mut any_queued = false;
+        {
+            let mut state = self.state.write().await;
+            for req in reqs {
+                let task = Self::insert_task(&mut state, req, false, None)?;
+                if task.status == TaskStatus::Queued {
+                    any_queued = true;
+                }
+                created.push(task);
+            }
+        }
+        self.save_tasks().await?;
+        (self.emit)(DownloadEvent::StateChanged);
+        if any_queued {
+            self.process_queue().await;
+        }
+        Ok(created)
+    }
+
     pub async fn add_browser_download(
         self: &Arc<Self>,
         payload: BrowserDownloadPayload,

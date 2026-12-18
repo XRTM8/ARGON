@@ -130,7 +130,7 @@ data class EngineSettingsUi(
 
 data class EngineUiState(
     val initialized: Boolean = false,
-    val appVersion: String = "3.2.9",
+    val appVersion: String = "3.2.10",
     val lang: AppLang = AppLang.AR,
     val error: String? = null,
     val infoMessage: String? = null,
@@ -189,7 +189,10 @@ object EngineHolder : MobileEventListener {
 
     private val exportedDownloadMap = mutableMapOf<String, ExportedFile>()
     private val exportedFlowMap = mutableMapOf<String, ExportedFile>()
-    private val seenDiscoveredAddrs = mutableSetOf<String>()
+    private val seenDiscoveredAddrs = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val probeSeq = java.util.concurrent.atomic.AtomicLong(0L)
+    private val activeMuxingIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val activeFlowStagingFiles = java.util.concurrent.CopyOnWriteArrayList<String>()
 
     private data class PendingMuxJob(
         val videoTaskId: String,
@@ -486,6 +489,7 @@ object EngineHolder : MobileEventListener {
             _uiState.value = _uiState.value.copy(error = "Engine is still starting")
             return
         }
+        val seq = probeSeq.incrementAndGet()
         _uiState.value = _uiState.value.copy(
             probingMedia = true,
             mediaProbe = null,
@@ -524,12 +528,14 @@ object EngineHolder : MobileEventListener {
                     formats = formats,
                 )
             }.onSuccess { result ->
+                if (seq != probeSeq.get()) return@onSuccess
                 _uiState.value = _uiState.value.copy(
                     probingMedia = false,
                     mediaProbe = result,
                     mediaProbeError = null,
                 )
             }.onFailure { err ->
+                if (seq != probeSeq.get()) return@onFailure
                 Log.w(TAG, "probeMedia failed for $url: ${err.message}")
                 _uiState.value = _uiState.value.copy(
                     probingMedia = false,
@@ -774,13 +780,14 @@ object EngineHolder : MobileEventListener {
                 _uiState.value = _uiState.value.copy(error = "Could not read selected files")
                 return@launch
             }
+            activeFlowStagingFiles.addAll(paths)
             try {
                 eng.flowSendFiles(peerId, paths)
                 _uiState.value = _uiState.value.copy(pendingSharedFiles = emptyList())
             } catch (t: Throwable) {
-                _uiState.value = _uiState.value.copy(error = t.message)
-            } finally {
+                activeFlowStagingFiles.removeAll(paths.toSet())
                 paths.forEach { runCatching { File(it).delete() } }
+                _uiState.value = _uiState.value.copy(error = t.message)
             }
             refreshFlowSnapshot()
         }
@@ -929,32 +936,53 @@ object EngineHolder : MobileEventListener {
                     if (vStatus.equals("completed", ignoreCase = true) &&
                         aStatus.equals("completed", ignoreCase = true)
                     ) {
-                        pendingMuxJobs.remove(videoId)
-                        muxHelperAudioIds.remove(job.audioTaskId)
-                        savePendingMuxJobs()
-                        runCatching {
-                            val vFile = File(eng.completedDownloadPath(job.videoTaskId))
-                            val aFile = File(eng.completedDownloadPath(job.audioTaskId))
-                            val muxDir = File(ctx.cacheDir, "mux_staging").apply { mkdirs() }
-                            val outFile = File(muxDir, job.outputFilename)
-                            MediaMuxerHelper.muxVideoAndAudio(vFile, aFile, outFile).onSuccess { muxed ->
-                                synchronized(exportLock) {
-                                    MediaStoreExporter.exportFile(ctx, muxed, job.outputFilename, customTree)
-                                        .onSuccess { exported ->
-                                            exportedSet.add(job.videoTaskId)
-                                            exportedDownloadMap[job.videoTaskId] = exported
-                                            exportedAny = true
-                                        }
+                        if (!activeMuxingIds.add(videoId)) continue
+                        scope.launch {
+                            try {
+                                val vFile = File(eng.completedDownloadPath(job.videoTaskId))
+                                val aFile = File(eng.completedDownloadPath(job.audioTaskId))
+                                val muxDir = File(ctx.cacheDir, "mux_staging").apply { mkdirs() }
+                                val outFile = File(muxDir, job.outputFilename)
+                                MediaMuxerHelper.muxVideoAndAudio(vFile, aFile, outFile).onSuccess { muxed ->
+                                    var exportedOk = false
+                                    synchronized(exportLock) {
+                                        MediaStoreExporter.exportFile(ctx, muxed, job.outputFilename, customTree)
+                                            .onSuccess { exported ->
+                                                exportedOk = true
+                                                val latestSet = prefs?.getStringSet(KEY_EXPORTED_IDS, emptySet())?.toMutableSet() ?: mutableSetOf()
+                                                latestSet.add(job.videoTaskId)
+                                                exportedDownloadMap[job.videoTaskId] = exported
+                                                prefs?.edit()?.putStringSet(KEY_EXPORTED_IDS, latestSet)?.apply()
+                                                prefs?.let { sp ->
+                                                    saveExportedMap(sp, KEY_EXPORTED_DOWNLOAD_MAP, exportedDownloadMap)
+                                                }
+                                            }
+                                            .onFailure { exportErr ->
+                                                Log.e(TAG, "Mux export failed; keeping muxed file intact: ${exportErr.message}")
+                                                _uiState.value = _uiState.value.copy(error = exportErr.message)
+                                            }
+                                    }
+                                    if (exportedOk) {
+                                        pendingMuxJobs.remove(videoId)
+                                        muxHelperAudioIds.remove(job.audioTaskId)
+                                        savePendingMuxJobs()
+                                        runCatching { muxed.delete() }
+                                        runCatching { vFile.delete() }
+                                        runCatching { aFile.delete() }
+                                        runCatching { eng.removeDownload(job.audioTaskId, true) }
+                                    }
+                                }.onFailure { err ->
+                                    Log.w(TAG, "MediaMuxer failed: ${err.message}")
+                                    pendingMuxJobs.remove(videoId)
+                                    muxHelperAudioIds.remove(job.audioTaskId)
+                                    savePendingMuxJobs()
+                                    runCatching { outFile.delete() }
+                                    runCatching { aFile.delete() }
+                                    runCatching { eng.removeDownload(job.audioTaskId, true) }
                                 }
-                                runCatching { muxed.delete() }
-                                runCatching { vFile.delete() }
-                                runCatching { aFile.delete() }
-                                runCatching { eng.removeDownload(job.audioTaskId, true) }
-                            }.onFailure { err ->
-                                Log.w(TAG, "MediaMuxer failed, cleaning up helper audio: ${err.message}")
-                                runCatching { outFile.delete() }
-                                runCatching { aFile.delete() }
-                                runCatching { eng.removeDownload(job.audioTaskId, true) }
+                            } finally {
+                                activeMuxingIds.remove(videoId)
+                                refreshDownloaderSnapshot()
                             }
                         }
                     } else if (vStatus.equals("error", ignoreCase = true) || aStatus.equals("error", ignoreCase = true)) {
@@ -1193,14 +1221,19 @@ object EngineHolder : MobileEventListener {
 
     private fun syncForegroundService() {
         val ctx = appContext ?: return
-        val eng = engine ?: return
+        if (engine == null) return
         val state = _uiState.value
         val activeDownloads = state.downloads.filter {
             it.status.equals("Downloading", ignoreCase = true)
         }
-        val hasActiveDownloads = eng.hasActiveDownloads()
+        val hasActiveDownloads = activeDownloads.isNotEmpty()
         val hasActiveFlowTransfer = state.flowTransfers.any {
             it.status == "active" || it.status == "pending"
+        }
+        if (!hasActiveFlowTransfer && activeFlowStagingFiles.isNotEmpty()) {
+            val toDelete = activeFlowStagingFiles.toList()
+            activeFlowStagingFiles.clear()
+            toDelete.forEach { runCatching { File(it).delete() } }
         }
 
         if (hasActiveDownloads || state.flowEnabled || hasActiveFlowTransfer) {

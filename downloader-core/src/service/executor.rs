@@ -94,6 +94,7 @@ impl DownloaderService {
                     .unwrap_or_else(|| self.config.default_download_dir.clone());
                 self.allow_root(out_dir.clone()).await;
                 let session = self.torrent_manager.session().await?;
+                self.telemetry.init_task(&task_id, 0, &[(0, 0)]);
                 let svc_ref = self.clone();
                 let tid = task_id.clone();
                 let (name, saved_path, total) = session
@@ -103,6 +104,9 @@ impl DownloaderService {
                         cancel_flag.clone(),
                         cancel_rx.clone(),
                         move |downloaded, total, speed_bps| {
+                            svc_ref
+                                .telemetry
+                                .record_segment_progress(&tid, 0, downloaded, total);
                             if let Ok(mut st) = svc_ref.state.try_write() {
                                 if let Some(t) = st.tasks.get_mut(&tid) {
                                     t.downloaded_bytes = downloaded;

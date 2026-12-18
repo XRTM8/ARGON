@@ -119,7 +119,7 @@ fun DownloadsScreen(
 
     fun refreshClipboardCandidate() {
         val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-        val clip = cm.primaryClip?.getItemAt(0)?.text?.toString()?.trim()
+        val clip = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()?.trim()
         clipboardCandidate = clip?.takeIf {
             it.startsWith("http://") || it.startsWith("https://") || it.startsWith("magnet:?")
         }
@@ -284,7 +284,7 @@ fun DownloadsScreen(
                             label = strings.paste,
                             onClick = {
                                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                val clip = cm.primaryClip?.getItemAt(0)?.text?.toString()?.trim()
+                                val clip = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()?.trim()
                                 if (!clip.isNullOrBlank()) {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     onUrlChange(clip)
@@ -646,7 +646,7 @@ fun DownloadsScreen(
                                 title = strings.paste,
                                 onClick = {
                                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    val clip = cm.primaryClip?.getItemAt(0)?.text?.toString()?.trim()
+                                    val clip = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()?.trim()
                                     if (!clip.isNullOrBlank()) {
                                         haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                         onUrlChange(clip)

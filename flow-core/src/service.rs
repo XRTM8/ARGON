@@ -1351,14 +1351,26 @@ impl FlowService {
                     let trusted_name = state.trusted.get(&beacon.id).map(|t| t.name.clone());
                     let trusted = trusted_name.is_some();
                     let next_addr = SocketAddr::new(source.ip(), beacon.port).to_string();
+                    let mut peer_changed = false;
                     if let Some(existing) = state.peers.get_mut(&beacon.id) {
                         // Do not allow an unauthenticated UDP beacon to overwrite a trusted peer's
                         // verified name or hijack an already-online trusted peer's address.
                         if !trusted {
-                            existing.name = safe_name(&beacon.name);
+                            let clean_name = safe_name(&beacon.name);
+                            if existing.name != clean_name {
+                                existing.name = clean_name;
+                                peer_changed = true;
+                            }
+                            if existing.address != next_addr {
+                                existing.address = next_addr;
+                                peer_changed = true;
+                            }
+                        } else if !existing.online && existing.address != next_addr {
                             existing.address = next_addr;
-                        } else if !existing.online {
-                            existing.address = next_addr;
+                            peer_changed = true;
+                        }
+                        if existing.trusted != trusted || !existing.online {
+                            peer_changed = true;
                         }
                         existing.trusted = trusted;
                         existing.online = true;
@@ -1375,8 +1387,12 @@ impl FlowService {
                                 last_seen: now(),
                             },
                         );
+                        peer_changed = true;
                     }
-                    drop(state);self.changed();
+                    drop(state);
+                    if peer_changed {
+                        self.changed();
+                    }
                 }
             }
         }

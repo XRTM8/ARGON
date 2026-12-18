@@ -121,7 +121,7 @@ export function App() {
     return downloadManager.subscribe(() => {
       const nextTasks = downloadManager.getTasks();
       const sig = computeSig(nextTasks);
-      if (!inTauri || inspectedIdRef.current !== null || sig !== lastStructSigRef.current) {
+      if (!inTauri || sig !== lastStructSigRef.current) {
         lastStructSigRef.current = sig;
         setTasks([...nextTasks]);
       }
@@ -132,12 +132,6 @@ export function App() {
       setTheme((prev) => (prev !== nextTheme ? nextTheme : prev));
     });
   }, []);
-
-  useEffect(() => {
-    if (inspectedId) {
-      setTasks([...downloadManager.getTasks()]);
-    }
-  }, [inspectedId]);
 
   useAppEvents({
     activeView,

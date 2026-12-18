@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   X,
   FolderOpen,
@@ -26,16 +26,33 @@ interface Props {
   onClose: () => void;
 }
 
-export function TaskInspector({ task, lang, onClose }: Props) {
+export function TaskInspector({ task: taskProp, lang, onClose }: Props) {
   const ar = lang === 'ar';
   const android = isAndroidRuntime();
+  const [liveTask, setLiveTask] = useState<DownloadTask>(taskProp);
   const [copied, setCopied] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [actionError, setActionError] = useState('');
   const [replacementUrl, setReplacementUrl] = useState('');
+  const [customSpeedKbps, setCustomSpeedKbps] = useState('');
   const [zipEntries, setZipEntries] = useState<RemoteZipEntry[] | null>(null);
   const [zipLoading, setZipLoading] = useState(false);
   const [zipStatus, setZipStatus] = useState('');
+
+  useEffect(() => {
+    setLiveTask(taskProp);
+  }, [taskProp]);
+
+  useEffect(() => {
+    return downloadManager.subscribe(() => {
+      const updated = downloadManager.getTasks().find((t) => t.id === taskProp.id);
+      if (updated) {
+        setLiveTask({ ...updated });
+      }
+    });
+  }, [taskProp.id]);
+
+  const task = liveTask;
 
   const known = task.totalBytes > 0;
   const completed = task.status === 'completed';
@@ -72,7 +89,7 @@ export function TaskInspector({ task, lang, onClose }: Props) {
           <span dir="ltr">{task.chunks.length} conn</span>
         </div>
         <div className="segment-matrix">
-          {task.chunks.slice(0, 16).map((chunk) => {
+          {task.chunks.map((chunk) => {
             const span = Math.max(1, chunk.endByte - chunk.startByte + 1);
             const segPct = chunk.status === 'completed' ? 100 : Math.min(100, Math.round((chunk.downloaded / span) * 100));
             return (
@@ -112,15 +129,54 @@ export function TaskInspector({ task, lang, onClose }: Props) {
           <select
             id={`ins-spd-${task.id}`}
             className="argon-select"
-            value={task.speedLimitBytesPerSec || 0}
-            onChange={(e) => void downloadManager.setTaskSpeedLimit(task.id, Number(e.target.value))}
+            value={
+              [0, 512 * 1024, 1024 * 1024, 2 * 1024 * 1024, 5 * 1024 * 1024].includes(
+                task.speedLimitBytesPerSec || 0
+              )
+                ? task.speedLimitBytesPerSec || 0
+                : -1
+            }
+            onChange={(e) => {
+              const val = Number(e.target.value);
+              if (val >= 0) {
+                void downloadManager.setTaskSpeedLimit(task.id, val);
+              }
+            }}
           >
             <option value={0}>{ar ? 'غير محدود' : 'Unlimited'}</option>
             <option value={512 * 1024}>512 KB/s</option>
             <option value={1024 * 1024}>1 MB/s</option>
             <option value={2 * 1024 * 1024}>2 MB/s</option>
             <option value={5 * 1024 * 1024}>5 MB/s</option>
+            {![0, 512 * 1024, 1024 * 1024, 2 * 1024 * 1024, 5 * 1024 * 1024].includes(
+              task.speedLimitBytesPerSec || 0
+            ) && (
+              <option value={-1}>
+                {Math.round((task.speedLimitBytesPerSec || 0) / 1024)} KB/s
+              </option>
+            )}
           </select>
+          <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+            <input
+              type="number"
+              min={0}
+              placeholder={ar ? 'مخصص KB/s' : 'Custom KB/s'}
+              value={customSpeedKbps}
+              onChange={(e) => setCustomSpeedKbps(e.target.value)}
+              style={{ width: '100%', fontSize: 11.5 }}
+            />
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => {
+                const kbps = Math.max(0, Math.floor(Number(customSpeedKbps) || 0));
+                void downloadManager.setTaskSpeedLimit(task.id, kbps * 1024);
+                setCustomSpeedKbps('');
+              }}
+            >
+              {ar ? 'تطبيق' : 'Set'}
+            </button>
+          </div>
         </div>
       </div>
 
