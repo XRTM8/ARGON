@@ -9,7 +9,7 @@ import { ArgonMark } from './ArgonMark';
 import type { DownloadStats } from '../types/downloader';
 
 export type MainViewTab = 'downloads' | 'sharing' | 'clipboard' | 'history' | 'browser' | 'settings';
-export const CURRENT_VERSION = '3.3.0';
+export const CURRENT_VERSION = '3.3.1';
 
 interface Props {
   lang: 'ar' | 'en';

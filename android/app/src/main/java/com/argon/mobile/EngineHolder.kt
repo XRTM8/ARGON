@@ -130,7 +130,7 @@ data class EngineSettingsUi(
 
 data class EngineUiState(
     val initialized: Boolean = false,
-    val appVersion: String = "3.3.0",
+    val appVersion: String = "3.3.1",
     val lang: AppLang = AppLang.AR,
     val error: String? = null,
     val infoMessage: String? = null,

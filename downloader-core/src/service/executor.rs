@@ -2,7 +2,7 @@ use super::{DownloaderService, MediaDownloadUpdate};
 use crate::{
     disk::{self, CoalescedDiskWriter},
     model::*,
-    resolver::{calculate_segments, recommended_segment_count, detect_category, detect_platform, is_stream_manifest, same_resource_url},
+    resolver::{calculate_segments, detect_category, detect_platform, is_stream_manifest, same_resource_url},
     transfer::{
         download_segment, is_retryable_network_error, probe_resource, range_resource_key,
         strong_etag, verify_destination_size, SegmentOutcome, SegmentTransfer,
@@ -419,7 +419,7 @@ impl DownloaderService {
                 if is_youtube_cdn {
                     1
                 } else {
-                    recommended_segment_count(probe_len, task.requested_segments.min(host_cap.max(1) as u32))
+                    task.requested_segments.min(host_cap.max(1) as u32)
                 }
             } else {
                 1
