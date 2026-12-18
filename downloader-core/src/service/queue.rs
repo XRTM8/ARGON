@@ -193,32 +193,22 @@ impl DownloaderService {
                 let mut state = self.state.write().await;
                 let now_inst = Instant::now();
                 let settings = state.settings.clone();
+                let has_ready_retry = state.tasks.values().any(|t| {
+                    t.status == TaskStatus::Queued
+                        && state
+                            .retry_deadlines
+                            .get(&t.id)
+                            .is_none_or(|d| *d <= now_inst)
+                });
                 let in_night_window = is_within_night_window(
                     settings.night_scheduler_start_hour,
                     settings.night_scheduler_end_hour,
                 );
-                let active_count = state
-                    .tasks
-                    .values()
-                    .filter(|t| t.status == TaskStatus::Downloading)
-                    .count();
-                let has_eligible_queued = state.tasks.values().any(|t| {
-                    if t.status != TaskStatus::Queued {
-                        return false;
-                    }
-                    let retry_ready = state
-                        .retry_deadlines
-                        .get(&t.id)
-                        .is_none_or(|d| *d <= now_inst);
-                    if !retry_ready {
-                        return false;
-                    }
-                    let forced = state.force_start_ids.contains(&t.id);
-                    forced
-                        || in_night_window
-                        || (!settings.night_scheduler_enabled && t.queue_id != QueueId::Night)
-                });
-                if has_eligible_queued && active_count < settings.max_concurrent_downloads {
+                let has_queued = state.tasks.values().any(|t| t.status == TaskStatus::Queued);
+                if has_queued
+                    && (!settings.night_scheduler_enabled || in_night_window)
+                    && (has_ready_retry || state.tasks.values().filter(|t| t.status == TaskStatus::Downloading).count() < settings.max_concurrent_downloads)
+                {
                     needs_queue = true;
                 }
 

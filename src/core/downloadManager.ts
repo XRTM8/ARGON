@@ -462,7 +462,7 @@ export class DownloadManager {
     customHeaders?: Record<string, string>,
     torrentMeta?: TorrentMetadata,
     mediaInfo?: MediaMetadata,
-    deferStart = false,
+    _deferStart = false,
     queueId: QueueId = 'main',
     mirrors?: string[]
   ): string {
@@ -478,8 +478,8 @@ export class DownloadManager {
 
     let localError: string | undefined;
     if (meta || isMagnet) {
-      if (isAndroidRuntime() && (!this.settings.debridEnabled || !this.settings.debridApiKey?.trim())) {
-        localError = 'تنزيل روابط التورنت وMagnet على Android يتطلب تفعيل خدمة Real-Debrid في الإعدادات، أو استخدام رابط HTTP/HTTPS مباشر.';
+      if (!this.settings.debridEnabled || !this.settings.debridApiKey?.trim()) {
+        localError = 'تنزيل روابط التورنت وMagnet يتطلب تفعيل خدمة Real-Debrid في الإعدادات، أو استخدام رابط HTTP/HTTPS مباشر.';
       } else if (!isTauri()) {
         localError = 'التنزيل يتطلب تطبيق ARGON لسطح المكتب؛ هذه نافذة معاينة فقط.';
       }
@@ -573,9 +573,6 @@ export class DownloadManager {
         if (this.destroyed) return;
         this.tasks.delete(tempId);
         this.tasks.set(created.id, created);
-        if (deferStart && (created.status === 'queued' || created.status === 'downloading')) {
-          await this.pauseTask(created.id);
-        }
         this.notify(true);
         await this.refreshFromNative();
       })

@@ -6,13 +6,6 @@ import android.net.nsd.NsdServiceInfo
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.util.Log
-import kotlinx.coroutines.CompletableDeferred
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.channels.Channel
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import java.net.Inet4Address
 
 class NsdDiscoveryHelper(
@@ -27,18 +20,7 @@ class NsdDiscoveryHelper(
 
     private var registrationListener: NsdManager.RegistrationListener? = null
     private var discoveryListener: NsdManager.DiscoveryListener? = null
-    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val resolveQueue = Channel<NsdServiceInfo>(Channel.UNLIMITED)
     private var active = false
-
-    init {
-        scope.launch {
-            for (service in resolveQueue) {
-                if (!active) continue
-                resolvePeerSequential(service)
-            }
-        }
-    }
 
     fun start(port: Int = FLOW_PORT) {
         if (active) return
@@ -112,13 +94,9 @@ class NsdDiscoveryHelper(
                 resolvePeer(service)
             }
 
-            override fun onServiceLost(service: NsdServiceInfo) {
-                Log.d(TAG, "NSD peer lost: ${service.serviceName}")
-            }
+            override fun onServiceLost(service: NsdServiceInfo) {}
             override fun onDiscoveryStopped(serviceType: String) {}
-            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
-                Log.w(TAG, "NSD start discovery failed: $errorCode")
-            }
+            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {}
             override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) {}
         }
         discoveryListener = listener
@@ -127,41 +105,25 @@ class NsdDiscoveryHelper(
         }
     }
 
-    private fun resolvePeer(service: NsdServiceInfo) {
-        resolveQueue.trySend(service)
-    }
-
     @Suppress("DEPRECATION")
-    private suspend fun resolvePeerSequential(service: NsdServiceInfo) {
-        val done = CompletableDeferred<Unit>()
+    private fun resolvePeer(service: NsdServiceInfo) {
         runCatching {
             nsdManager.resolveService(service, object : NsdManager.ResolveListener {
-                override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {
-                    Log.d(TAG, "NSD resolve failed (${serviceInfo.serviceName}): $errorCode")
-                    done.complete(Unit)
-                }
-
+                override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) {}
                 override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
-                    try {
-                        val host = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                            serviceInfo.hostAddresses.firstOrNull { it is Inet4Address }?.hostAddress
-                                ?: serviceInfo.hostAddresses.firstOrNull()?.hostAddress
-                        } else {
-                            serviceInfo.host?.hostAddress
-                        }
-                        val port = serviceInfo.port
-                        if (host != null && port > 0) {
-                            onPeerDiscovered("$host:$port")
-                        }
-                    } finally {
-                        done.complete(Unit)
+                    val host = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                        serviceInfo.hostAddresses.firstOrNull { it is Inet4Address }?.hostAddress
+                            ?: serviceInfo.hostAddresses.firstOrNull()?.hostAddress
+                    } else {
+                        serviceInfo.host?.hostAddress
+                    } ?: return
+                    val port = serviceInfo.port
+                    if (port > 0) {
+                        onPeerDiscovered("$host:$port")
                     }
                 }
             })
-        }.onFailure {
-            done.complete(Unit)
         }
-        withTimeoutOrNull(4_000L) { done.await() }
     }
 
     companion object {

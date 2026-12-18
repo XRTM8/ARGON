@@ -163,12 +163,6 @@ impl DownloaderService {
         let throttle = ThrottleController::default();
         throttle.set_global_limit(settings.global_speed_limit_bytes);
 
-        let host_limits_path = config.state_dir.join("host_limits.json");
-        let host_limits = Arc::new(crate::host_limits::HostLimits::default());
-        if let Ok(Some(records)) = load_json_opt::<Vec<crate::host_limits::HostLimitRecord>>(&host_limits_path) {
-            host_limits.import_limits(records);
-        }
-
         #[allow(unused_variables)]
         let torrent_dir = config.state_dir.join("torrents");
         #[allow(unused_variables)]
@@ -190,7 +184,7 @@ impl DownloaderService {
             telemetry: TelemetryTracker::default(),
             throttle,
             memory_budget: Arc::new(tokio::sync::Semaphore::new(64 * 1024 * 1024)),
-            host_limits,
+            host_limits: Arc::new(crate::host_limits::HostLimits::default()),
             #[cfg(not(target_os = "android"))]
             torrent_manager: Arc::new(crate::torrent_local::SharedTorrentManager::new(
                 torrent_dir,
@@ -909,10 +903,6 @@ impl DownloaderService {
             self.cancel_run(&id).await;
         }
         let _ = self.save_tasks().await;
-        let limits = self.host_limits.export_limits();
-        if let Ok(bytes) = serde_json::to_vec(&limits) {
-            let _ = disk::save_json_atomic(self.config.state_dir.join("host_limits.json"), bytes).await;
-        }
     }
 }
 
