@@ -221,6 +221,20 @@ fun DownloadsScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    text = strings.tabDownloads,
+                    style = MaterialTheme.typography.titleLarge,
+                    color = ArgonTextPrimary
+                )
+                Text(
+                    text = strings.subtitleDownloads,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ArgonTextSecondary
+                )
+            }
+        }
+        item {
             Surface(
                 color = Color.Transparent,
                 shape = RoundedCornerShape(18.dp),

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   AlertCircle,
   X,
@@ -10,12 +10,11 @@ import {
 import { Header, type MainViewTab } from './components/Header';
 import { Topbar } from './components/Topbar';
 import { QuickAddBar } from './components/QuickAddBar';
+import { DownloadsOverview } from './components/DownloadsOverview';
 import { TaskList } from './components/TaskList';
 import { TaskInspector } from './components/TaskInspector';
 import { CommandPalette } from './components/CommandPalette';
-import { SettingsView, type SettingsTab } from './components/SettingsView';
-import { BrowserView } from './components/BrowserView';
-import { HistoryView } from './components/HistoryView';
+import type { SettingsTab } from './components/SettingsView';
 import { MiniWidget } from './components/MiniWidget';
 import { SharingView, ClipboardView, FlowDialogs, SendDownloadDialog } from './components/FlowPanels';
 import { downloadManager } from './core/downloadManager';
@@ -25,6 +24,10 @@ import { useAppEvents } from './core/useAppEvents';
 import { syncSystemBarTheme } from './core/safeArea';
 import type { DownloadTask, MediaMetadata, QueueId } from './types/downloader';
 import type { TorrentMetadata } from './core/torrent';
+
+const SettingsView = lazy(() => import('./components/SettingsView').then((m) => ({ default: m.SettingsView })));
+const BrowserView = lazy(() => import('./components/BrowserView').then((m) => ({ default: m.BrowserView })));
+const HistoryView = lazy(() => import('./components/HistoryView').then((m) => ({ default: m.HistoryView })));
 
 export function App() {
   const [lang, setLang] = useState<'ar' | 'en'>(() => {
@@ -260,6 +263,7 @@ export function App() {
         <main className="argon-main" id="main-content">
           {activeView === 'downloads' && (
             <>
+              <DownloadsOverview lang={lang} stats={stats} />
               {runtime !== 'ready' && (
                 <div className="runtime-notice" role="status">
                   <AlertCircle size={16} />
@@ -357,9 +361,11 @@ export function App() {
 
           {activeView === 'sharing' && <SharingView lang={lang} onSwitchTab={setActiveView} />}
           {activeView === 'clipboard' && <ClipboardView lang={lang} onDownload={(url) => add(url)} onSwitchTab={setActiveView} />}
-          {activeView === 'history' && <HistoryView lang={lang} tasks={tasks} />}
-          {activeView === 'browser' && <BrowserView lang={lang} />}
-          {activeView === 'settings' && <SettingsView lang={lang} requestedTab={settingsTabRequest} />}
+          <Suspense fallback={<div className="view-loading" role="status">{ar ? 'جارٍ تحميل الصفحة…' : 'Loading page…'}</div>}>
+            {activeView === 'history' && <HistoryView lang={lang} tasks={tasks} />}
+            {activeView === 'browser' && <BrowserView lang={lang} />}
+            {activeView === 'settings' && <SettingsView lang={lang} requestedTab={settingsTabRequest} />}
+          </Suspense>
         </main>
       </div>
 

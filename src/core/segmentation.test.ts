@@ -132,7 +132,7 @@ describe('segmentation utility', () => {
     expect(recommendSegmentCount(5 * 1024 * 1024, 16)).toBe(4);
     expect(recommendSegmentCount(25 * 1024 * 1024, 16)).toBe(8);
     expect(recommendSegmentCount(100 * 1024 * 1024, 16)).toBe(16);
-    expect(recommendSegmentCount(100 * 1024 * 1024, 4)).toBe(8);
+    expect(recommendSegmentCount(100 * 1024 * 1024, 4)).toBe(4);
     expect(recommendSegmentCount(500 * 1024 * 1024, 32)).toBe(32);
   });
 });

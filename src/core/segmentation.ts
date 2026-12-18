@@ -40,7 +40,7 @@ export function recommendSegmentCount(totalBytes: number, preferred: number = 8)
   if (totalBytes < 1024 * 1024) return 1;
   if (totalBytes < 10 * 1024 * 1024) return Math.min(clampPref, 4);
   if (totalBytes < 50 * 1024 * 1024) return Math.min(clampPref, 8);
-  return Math.max(8, Math.min(32, clampPref));
+  return clampPref;
 }
 
 /**

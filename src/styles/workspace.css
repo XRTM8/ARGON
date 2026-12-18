@@ -1,0 +1,82 @@
+.downloads-overview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-block: 8px 24px;
+}
+.overview-eyebrow {
+  display: block;
+  color: var(--argon-accent-hover);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .14em;
+}
+.downloads-overview-heading h1 {
+  margin: 4px 0;
+  color: var(--argon-bright);
+  font-size: clamp(26px, 3vw, 36px);
+  line-height: 1.25;
+  font-weight: 750;
+}
+.downloads-overview-heading p {
+  margin: 0;
+  color: var(--argon-muted);
+  font-size: 14px;
+  line-height: 1.5;
+}
+.overview-metrics { display: flex; gap: 8px; }
+.overview-metric {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 108px;
+  padding: 12px;
+  border: 1px solid var(--argon-border);
+  border-radius: 14px;
+  background: var(--argon-panel);
+}
+.overview-icon {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  background: var(--argon-control-bg);
+  color: var(--argon-muted);
+  flex-shrink: 0;
+}
+.overview-metric.is-active .overview-icon { color: var(--argon-accent-hover); background: var(--argon-accent-soft); }
+.overview-metric.is-completed .overview-icon { color: var(--argon-telemetry); background: var(--argon-telemetry-soft); }
+.overview-metric strong, .overview-metric div > span { display: block; }
+.overview-metric strong { color: var(--argon-bright); font-size: 19px; line-height: 1.2; font-variant-numeric: tabular-nums; }
+.overview-metric div > span { color: var(--argon-muted); font-size: 11px; white-space: nowrap; }
+.quick-add { padding: 18px; }
+.quick-add-heading { margin-bottom: 12px; }
+.quick-add-heading label { font-size: 16px; }
+.quick-add-row > .primary { min-height: 44px; }
+.url-field textarea, .url-field input { min-height: 44px; }
+.download-toolbar { margin-top: 24px; }
+.view-loading { padding: 24px; color: var(--argon-muted); }
+:where(button, input, textarea, select, a):focus-visible {
+  outline: 2px solid var(--argon-accent-hover);
+  outline-offset: 3px;
+}
+@media (max-width: 1100px) {
+  .downloads-overview { flex-wrap: wrap; gap: 14px; }
+}
+@media (max-width: 760px) {
+  .downloads-overview { margin-block: 2px 14px; display: block; }
+  .overview-eyebrow, .downloads-overview-heading p { display: none; }
+  .downloads-overview-heading h1 { font-size: 24px; margin: 0 0 10px; }
+  .overview-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .overview-metric { min-width: 0; padding: 9px 8px; gap: 6px; border-radius: 12px; }
+  .overview-icon { width: 26px; height: 26px; border-radius: 8px; }
+  .overview-metric strong { font-size: 16px; }
+  .overview-metric div > span { font-size: 10px; white-space: normal; }
+  .quick-add { padding: 12px; }
+  .row-actions .icon-button { min-width: 44px; min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}

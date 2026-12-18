@@ -216,7 +216,7 @@ use tokio::{
     #[tokio::test]
     async fn segmented_download_persists_verifies_sha256_and_survives_restart() {
         let root = TempDir::new();
-        let data: Vec<u8> = (0..(128 * 1024)).map(|i| (i % 251) as u8).collect();
+        let data: Vec<u8> = (0..(2 * 1024 * 1024)).map(|i| (i % 251) as u8).collect();
         let expected_hash = format!("{:x}", Sha256::digest(&data));
         let payload = data.clone();
 
@@ -264,6 +264,7 @@ use tokio::{
         let done = wait_settled(&svc, &task.id).await;
         assert_eq!(done.status, TaskStatus::Completed, "{:?}", done.error_message);
         assert_eq!(done.downloaded_bytes, data.len() as u64);
+        assert!(done.chunks.len() > 1, "expected multiple segments");
         assert!(svc.completed_download_path(&task.id).await.unwrap().is_file());
         let verified = svc.verify_task_hash(&task.id).await.unwrap().unwrap();
         assert_eq!(verified, expected_hash);

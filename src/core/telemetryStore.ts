@@ -67,6 +67,7 @@ export interface TaskDomBinding {
 class ZeroGcTelemetryStore {
   private bindings = new Map<string, TaskDomBinding>();
   private nativeToTask = new Map<string, { taskId: string; h1: number; h2: number }>();
+  private hashBuckets = new Map<number, Set<{ taskId: string; h1: number; h2: number }>>();
   private taskToNative = new Map<string, string>();
   private rafId: number | null = null;
   private lastPollAt = 0;
@@ -75,13 +76,23 @@ class ZeroGcTelemetryStore {
   public bindNativeRun(taskId: string, nativeId: string | null) {
     const prev = this.taskToNative.get(taskId);
     if (prev) {
+      const entry = this.nativeToTask.get(prev);
+      if (entry) {
+        const bucket = this.hashBuckets.get(entry.h1);
+        bucket?.delete(entry);
+        if (bucket?.size === 0) this.hashBuckets.delete(entry.h1);
+      }
       this.nativeToTask.delete(prev);
       this.taskToNative.delete(taskId);
     }
     if (nativeId) {
       const [h1, h2] = dualHashId(nativeId);
       this.taskToNative.set(taskId, nativeId);
-      this.nativeToTask.set(nativeId, { taskId, h1, h2 });
+      const entry = { taskId, h1, h2 };
+      this.nativeToTask.set(nativeId, entry);
+      let bucket = this.hashBuckets.get(h1);
+      if (!bucket) this.hashBuckets.set(h1, bucket = new Set());
+      bucket.add(entry);
       this.ensureLoop();
     } else if (this.nativeToTask.size === 0) {
       this.stopLoop();
@@ -144,7 +155,8 @@ class ZeroGcTelemetryStore {
         this.rafId = requestAnimationFrame(step);
         return;
       }
-      if (now - this.lastPollAt >= 33 && !this.pollingInFlight) {
+      // Progress text remains readable at 10 updates per second without polling every frame.
+      if (now - this.lastPollAt >= 100 && !this.pollingInFlight) {
         this.lastPollAt = now;
         this.pollingInFlight = true;
         void import('@tauri-apps/api/core')
@@ -152,8 +164,10 @@ class ZeroGcTelemetryStore {
           .then((buffer) => {
             if (buffer instanceof ArrayBuffer) {
               parseBinaryTelemetryFrame(buffer, (h1, h2, downloaded, total, speedBps) => {
-                for (const entry of this.nativeToTask.values()) {
-                  if (entry.h1 === h1 && entry.h2 === h2) {
+                const bucket = this.hashBuckets.get(h1);
+                if (!bucket) return;
+                for (const entry of bucket) {
+                  if (entry.h2 === h2) {
                     this.applyTaskMetrics(entry.taskId, downloaded, total, speedBps);
                     break;
                   }
