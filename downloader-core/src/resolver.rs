@@ -538,7 +538,7 @@ pub fn recommended_segment_count(total_bytes: u64, preferred: u32) -> u32 {
     } else if total_bytes < 50 * 1024 * 1024 {
         preferred.min(8)
     } else {
-        preferred.max(8).min(32)
+        preferred
     }
 }
 
@@ -641,7 +641,7 @@ mod tests {
         assert_eq!(recommended_segment_count(5 * 1024 * 1024, 16), 4);
         assert_eq!(recommended_segment_count(25 * 1024 * 1024, 16), 8);
         assert_eq!(recommended_segment_count(100 * 1024 * 1024, 16), 16);
-        assert_eq!(recommended_segment_count(100 * 1024 * 1024, 4), 8);
+        assert_eq!(recommended_segment_count(100 * 1024 * 1024, 4), 4);
         assert_eq!(recommended_segment_count(500 * 1024 * 1024, 32), 32);
     }
 }
