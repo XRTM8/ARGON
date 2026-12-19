@@ -136,36 +136,54 @@ pub async fn download_hls_stream(
     let total_segs = segments.len() as u64;
     let mut total_bytes: u64 = 0;
 
-    for (idx, seg_url) in segments.iter().enumerate() {
-        if cancel_flag.load(Ordering::Acquire) {
-            let _ = tokio::fs::remove_file(dest_path).await;
-            return Err("CANCELLED".into());
+    let result: Result<u64, String> = async {
+        for (idx, seg_url) in segments.iter().enumerate() {
+            if cancel_flag.load(Ordering::Acquire) {
+                return Err("CANCELLED".into());
+            }
+            let mut last_err = None;
+            let mut seg_bytes = None;
+            for attempt in 0..2 {
+                match client.get(seg_url).headers(header_map.clone()).send().await {
+                    Ok(resp) => match resp.error_for_status() {
+                        Ok(ok_resp) => match ok_resp.bytes().await {
+                            Ok(b) => {
+                                seg_bytes = Some(b);
+                                break;
+                            }
+                            Err(e) => last_err = Some(format!("تعذر قراءة مقطع البث #{}: {e}", idx + 1)),
+                        },
+                        Err(e) => last_err = Some(format!("خطأ في مقطع البث #{}: {e}", idx + 1)),
+                    },
+                    Err(e) => last_err = Some(format!("فشل تنزيل مقطع البث #{}: {e}", idx + 1)),
+                }
+                if attempt == 0 && !cancel_flag.load(Ordering::Acquire) {
+                    tokio::time::sleep(std::time::Duration::from_millis(250)).await;
+                }
+            }
+            let bytes = seg_bytes.ok_or_else(|| last_err.unwrap_or_else(|| "HLS segment failed".into()))?;
+
+            file.write_all(&bytes)
+                .await
+                .map_err(|e| format!("فشل كتابة مقطع البث: {e}"))?;
+            total_bytes += bytes.len() as u64;
+            let avg_seg_size = total_bytes / ((idx as u64) + 1);
+            let est_total = avg_seg_size.saturating_mul(total_segs).max(total_bytes);
+            on_progress(total_bytes, est_total);
         }
-        let bytes = client
-            .get(seg_url)
-            .headers(header_map.clone())
-            .send()
-            .await
-            .map_err(|e| format!("فشل تنزيل مقطع البث #{}: {e}", idx + 1))?
-            .error_for_status()
-            .map_err(|e| format!("خطأ في مقطع البث #{}: {e}", idx + 1))?
-            .bytes()
-            .await
-            .map_err(|e| format!("تعذر قراءة مقطع البث #{}: {e}", idx + 1))?;
 
-        file.write_all(&bytes)
+        file.flush()
             .await
-            .map_err(|e| format!("فشل كتابة مقطع البث: {e}"))?;
-        total_bytes += bytes.len() as u64;
-        let avg_seg_size = total_bytes / ((idx as u64) + 1);
-        let est_total = avg_seg_size.saturating_mul(total_segs).max(total_bytes);
-        on_progress(total_bytes, est_total);
+            .map_err(|e| format!("Failed to flush HLS file: {e}"))?;
+        Ok(total_bytes)
     }
+    .await;
 
-    file.flush()
-        .await
-        .map_err(|e| format!("Failed to flush HLS file: {e}"))?;
-    Ok(total_bytes)
+    if result.is_err() {
+        drop(file);
+        let _ = tokio::fs::remove_file(dest_path).await;
+    }
+    result
 }
 
 #[cfg(test)]

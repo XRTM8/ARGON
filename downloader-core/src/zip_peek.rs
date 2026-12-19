@@ -62,7 +62,14 @@ async fn fetch_range(
     if resp.status() != reqwest::StatusCode::PARTIAL_CONTENT {
         return Err("Server does not support HTTP Range requests for ZIP peek".into());
     }
+    let expected = end.saturating_sub(start).saturating_add(1);
+    if resp.content_length().is_some_and(|len| len > expected) {
+        return Err("Server returned more bytes than requested for ZIP range".into());
+    }
     let bytes = resp.bytes().await.map_err(|e| e.to_string())?;
+    if bytes.len() as u64 > expected {
+        return Err("Server returned more bytes than requested for ZIP range".into());
+    }
     Ok(bytes.to_vec())
 }
 
@@ -282,26 +289,33 @@ pub async fn extract_remote_zip_entry(
             std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
         }
         let mut out_file = std::fs::File::create(&dest).map_err(|e| e.to_string())?;
-        match method {
+        let res = match method {
             0 => {
                 use std::io::Write;
-                out_file.write_all(&payload).map_err(|e| e.to_string())?;
-                Ok(payload.len() as u64)
+                out_file
+                    .write_all(&payload)
+                    .map(|()| payload.len() as u64)
+                    .map_err(|e| e.to_string())
             }
             8 => {
                 use std::io::Read;
                 let decoder = DeflateDecoder::new(&payload[..]);
                 let mut bounded = decoder.take(MAX_EXTRACT_BYTES + 1);
-                let copied = std::io::copy(&mut bounded, &mut out_file).map_err(|e| e.to_string())?;
-                if copied > MAX_EXTRACT_BYTES {
-                    drop(out_file);
-                    let _ = std::fs::remove_file(&dest);
-                    return Err("Decompressed ZIP entry exceeded 128 MiB safety limit".into());
+                match std::io::copy(&mut bounded, &mut out_file) {
+                    Ok(copied) if copied > MAX_EXTRACT_BYTES => {
+                        Err("Decompressed ZIP entry exceeded 128 MiB safety limit".into())
+                    }
+                    Ok(copied) => Ok(copied),
+                    Err(e) => Err(e.to_string()),
                 }
-                Ok(copied)
             }
             _ => Err("Unsupported ZIP compression method".into()),
+        };
+        if res.is_err() {
+            drop(out_file);
+            let _ = std::fs::remove_file(&dest);
         }
+        res
     })
     .await
     .map_err(|e| e.to_string())?

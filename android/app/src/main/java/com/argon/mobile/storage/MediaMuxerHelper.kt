@@ -55,6 +55,9 @@ object MediaMuxerHelper {
 
             muxer.stop()
             outputFile
+        } catch (t: Throwable) {
+            runCatching { outputFile.delete() }
+            throw t
         } finally {
             runCatching { muxer?.release() }
             runCatching { videoExtractor.release() }

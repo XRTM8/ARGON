@@ -45,9 +45,21 @@ impl StateDb {
         if snap.is_file() {
             let raw = std::fs::read_to_string(&snap).map_err(|e| e.to_string())?;
             if !raw.trim().is_empty() {
-                if let Ok(list) = serde_json::from_str::<Vec<DownloadTask>>(&raw) {
-                    for t in list {
-                        map.insert(t.id.clone(), t);
+                match serde_json::from_str::<Vec<DownloadTask>>(&raw) {
+                    Ok(list) => {
+                        for t in list {
+                            map.insert(t.id.clone(), t);
+                        }
+                    }
+                    Err(e) => {
+                        let backup = self
+                            .state_dir
+                            .join(format!("tasks.json.corrupt.{}", crate::model::now_ms()));
+                        let _ = std::fs::copy(&snap, &backup);
+                        log::warn!(
+                            "tasks.json failed to parse ({e}); backed up to {}",
+                            backup.display()
+                        );
                     }
                 }
             }

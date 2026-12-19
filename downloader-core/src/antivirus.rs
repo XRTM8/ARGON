@@ -21,9 +21,21 @@ fn defender_path() -> Option<PathBuf> {
         .into_iter()
         .flatten()
         .flatten()
-        .map(|e| e.path().join("MpCmdRun.exe"))
-        .filter(|p| p.exists())
-        .max();
+        .filter_map(|e| {
+            let exe = e.path().join("MpCmdRun.exe");
+            if !exe.exists() {
+                return None;
+            }
+            let version_key: Vec<u64> = e
+                .file_name()
+                .to_string_lossy()
+                .split('.')
+                .map(|part| part.parse::<u64>().unwrap_or(0))
+                .collect();
+            Some((version_key, exe))
+        })
+        .max_by(|a, b| a.0.cmp(&b.0))
+        .map(|(_, exe)| exe);
     newest.or_else(|| {
         Some(PathBuf::from(
             r"C:\Program Files\Windows Defender\MpCmdRun.exe",

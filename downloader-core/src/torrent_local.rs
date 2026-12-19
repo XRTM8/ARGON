@@ -87,7 +87,12 @@ mod inner {
                         .name()
                         .unwrap_or_else(|| format!("torrent_{id}.bin"));
                     let name = crate::resolver::sanitize_filename(&raw_name);
-                    let saved_path = output_dir.join(&name);
+                    let raw_path = output_dir.join(&raw_name);
+                    let saved_path = if raw_path.exists() {
+                        raw_path
+                    } else {
+                        output_dir.join(&name)
+                    };
                     let _ = self
                         .session
                         .delete(TorrentIdOrHash::Id(id), false)

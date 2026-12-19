@@ -32,7 +32,11 @@ pub fn normalize_hf_repo(input: &str) -> Option<(String, String)> {
     }
     if let Ok(url) = reqwest::Url::parse(trimmed) {
         let host = url.host_str()?.to_ascii_lowercase();
-        if !host.ends_with("huggingface.co") && !host.ends_with("hf-mirror.com") {
+        let is_hf_host = host == "huggingface.co"
+            || host.ends_with(".huggingface.co")
+            || host == "hf-mirror.com"
+            || host.ends_with(".hf-mirror.com");
+        if !is_hf_host {
             return None;
         }
         let segs: Vec<&str> = url.path_segments()?.filter(|s| !s.is_empty()).collect();

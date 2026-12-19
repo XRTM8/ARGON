@@ -68,7 +68,7 @@ object UpdateChecker {
             val parsed = runCatching {
                 parseFeed(feedBody, currentVersion, ignoredVersion, force, abis)
             }.getOrNull()
-            if (parsed != null || !feedBody.isNullOrBlank()) {
+            if (parsed != null) {
                 return@runCatching parsed
             }
         }

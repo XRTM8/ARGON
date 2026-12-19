@@ -103,12 +103,17 @@ object MediaStoreExporter {
             ?: error("Invalid SAF directory")
         val doc = tree.createFile(mime, safeName)
             ?: error("Cannot create file in selected folder")
-        context.contentResolver.openOutputStream(doc.uri)?.use { out ->
-            sourceFile.inputStream().use { input ->
-                input.copyTo(out, bufferSize = 64 * 1024)
-            }
-        } ?: error("Cannot write to selected folder")
-        ExportedFile(uri = doc.uri, displayPath = doc.name ?: safeName, mimeType = mime)
+        try {
+            context.contentResolver.openOutputStream(doc.uri)?.use { out ->
+                sourceFile.inputStream().use { input ->
+                    input.copyTo(out, bufferSize = 64 * 1024)
+                }
+            } ?: error("Cannot write to selected folder")
+            ExportedFile(uri = doc.uri, displayPath = doc.name ?: safeName, mimeType = mime)
+        } catch (t: Throwable) {
+            runCatching { doc.delete() }
+            throw t
+        }
     }
 
     fun openUri(context: Context, uri: Uri, mimeType: String): Result<Unit> = runCatching {
@@ -138,12 +143,15 @@ object MediaStoreExporter {
             ?: "shared_${System.currentTimeMillis()}"
         val dest = deduplicateFile(stagingDir, name)
         return runCatching {
-            context.contentResolver.openInputStream(uri)?.use { input ->
+            val stream = context.contentResolver.openInputStream(uri) ?: return null
+            stream.use { input ->
                 dest.outputStream().use { out ->
                     input.copyTo(out, bufferSize = 64 * 1024)
                 }
-            } ?: return null
+            }
             dest
+        }.onFailure {
+            runCatching { dest.delete() }
         }.getOrNull()
     }
 

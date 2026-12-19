@@ -135,13 +135,17 @@ pub async fn unrestrict_magnet(
         "https://api.real-debrid.com/rest/1.0/torrents/selectFiles/{}",
         add_data.id
     );
-    let select_resp = client
-        .post(&select_url)
-        .header("Authorization", format!("Bearer {}", api_key.trim()))
-        .form(&[("files", "all")])
-        .send()
-        .await
-        .map_err(|e| format!("تعذر اختيار ملفات التورنت في Real-Debrid: {e}"))?;
+    let select_resp = tokio::time::timeout(
+        Duration::from_secs(20),
+        client
+            .post(&select_url)
+            .header("Authorization", format!("Bearer {}", api_key.trim()))
+            .form(&[("files", "all")])
+            .send(),
+    )
+    .await
+    .map_err(|_| "انتهت مهلة اختيار ملفات التورنت في Real-Debrid".to_string())?
+    .map_err(|e| format!("تعذر اختيار ملفات التورنت في Real-Debrid: {e}"))?;
     if !select_resp.status().is_success() {
         return Err(format!(
             "فشل اختيار ملفات التورنت في Real-Debrid (HTTP {})",
