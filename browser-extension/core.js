@@ -58,7 +58,8 @@ export function mediaDescriptor(value, contentType = '') {
 
 export function shouldCapture(item, settings) {
   if (!settings.autoIntercept || item.state !== 'in_progress' || item.paused || item.incognito || item.byExtensionId) return false;
-  if (item.danger && item.danger !== 'safe') return false;
+  const blockedDangers = new Set(['url', 'host', 'content', 'unwanted', 'dangerous', 'malware', 'deep_scanned_failed']);
+  if (item.danger && blockedDangers.has(item.danger)) return false;
   const url = item.finalUrl || item.url;
   if (!httpUrl(url) || excludedHost(url, settings.excludedHosts) || excludedHost(item.referrer, settings.excludedHosts)) return false;
   if (mediaDescriptor(url, item.mime)?.supported === false) return false;

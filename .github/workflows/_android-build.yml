@@ -1,0 +1,159 @@
+name: Reusable Android Build
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        required: true
+        type: string
+      artifact_name:
+        required: true
+        type: string
+      output_dir:
+        required: false
+        type: string
+        default: upload
+      tag:
+        required: false
+        type: string
+        default: ''
+      generate_feed:
+        required: false
+        type: boolean
+        default: false
+    secrets:
+      ANDROID_KEYSTORE_BASE64:
+        required: true
+      ANDROID_KEYSTORE_PASSWORD:
+        required: true
+      ANDROID_KEY_ALIAS:
+        required: true
+      ANDROID_KEY_PASSWORD:
+        required: true
+
+jobs:
+  build-android:
+    name: Build & sign Android arm64 APK
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify persistent Android signing secrets
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [[ -z "$KEYSTORE_B64" || -z "$KEYSTORE_PASS" || -z "$KEY_ALIAS" || -z "$KEY_PASS" ]]; then
+            echo "::error::Missing persistent Android signing secrets."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - run: npm ci
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install Android SDK 35 and NDK
+        shell: bash
+        run: |
+          set -euo pipefail
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          SDKM="$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f 2>/dev/null | sort -V | tail -n1)"
+          if [[ -z "$SDKM" ]]; then
+            echo "::error::sdkmanager not found"
+            exit 1
+          fi
+          echo "$(dirname "$SDKM")" >> "$GITHUB_PATH"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_ROOT=$SDK_ROOT/ndk/27.2.12479018" >> "$GITHUB_ENV"
+          yes | "$SDKM" --licenses >/dev/null || true
+          "$SDKM" "platforms;android-35" "build-tools;36.0.0" "ndk;27.2.12479018"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+      - uses: gradle/actions/setup-gradle@v4
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Install cargo-ndk
+        shell: bash
+        run: cargo install cargo-ndk --locked
+
+      - name: Build Rust mobile-core and UniFFI bindings
+        shell: bash
+        run: |
+          set -euo pipefail
+          cargo ndk --manifest-path mobile-core/Cargo.toml -t arm64-v8a -o android/app/src/main/jniLibs build --release
+          cargo build -p argon-mobile-core
+          cargo run -p argon-mobile-core --bin uniffi-bindgen -- generate --library target/debug/libargon_mobile_core.so --language kotlin --out-dir android/app/src/main/java
+
+      - name: Decode persistent Android keystore
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          set -euo pipefail
+          echo "$KEYSTORE_B64" | tr -d '\r\n ' | base64 --decode > "$RUNNER_TEMP/argon-release.keystore"
+          test -s "$RUNNER_TEMP/argon-release.keystore"
+
+      - name: Build signed Android APK
+        shell: bash
+        env:
+          ARGON_ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/argon-release.keystore
+          ARGON_ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ARGON_ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ARGON_ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          IFS='.' read -r maj min pat <<< "${VERSION%%-*}"
+          export ARGON_ANDROID_VERSION_NAME="$VERSION"
+          export ARGON_ANDROID_VERSION_CODE=$((maj * 1000000 + min * 10000 + pat * 100))
+          chmod +x android/gradlew
+          cd android
+          ./gradlew testDebugUnitTest assembleRelease --no-daemon
+
+      - name: Clean keystore from runner temp
+        if: always()
+        run: rm -f "$RUNNER_TEMP/argon-release.keystore"
+
+      - name: Stage & verify APK
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          OUT_DIR: ${{ inputs.output_dir }}
+          TAG: ${{ inputs.tag }}
+          GENERATE_FEED: ${{ inputs.generate_feed }}
+        run: |
+          set -euo pipefail
+          arm64_apk="$(find android/app/build/outputs/apk/release -type f -name '*arm64-v8a*.apk' ! -name '*unsigned*' | head -n1)"
+          if [[ -z "$arm64_apk" ]]; then
+            echo "::error::Expected signed arm64-v8a APK in android/app/build/outputs/apk/release"
+            ls -la android/app/build/outputs/apk/release || true
+            exit 1
+          fi
+          mkdir -p "$OUT_DIR"
+          cp "$arm64_apk" "$OUT_DIR/ARGON_${VERSION}_arm64.apk"
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose --print-certs "$OUT_DIR/ARGON_${VERSION}_arm64.apk"
+          badging="$("$ANDROID_HOME/build-tools/36.0.0/aapt2" dump badging "$OUT_DIR/ARGON_${VERSION}_arm64.apk")"
+          echo "$badging" | grep -q "name='com.otium.downloader'"
+          echo "$badging" | grep -q "versionName='${VERSION}'"
+          if [[ "$GENERATE_FEED" == "true" ]]; then
+            node scripts/generate-latest-json.mjs --tag "$TAG" --out-dir "$OUT_DIR" --apk "$OUT_DIR/ARGON_${VERSION}_arm64.apk"
+            (cd "$OUT_DIR" && sha256sum * > SHA256SUMS.txt && sha256sum -c SHA256SUMS.txt)
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.artifact_name }}
+          path: ${{ inputs.output_dir }}/*
+          if-no-files-found: error

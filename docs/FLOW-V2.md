@@ -18,7 +18,7 @@ Use the send button in a completed download row to choose a paired, online devic
 
 `flow-core/` is an independent Rust crate, shared by Tauri desktop and Android. `src-tauri/src/flow.rs` exposes typed app commands and emits `flow-event`; `src/core/flowClient.ts` owns event subscriptions, bounded polling and UI command state. The downloader's transfer engine remains separate.
 
-Windows uses native rfd file/folder dialogs and arboard clipboard calls. Android uses `FlowFilesPlugin.kt`, registered from `flow_mobile.rs`, for the system document picker, explicit clipboard operations and FileProvider viewing. File transfer commands take opaque selection IDs rather than arbitrary frontend paths. Selection IDs expire after 30 minutes.
+Windows uses native rfd file/folder dialogs and arboard clipboard calls. Android uses native Kotlin (`android/`) bridged to `flow-core/` through `mobile-core/` and UniFFI for document selection, clipboard operations, and FileProvider viewing. File transfer commands take opaque selection IDs rather than arbitrary frontend paths. Selection IDs expire after 30 minutes.
 
 The interface is implemented in React/CSS, with real native state, no fabricated devices or simulated progress. The five views share the navigation, global requests and actual activity history. The design uses black backgrounds, titanium text and dark translucent panels, with reduced-motion and reduced-transparency preferences.
 

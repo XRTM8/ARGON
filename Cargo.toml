@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = [
+    "downloader-core",
+    "flow-core",
+    "mobile-core",
+    "src-tauri",
+]
+default-members = [
+    "downloader-core",
+    "flow-core",
+    "src-tauri",
+]
+
+[profile.release]
+strip = "symbols"
+lto = "fat"
+codegen-units = 1
+opt-level = 3
+panic = "abort"

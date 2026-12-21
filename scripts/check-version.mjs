@@ -110,9 +110,9 @@ if (firefoxManifest) check('browser-extension/manifest.firefox.json version', fi
 const cargoToml = read('src-tauri/Cargo.toml');
 check('src-tauri/Cargo.toml [package].version', cargoPackageVersion(cargoToml), canonicalVersion);
 
-// 2. Cargo.lock
-const cargoLock = read('src-tauri/Cargo.lock');
-check('src-tauri/Cargo.lock otium_downloader version', cargoLockVersion(cargoLock), canonicalVersion);
+// 2. Cargo.lock (root workspace lockfile)
+const cargoLock = read('Cargo.lock');
+check('Cargo.lock otium_downloader version', cargoLockVersion(cargoLock), canonicalVersion);
 
 // 3. tauri.conf.json
 const tauriConf = parseJson('src-tauri/tauri.conf.json');

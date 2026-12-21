@@ -1,6 +1,6 @@
 param(
   [Parameter(Mandatory = $true)][string]$Version,
-  [string]$BuildDirectory = 'src-tauri/target/release',
+  [string]$BuildDirectory = 'target/release',
   [string]$ToolsDirectory = 'src-tauri/tools',
   [string]$ExtensionDirectory = 'browser-extension',
   [string]$OutputDirectory = 'release'

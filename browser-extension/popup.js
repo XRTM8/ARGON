@@ -50,11 +50,25 @@ async function check(){
  catch(error){online=false;hasFfmpeg=false;needsPairing=false;$('pairBox').hidden=true;$('statusText').textContent=t('شغّل ARGON للتنزيل','Open ARGON to download');$('statusDot').className='dot';$('statusHelp').hidden=error.message!=='update_required';$('statusHelp').textContent=t('حدّث تطبيق ARGON أولاً.','Update the ARGON app first.');}
  finally{$('checkStatus').disabled=false;render();}
 }
-async function send(item){
+ async function send(item){
  if(busy)return;busy=true;render();
- try{const ping=await connection();const allowPlaylists=!!ping.capabilities?.includes('ffmpeg-hls');const headers=await buildAuthHeaders(item.url,tab?.url,settings,!!tab?.incognito);await sendDownload(item.url,item.platform?undefined:item.filename,tab?.url,headers,undefined,undefined,allowPlaylists,{streamKind:item.playlist?item.type:undefined});sent.add(item.url);message(t('أُضيف إلى ARGON.','Added to ARGON.'));}
+ try{
+  let ping;
+  try{ping=await connection();}
+  catch{
+   message(t('جارٍ تشغيل ARGON…','Starting ARGON…'));
+   const woke=await chrome.runtime.sendMessage({type:'WAKE_APP'}).catch(()=>({ok:false}));
+   if(!woke?.ok)throw new Error('offline');
+   ping=await connection();
+  }
+  const allowPlaylists=!!ping.capabilities?.includes('ffmpeg-hls');
+  const headers=await buildAuthHeaders(item.url,tab?.url,settings,!!tab?.incognito);
+  await sendDownload(item.url,item.platform?undefined:item.filename,tab?.url,headers,undefined,undefined,allowPlaylists,{streamKind:item.playlist?item.type:undefined});
+  sent.add(item.url);message(t('أُضيف إلى ARGON.','Added to ARGON.'));
+ }
  catch(err){
   if(err?.message==='unauthorized_client'){needsPairing=true;$('pairBox').hidden=false;message(t('مفتاح الربط غير صحيح أو مفقود.','Bridge Key is missing or invalid.'),true);}
+  else if(err?.message==='update_required'){message(t('حدّث تطبيق ARGON أولاً.','Update the ARGON app first.'),true);}
   else{message(t('تعذّر التسليم؛ شغّل ARGON وأعد المحاولة.','Could not hand off. Open ARGON and try again.'),true);}
  }
  finally{busy=false;render();void check();}

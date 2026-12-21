@@ -49,7 +49,7 @@ if (!androidOnly) {
     raw.replace(/(^\[package\][\s\S]*?^\s*version\s*=\s*)"[^"]+"/m, `$1"${nextVersion}"`)
   );
 
-  updateFile('src-tauri/Cargo.lock', (raw) =>
+  updateFile('Cargo.lock', (raw) =>
     raw.replace(/(name\s*=\s*"otium_downloader"\r?\nversion\s*=\s*)"[^"]+"/, `$1"${nextVersion}"`)
   );
 

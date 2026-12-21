@@ -29,7 +29,9 @@ describe('browser capture eligibility', () => {
     expect(shouldCapture({ ...download, referrer: 'https://private.example.org/page' }, { ...enabled, excludedHosts: ['example.org'] })).toBe(false);
   });
   it('leaves private, flagged, extension-created, local, finished and undersized transfers in the browser', () => {
-    for (const changed of [{ incognito: true }, { danger: 'unwanted' }, { byExtensionId: 'other-extension' }, { url: 'blob:https://example.com/id' }, { state: 'complete' }]) expect(shouldCapture({ ...download, ...changed }, enabled)).toBe(false);
+    for (const changed of [{ incognito: true }, { danger: 'unwanted' }, { danger: 'url' }, { danger: 'host' }, { danger: 'content' }, { byExtensionId: 'other-extension' }, { url: 'blob:https://example.com/id' }, { state: 'complete' }]) expect(shouldCapture({ ...download, ...changed }, enabled)).toBe(false);
+    expect(shouldCapture({ ...download, danger: 'file' }, enabled)).toBe(true);
+    expect(shouldCapture({ ...download, danger: 'uncommon' }, enabled)).toBe(true);
     expect(shouldCapture(download, { ...enabled, minSizeBytes: 10000 })).toBe(false);
     expect(shouldCapture({ ...download, totalBytes: -1 }, { ...enabled, minSizeBytes: 100 })).toBe(false);
     expect(shouldCapture(download, enabled)).toBe(true);

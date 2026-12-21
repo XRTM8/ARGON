@@ -10,6 +10,26 @@ on:
     branches: [main]
 
 jobs:
+  changes:
+    name: Detect changed areas
+    runs-on: ubuntu-latest
+    outputs:
+      android: ${{ steps.filter.outputs.android }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            android:
+              - 'android/**'
+              - 'mobile-core/**'
+              - 'downloader-core/**'
+              - 'flow-core/**'
+              - 'Cargo.toml'
+              - 'Cargo.lock'
+              - '.github/workflows/ci.yml'
+
   frontend:
     name: Frontend (TypeScript & React)
     runs-on: ubuntu-latest
@@ -40,16 +60,38 @@ jobs:
           sudo apt-get install -y libwebkit2gtk-4.1-dev build-essential curl wget file libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: |
-            src-tauri -> target
-            downloader-core -> target
-            flow-core -> target
       - name: Cargo Check
-        run: cargo check --locked --manifest-path src-tauri/Cargo.toml
+        run: cargo check --locked -p otium_downloader
       - name: Test native download engine
-        run: cargo test --locked --manifest-path downloader-core/Cargo.toml -- --test-threads=1
+        run: cargo test --locked -p argon-downloader-core -- --test-threads=1
       - name: Cargo Test
-        run: cargo test --locked --manifest-path src-tauri/Cargo.toml
+        run: cargo test --locked -p otium_downloader
       - name: Test encrypted sharing
-        run: cargo test --locked --manifest-path flow-core/Cargo.toml -- --test-threads=1
+        run: cargo test --locked -p argon-flow-core -- --test-threads=1
+      - name: Clippy (flow-core)
+        run: cargo clippy --locked -p argon-flow-core --all-targets
+      - name: Cargo Deny (licenses & advisories)
+        if: matrix.os == 'ubuntu-latest'
+        uses: EmbarkStudios/cargo-deny-action@v2
+
+  android-check:
+    name: Android (mobile-core & Kotlin unit tests)
+    needs: changes
+    if: needs.changes.outputs.android == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Check mobile-core
+        run: cargo check --locked -p argon-mobile-core
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Android unit tests & debug assemble
+        run: |
+          chmod +x android/gradlew
+          cd android
+          ./gradlew testDebugUnitTest assembleDebug --no-daemon

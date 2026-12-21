@@ -16,6 +16,7 @@ export class FlowClient {
   private refreshing=false;
   private trailing:ReturnType<typeof setTimeout>|null=null;
   private dismissedError:string|null=null;
+  private lastEventAt=0;
   public subscribe=(listener:()=>void)=>{this.listeners.add(listener);return()=>{this.listeners.delete(listener);};};
   public getState=()=>this.state;
   private set(update:Partial<FlowClientState>) { this.state={...this.state,...update};this.listeners.forEach(fn=>fn()); }
@@ -42,6 +43,7 @@ export class FlowClient {
       const {listen}=await import('@tauri-apps/api/event');
       const unlisten=await listen<{type:string;data?:unknown}>('flow-event',event=>{
         if(generation!==this.generation) return;
+        this.lastEventAt=Date.now();
         if(event.payload.type==='error') {this.dismissedError=null;this.set({error:String(event.payload.data)});}
         this.scheduleRefresh();
       });
@@ -52,7 +54,11 @@ export class FlowClient {
   private updatePolling(hasActive: boolean) {
     if (hasActive) {
       if (!this.polling) {
-        this.polling = setInterval(() => { void this.refresh(); }, 1500);
+        this.polling = setInterval(() => {
+          // Skip redundant polling IPC while push events are arriving normally.
+          if (Date.now() - this.lastEventAt < 3000) return;
+          void this.refresh();
+        }, 1500);
       }
     } else {
       if (this.polling) {
@@ -74,33 +80,11 @@ export class FlowClient {
         const selected=this.state.selectedPeerId;
         const peer=snapshot.peers.find(p=>p.id===selected)||snapshot.peers.find(p=>p.trusted)||snapshot.peers[0];
         this.set({snapshot,selectedPeerId:peer?.id||'',...(snapshot.lastError&&snapshot.lastError!==this.dismissedError?{error:snapshot.lastError}:{})});
-        this.syncAndroidService(snapshot);
         const hasActive = snapshot.transfers.some(t => !['completed', 'error', 'cancelled'].includes(t.status));
         this.updatePolling(hasActive);
       }
     }catch(error){if(generation===this.generation)this.set({error:String(error)});}
     finally {this.refreshing=false;}
-  }
-  private syncAndroidService(snapshot: FlowSnapshot) {
-    if (!nativeRuntime() || typeof navigator === 'undefined' || !/android/i.test(navigator.userAgent)) return;
-    const active = snapshot.transfers.filter(t => !['completed', 'error', 'cancelled'].includes(t.status));
-    const activeCount = active.length;
-    const first = active[0];
-    const percent = first && first.total > 0 ? Math.min(100, Math.round((first.bytes / first.total) * 100)) : 0;
-    const isArabic = typeof document !== 'undefined' && (document.documentElement.lang === 'ar' || document.documentElement.dir === 'rtl');
-    const title = activeCount > 0 ? (isArabic ? 'ARGON — المشاركة المحلية' : 'ARGON — Local Sharing') : '';
-    const text = first ? `${first.name} (${percent}%)` : '';
-    void import('@tauri-apps/api/core')
-      .then(({ invoke }) =>
-        invoke('sync_android_transfer_notification', {
-          activeCount,
-          title,
-          text,
-          progress: percent,
-          indeterminate: first ? (first.status === 'hashing' || first.status === 'verifying') : false
-        })
-      )
-      .catch(() => {});
   }
   public async execute<T=void>(command:string,args?:Record<string,unknown>):Promise<T> {
     if(!nativeRuntime()){const error='المشاركة تتطلب تطبيق ARGON المثبّت.';this.set({error});throw new Error(error);}

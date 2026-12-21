@@ -6,6 +6,29 @@ const writes = new Map();
 const handoffKey = (id) => `handoff:${id}`;
 const handoffAlarm = 'argon-recover-handoffs';
 const activeHandoffs = new Set();
+let cachedSettings = null;
+const settingsReady = chrome.storage.local.get(DEFAULTS).then((data) => {
+  cachedSettings = data;
+  return data;
+}).catch(() => ({ ...DEFAULTS }));
+chrome.storage.onChanged?.addListener((changes, area) => {
+  if (area !== 'local' || !cachedSettings) return;
+  for (const [key, { newValue }] of Object.entries(changes)) {
+    if (key in DEFAULTS) cachedSettings[key] = newValue === undefined ? DEFAULTS[key] : newValue;
+  }
+});
+
+async function getFastSettings() {
+  return cachedSettings || settingsReady;
+}
+
+async function wakeAndConnect() {
+  try {
+    return await connection(true);
+  } catch {
+    return null;
+  }
+}
 
 function retryRecovery() {
   chrome.alarms?.create(handoffAlarm, { delayInMinutes: 1 });
@@ -120,33 +143,48 @@ chrome.downloads.onCreated.addListener((item) => { void capture(item).catch(() =
 
 async function capture(item) {
   if (item.state !== 'in_progress' || item.paused || item.incognito || item.byExtensionId) return;
-  await recovered;
-  const settings = await chrome.storage.local.get(DEFAULTS);
+  const settings = await getFastSettings();
   if (!shouldCapture(item, settings)) return;
-  let ping;
-  try { ping = await connection(); } catch { return; }
-  const [current] = await chrome.downloads.search({ id: item.id });
-  if (!current || !shouldCapture(current, settings)) return;
   const key = handoffKey(item.id);
   if (activeHandoffs.has(key)) return;
   activeHandoffs.add(key);
+  let pausedEarly = false;
   try {
+    // Pause immediately before any network/recovery wait so small fast files do not finish in the browser.
+    try {
+      await chrome.downloads.pause(item.id);
+      pausedEarly = true;
+    } catch {
+      return;
+    }
+    await recovered;
+    const ping = await wakeAndConnect();
+    if (!ping || !ping.capabilities?.includes('persisted-handoff')) {
+      if (pausedEarly) await chrome.downloads.resume(item.id).catch(() => {});
+      return;
+    }
+    const [current] = await chrome.downloads.search({ id: item.id });
+    if (!current) return;
+    if (!shouldCapture({ ...current, paused: false }, settings)) {
+      if (pausedEarly && current.paused) await chrome.downloads.resume(item.id).catch(() => {});
+      return;
+    }
     if (ping.capabilities?.includes('staged-handoff')) {
-      await captureStaged(key, current, settings, ping);
+      await captureStaged(key, current, settings, ping, pausedEarly);
     } else {
-      await captureLegacy(key, current, settings, ping);
+      await captureLegacy(key, current, settings, ping, pausedEarly);
     }
   } finally {
     activeHandoffs.delete(key);
   }
 }
 
-async function captureStaged(key, item, settings, ping) {
+async function captureStaged(key, item, settings, ping, alreadyPaused = false) {
   const requestId = crypto.randomUUID();
   const record = { id: item.id, startTime: item.startTime, requestId, phase: 'preparing' };
   await chrome.storage.local.set({ [key]: record });
   try {
-    await chrome.downloads.pause(item.id);
+    if (!alreadyPaused) await chrome.downloads.pause(item.id);
     const url = item.finalUrl || item.url;
     const headers = await buildAuthHeaders(url, item.referrer, settings, !!item.incognito);
     const filename = item.filename?.split(/[\\/]+/).pop();
@@ -172,11 +210,13 @@ async function captureStaged(key, item, settings, ping) {
   }
 }
 
-async function captureLegacy(key, current, settings, ping) {
+async function captureLegacy(key, current, settings, ping, alreadyPaused = false) {
   const id = current.id;
   await chrome.storage.local.set({ [key]: { id, startTime: current.startTime, saved: false } });
   // Pause, then send: prevents small files completing while ARGON takes over.
-  try { await chrome.downloads.pause(id); } catch { await chrome.storage.local.remove(key); return; }
+  if (!alreadyPaused) {
+    try { await chrome.downloads.pause(id); } catch { await chrome.storage.local.remove(key); return; }
+  }
   try {
     const targetUrl = current.finalUrl || current.url;
     const headers = await buildAuthHeaders(targetUrl, current.referrer, settings, !!current.incognito);
@@ -222,6 +262,13 @@ chrome.tabs.onUpdated.addListener((id, change) => {
 });
 
 chrome.runtime.onMessage.addListener((request, sender, respond) => {
+  if (sender.id === chrome.runtime.id && request.type === 'WAKE_APP') {
+    void wakeAndConnect().then(
+      (ping) => respond({ ok: !!ping }),
+      () => respond({ ok: false })
+    );
+    return true;
+  }
   if (sender.id === chrome.runtime.id && ['GET_VIDEO_TARGET', 'DOWNLOAD_VIDEO'].includes(request.type) && Number.isInteger(sender.tab?.id) && !sender.tab.incognito) {
     void (async () => {
       const settings = await chrome.storage.local.get(DEFAULTS);

@@ -2,13 +2,12 @@ node_modules
 dist
 dist-ssr
 *.local
+target/
 src-tauri/target
 release/
-src-tauri/gen/android/**/jniLibs/
-src-tauri/gen/android/**/build/
-src-tauri/gen/android/.gradle/
 mobile-core/target/
 android/.gradle/
+android/build/
 android/app/build/
 android/app/src/main/jniLibs/
 *.key

@@ -2,7 +2,7 @@
 
 ## العربية
 
-تطبيق لتنزيل الملفات ومشاركتها بين الأجهزة على الشبكة المحلية. واجهته React وTypeScript ضمن Tauri، وأجزاء التنزيل والنقل مكتوبة بـ Rust. يضم أيضًا إضافة للمتصفح ونسخة معاينة لأندرويد.
+تطبيق لتنزيل الملفات ومشاركتها بين الأجهزة على الشبكة المحلية (v3.3.4). واجهة الحاسبة React وTypeScript ضمن Tauri، ومحرك التنزيل والنقل مكتوب بـ Rust. يضم المستودع أيضًا تطبيق أندرويد أصلي (Kotlin + Jetpack Compose + UniFFI) وإضافة للمتصفح.
 
 ### الموجود في المستودع
 
@@ -15,7 +15,7 @@
 
 ### الحدود والبناء
 
-يستخدم النقل المحلي بروتوكول `argon-flow/2`، وهو غير متوافق مع تطبيق Flow الأقدم. المشاركة تبدأ معطلة في كل تشغيل. في أندرويد يجب إبقاء التطبيق مفتوحًا أثناء النقل؛ تنفيذ النقل في الخلفية غير موجود حاليًا. معاينة Vite في المتصفح لا تنفذ تنزيلات فعلية. تفاصيل البروتوكول والاختبارات في [docs/FLOW-V2.md](docs/FLOW-V2.md).
+يستخدم النقل المحلي بروتوكول `argon-flow/2`، وهو غير متوافق مع تطبيق Flow الأقدم. المشاركة تبدأ معطلة في كل تشغيل. تطبيق أندرويد يستخدم خدمة أمامية (`ArgonTransferService`) لإدارة التنزيلات والنقل في الخلفية. معاينة Vite في المتصفح لا تنفذ تنزيلات فعلية. تفاصيل البروتوكول والاختبارات في [docs/FLOW-V2.md](docs/FLOW-V2.md).
 
 لبناء نسخة Windows تحتاج Node.js وRust وأدوات Visual Studio C++ وWebView2:
 
@@ -28,18 +28,19 @@ npm run tauri:dev
 
 ```powershell
 npm test
-cargo test --manifest-path src-tauri/Cargo.toml
-cargo test --manifest-path flow-core/Cargo.toml -- --test-threads=1
+cargo test -p otium_downloader
+cargo test -p argon-flow-core -- --test-threads=1
+cargo test -p argon-downloader-core -- --test-threads=1
 npm run tauri:build -- --bundles nsis
 ```
 
-`src-tauri/` يحتوي التطبيق الأصلي، و`downloader-core/` محرك التنزيل، و`flow-core/` النقل المحلي، و`browser-extension/` الإضافة. تفاصيل التحديثات في [docs/UPDATES.md](docs/UPDATES.md).
+`downloader-core/` و`flow-core/` هي النواة المشتركة، و`src/` + `src-tauri/` تطبيق الحاسبة، و`android/` + `mobile-core/` تطبيق الأندرويد الأصلي، و`browser-extension/` إضافة المتصفح. تفاصيل التحديثات في [docs/UPDATES.md](docs/UPDATES.md).
 
 الترخيص: [GPL-3.0-or-later](LICENSE). للأدوات المضمنة تراخيصها الخاصة.
 
 ## English
 
-ARGON is a file downloader and local device-to-device sharing application. It uses React and TypeScript in Tauri, Rust for downloads and transfers, and includes a browser extension and an Android preview.
+ARGON is a file downloader and local device-to-device sharing application (v3.3.4). Desktop uses React and TypeScript inside Tauri with Rust cores for downloads and transfers. The repository also includes a native Android app (Kotlin + Jetpack Compose + UniFFI) and a browser extension.
 
 ### Repository contents
 
@@ -52,7 +53,7 @@ ARGON is a file downloader and local device-to-device sharing application. It us
 
 ### Limits and build
 
-Local sharing uses `argon-flow/2` and is incompatible with the older Flow app. Sharing starts disabled on each launch. Android transfers require the app to remain open; background transfer execution is not implemented. The browser-only Vite preview does not perform real downloads. Protocol and validation details are in [docs/FLOW-V2.md](docs/FLOW-V2.md).
+Local sharing uses `argon-flow/2` and is incompatible with the older Flow app. Sharing starts disabled on each launch. Android uses a foreground service (`ArgonTransferService`) for background downloads and transfers. The browser-only Vite preview does not perform real downloads. Protocol and validation details are in [docs/FLOW-V2.md](docs/FLOW-V2.md).
 
 Windows development requires Node.js, Rust, Visual Studio C++ Build Tools, and WebView2:
 
@@ -65,12 +66,13 @@ Tests and Windows installer build:
 
 ```powershell
 npm test
-cargo test --manifest-path src-tauri/Cargo.toml
-cargo test --manifest-path flow-core/Cargo.toml -- --test-threads=1
+cargo test -p otium_downloader
+cargo test -p argon-flow-core -- --test-threads=1
+cargo test -p argon-downloader-core -- --test-threads=1
 npm run tauri:build -- --bundles nsis
 ```
 
-`src-tauri/` holds the native application, `downloader-core/` the download engine, `flow-core/` local sharing, and `browser-extension/` the extension. See [docs/UPDATES.md](docs/UPDATES.md) for update behavior.
+`downloader-core/` and `flow-core/` hold the shared Rust cores, `src/` + `src-tauri/` hold the desktop app, `android/` + `mobile-core/` hold the native Android app, and `browser-extension/` holds the browser extension. See [docs/UPDATES.md](docs/UPDATES.md) for update behavior.
 
 License: [GPL-3.0-or-later](LICENSE). Bundled tools retain their own licenses.
 

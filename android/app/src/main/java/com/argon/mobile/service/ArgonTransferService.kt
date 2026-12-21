@@ -7,6 +7,10 @@ import android.app.Service
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.net.ConnectivityManager
+import android.net.Network
+import android.net.NetworkCapabilities
+import android.net.NetworkRequest
 import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.IBinder
@@ -20,6 +24,9 @@ import com.argon.mobile.R
 class ArgonTransferService : Service() {
     private var wakeLock: PowerManager.WakeLock? = null
     private var wifiLock: WifiManager.WifiLock? = null
+    private var connectivityManager: ConnectivityManager? = null
+    private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    private var networkWasLost = false
 
     override fun onCreate() {
         super.onCreate()
@@ -34,6 +41,7 @@ class ArgonTransferService : Service() {
         } else {
             startForeground(NOTIFICATION_ID, notification)
         }
+        registerNetworkCallback()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -65,8 +73,68 @@ class ArgonTransferService : Service() {
 
     override fun onDestroy() {
         isServiceRunning = false
+        unregisterNetworkCallback()
         releaseLocks()
         super.onDestroy()
+    }
+
+    override fun onTimeout(startId: Int, fgsType: Int) {
+        android.util.Log.w(
+            "ArgonTransferService",
+            "Foreground service timeout reached (type=$fgsType); pausing downloads and stopping cleanly"
+        )
+        unregisterNetworkCallback()
+        releaseLocks()
+        runCatching { EngineHolder.pauseAllDownloads() }
+        isServiceRunning = false
+        lastActiveTransfer = false
+        stopSelf(startId)
+    }
+
+    private fun registerNetworkCallback() {
+        runCatching {
+            val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
+            connectivityManager = cm
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    if (networkWasLost) {
+                        networkWasLost = false
+                        android.util.Log.i("ArgonTransferService", "Network restored; notifying transfer engine")
+                        runCatching { EngineHolder.onNetworkRestored() }
+                        val isAr = EngineHolder.uiState.value.lang == com.argon.mobile.ui.AppLang.AR
+                        runCatching {
+                            val mgr = getSystemService(NotificationManager::class.java)
+                            mgr.notify(
+                                NOTIFICATION_ID,
+                                createNotification(
+                                    this@ArgonTransferService,
+                                    if (isAr) "ARGON نشط" else "ARGON Active",
+                                    if (isAr) "عاد الاتصال بالشبكة" else "Network restored",
+                                    null
+                                )
+                            )
+                        }
+                    }
+                }
+
+                override fun onLost(network: Network) {
+                    networkWasLost = true
+                    android.util.Log.w("ArgonTransferService", "Network lost during background transfer")
+                }
+            }
+            val request = NetworkRequest.Builder()
+                .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                .build()
+            cm.registerNetworkCallback(request, callback)
+            networkCallback = callback
+        }
+    }
+
+    private fun unregisterNetworkCallback() {
+        val cb = networkCallback ?: return
+        runCatching { connectivityManager?.unregisterNetworkCallback(cb) }
+        networkCallback = null
+        connectivityManager = null
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

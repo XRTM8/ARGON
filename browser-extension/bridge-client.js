@@ -59,6 +59,7 @@ export async function connection(allowWake = true) {
     if (!data.capabilities?.includes('persisted-handoff')) throw new Error('update_required');
     return data;
   } catch (err) {
+    if (err?.message === 'update_required' || err?.message === 'invalid_bridge') throw err;
     if (allowWake && typeof chrome !== 'undefined' && chrome.runtime?.sendNativeMessage) {
       try {
         await new Promise((resolve) => {

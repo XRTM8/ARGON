@@ -1,7 +1,7 @@
 {
   "name": "argon-downloader",
   "private": true,
-  "version": "3.3.3",
+  "version": "3.3.4",
   "license": "GPL-3.0-or-later",
   "type": "module",
   "description": "ARGON — Sovereign, High-Performance Multi-Segment Download Accelerator",
@@ -16,8 +16,6 @@
     "tauri": "tauri",
     "tauri:dev": "tauri dev",
     "tauri:build": "tauri build",
-    "tauri:android:dev": "tauri android dev",
-    "tauri:android:build": "tauri android build --apk",
     "prepare:tools": "node scripts/prepare-tools.mjs"
   },
   "dependencies": {

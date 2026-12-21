@@ -92,8 +92,6 @@ export class DownloadManager {
   };
   private settings: AppSettings = { ...DEFAULT_SETTINGS };
   private boundActiveIds = new Set<string>();
-  private lastAndroidNotifyAt = 0;
-  private lastAndroidActiveCount = 0;
 
   constructor() {
     this.loadLocalPreviewFallback();
@@ -155,7 +153,6 @@ export class DownloadManager {
         if (payload.data?.speedHistory?.length) {
           this.speedHistory = payload.data.speedHistory;
         }
-        this.syncAndroidNotification(Date.now());
         this.notify(false);
         return;
       }
@@ -163,12 +160,6 @@ export class DownloadManager {
         soundEngine.playCompleteChime();
         haptics.success();
         this.showNotification('اكتمل التنزيل', `تم حفظ الملف: ${payload.data?.filename || ''}`);
-        if (isAndroidRuntime() && payload.data?.taskId) {
-          const task = this.tasks.get(payload.data.taskId);
-          if (task?.savePath) {
-            void invoke('scan_media_file', { filePath: task.savePath }).catch(() => {});
-          }
-        }
       } else if (payload.type === 'taskFailed') {
         soundEngine.playErrorTone();
         haptics.error();
@@ -332,7 +323,6 @@ export class DownloadManager {
       }
     }
 
-    this.syncAndroidNotification(Date.now());
     this.notify(false);
   }
 
@@ -950,34 +940,6 @@ export class DownloadManager {
       }
     }
     return addedCount;
-  }
-
-  private syncAndroidNotification(now: number) {
-    if (!isTauri() || !isAndroidRuntime() || this.destroyed) return;
-    const active = this.getTasks().filter((t) => t.status === 'downloading');
-    const activeCount = active.length;
-    if (activeCount === 0 && this.lastAndroidActiveCount === 0) return;
-    if (activeCount > 0 && now - this.lastAndroidNotifyAt < 1200) return;
-    this.lastAndroidNotifyAt = now;
-    this.lastAndroidActiveCount = activeCount;
-    const totalKnown = active.reduce((s, t) => s + (t.totalBytes > 0 ? t.totalBytes : 0), 0);
-    const totalDl = active.reduce((s, t) => s + t.downloadedBytes, 0);
-    const totalSpeed = active.reduce((s, t) => s + t.speedBytesPerSec, 0);
-    const pct = totalKnown > 0 ? Math.min(100, Math.round((totalDl / totalKnown) * 100)) : 0;
-    const title = activeCount === 0 ? 'ARGON' : activeCount === 1 ? active[0].filename : `ARGON · ${activeCount} downloads`;
-    const speedMb = totalSpeed > 0 ? `${(totalSpeed / (1024 * 1024)).toFixed(1)} MB/s` : 'Connecting…';
-    const text = activeCount === 0 ? '' : totalKnown > 0 ? `${pct}% · ${speedMb}` : speedMb;
-    void import('@tauri-apps/api/core')
-      .then(({ invoke }) =>
-        invoke('sync_android_transfer_notification', {
-          activeCount,
-          title,
-          text,
-          progress: pct,
-          indeterminate: totalKnown <= 0
-        })
-      )
-      .catch(() => {});
   }
 
   public async zipPeekList(url: string, headers?: Record<string, string>) {

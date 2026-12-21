@@ -1,7 +1,5 @@
 mod bridge;
 mod flow;
-#[cfg(target_os = "android")]
-mod flow_mobile;
 mod media;
 #[cfg(desktop)]
 mod tray;
@@ -95,7 +93,6 @@ pub async fn ensure_downloader(app: &AppHandle) -> Result<Arc<DownloaderService>
                 .map_err(|e| e.to_string())?
                 .join("downloader-v2");
             let default_download_dir = get_resolved_download_dir(app);
-            let is_android = cfg!(target_os = "android");
             let app_emit = app.clone();
             let media_hook = Arc::new(media::TauriMediaExtractor { app: app.clone() });
 
@@ -103,7 +100,7 @@ pub async fn ensure_downloader(app: &AppHandle) -> Result<Arc<DownloaderService>
                 DownloaderConfig {
                     state_dir,
                     default_download_dir,
-                    is_android,
+                    is_android: false,
                 },
                 Some(media_hook),
                 move |event| match &event {
@@ -125,20 +122,6 @@ pub async fn ensure_downloader(app: &AppHandle) -> Result<Arc<DownloaderService>
                         });
                     }
                     DownloadEvent::TaskCompleted { save_path, .. } => {
-                        #[cfg(target_os = "android")]
-                        {
-                            let app_pub = app_emit.clone();
-                            let path_pub = save_path.clone();
-                            tauri::async_runtime::spawn(async move {
-                                let _ = flow_mobile::call::<serde_json::Value>(
-                                    app_pub,
-                                    "publishDownload",
-                                    serde_json::json!({ "path": path_pub }),
-                                )
-                                .await;
-                            });
-                        }
-                        #[cfg(not(target_os = "android"))]
                         let _ = save_path;
                         let _ = app_emit.emit("download-event", &event);
                     }
@@ -164,45 +147,6 @@ pub async fn ensure_downloader(app: &AppHandle) -> Result<Arc<DownloaderService>
 }
 
 pub fn get_resolved_download_dir(app: &AppHandle) -> std::path::PathBuf {
-    #[cfg(target_os = "android")]
-    {
-        if let Ok(dir) = app.path().app_data_dir() {
-            let sub = dir.join("Download");
-            if std::fs::create_dir_all(&sub).is_ok() {
-                let test_probe = sub.join(".otium_write_probe");
-                if std::fs::write(&test_probe, b"ok").is_ok() {
-                    let _ = std::fs::remove_file(&test_probe);
-                    return sub;
-                }
-            }
-        }
-        let ext_dir = std::path::PathBuf::from(
-            "/storage/emulated/0/Android/data/com.otium.downloader/files/Download",
-        );
-        if std::fs::create_dir_all(&ext_dir).is_ok() {
-            let test_probe = ext_dir.join(".otium_write_probe");
-            if std::fs::write(&test_probe, b"ok").is_ok() {
-                let _ = std::fs::remove_file(&test_probe);
-                return ext_dir;
-            }
-        }
-        if let Ok(dir) = app.path().app_local_data_dir() {
-            let sub = dir.join("Download");
-            if std::fs::create_dir_all(&sub).is_ok() {
-                let test_probe = sub.join(".otium_write_probe");
-                if std::fs::write(&test_probe, b"ok").is_ok() {
-                    let _ = std::fs::remove_file(&test_probe);
-                    return sub;
-                }
-            }
-        }
-        if let Ok(dir) = app.path().app_cache_dir() {
-            let sub = dir.join("Download");
-            let _ = std::fs::create_dir_all(&sub);
-            return sub;
-        }
-    }
-
     if let Ok(p) = app.path().download_dir() {
         return p;
     }
@@ -222,24 +166,11 @@ pub fn resolve_destination_path(app: &AppHandle, dest: &str) -> std::path::PathB
         return base.join("download.bin");
     }
     let p = Path::new(clean);
-    #[cfg(target_os = "android")]
-    {
-        if p.is_absolute() && p.exists() {
-            return p.to_path_buf();
-        }
-        let fname = p
-            .file_name()
-            .unwrap_or_else(|| std::ffi::OsStr::new("download.bin"));
+    if p.is_absolute() {
+        p.to_path_buf()
+    } else {
+        let fname = p.file_name().unwrap_or_else(|| std::ffi::OsStr::new(clean));
         base.join(fname)
-    }
-    #[cfg(not(target_os = "android"))]
-    {
-        if p.is_absolute() {
-            p.to_path_buf()
-        } else {
-            let fname = p.file_name().unwrap_or_else(|| std::ffi::OsStr::new(clean));
-            base.join(fname)
-        }
     }
 }
 
@@ -621,22 +552,10 @@ async fn open_media_sniffer(
     if !matches!(parsed.scheme(), "http" | "https") {
         return Err("يسمح فقط بروابط HTTP/HTTPS".to_string());
     }
-    #[cfg(target_os = "android")]
-    {
-        flow_mobile::call(
-            app,
-            "openMediaSniffer",
-            serde_json::json!({ "url": target }),
-        )
-        .await
-    }
-    #[cfg(not(target_os = "android"))]
-    {
-        app.opener()
-            .open_url(&target, None::<&str>)
-            .map_err(|e| format!("تعذر فتح المتصفح: {e}"))?;
-        Ok(serde_json::json!({ "status": "opened_in_browser", "url": target }))
-    }
+    app.opener()
+        .open_url(&target, None::<&str>)
+        .map_err(|e| format!("تعذر فتح المتصفح: {e}"))?;
+    Ok(serde_json::json!({ "status": "opened_in_browser", "url": target }))
 }
 
 #[tauri::command]
@@ -727,137 +646,27 @@ async fn verify_file_sha256(app: AppHandle, file_path: String) -> Result<String,
 async fn open_destination_folder(app: AppHandle, file_path: String) -> Result<(), String> {
     let target = resolve_safe_user_file(&app, &file_path).await?;
     let target_str = target.to_string_lossy().to_string();
-    #[cfg(target_os = "android")]
-    {
-        flow_mobile::call::<serde_json::Value>(
-            app,
-            "openFile",
-            serde_json::json!({ "path": target_str }),
-        )
-        .await?;
-        Ok(())
-    }
-    #[cfg(not(target_os = "android"))]
-    {
-        app.opener()
-            .reveal_item_in_dir(&target_str)
-            .map_err(|e| e.to_string())
-    }
+    app.opener()
+        .reveal_item_in_dir(&target_str)
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 async fn share_file_item(app: AppHandle, file_path: String) -> Result<(), String> {
     let target = resolve_safe_user_file(&app, &file_path).await?;
     let target_str = target.to_string_lossy().to_string();
-    #[cfg(target_os = "android")]
-    {
-        flow_mobile::call::<serde_json::Value>(
-            app,
-            "shareFile",
-            serde_json::json!({ "path": target_str }),
-        )
-        .await?;
-        Ok(())
-    }
-    #[cfg(not(target_os = "android"))]
-    {
-        app.opener()
-            .reveal_item_in_dir(&target_str)
-            .map_err(|e| e.to_string())
-    }
-}
-
-#[tauri::command]
-async fn sync_android_transfer_notification(
-    app: AppHandle,
-    active_count: u32,
-    title: String,
-    text: String,
-    progress: u32,
-    indeterminate: bool,
-) -> Result<(), String> {
-    #[cfg(target_os = "android")]
-    {
-        flow_mobile::call::<serde_json::Value>(
-            app,
-            "syncTransferNotification",
-            serde_json::json!({
-                "activeCount": active_count,
-                "title": title,
-                "text": text,
-                "progress": progress,
-                "indeterminate": indeterminate
-            }),
-        )
-        .await?;
-    }
-    #[cfg(not(target_os = "android"))]
-    {
-        let _ = (app, active_count, title, text, progress, indeterminate);
-    }
-    Ok(())
-}
-
-#[tauri::command]
-async fn scan_media_file(app: AppHandle, file_path: String) -> Result<(), String> {
-    #[cfg(target_os = "android")]
-    {
-        let target = resolve_destination_path(&app, &file_path);
-        let target_str = target.to_string_lossy().to_string();
-        flow_mobile::call::<serde_json::Value>(
-            app,
-            "scanMediaFile",
-            serde_json::json!({
-                "path": target_str
-            }),
-        )
-        .await?;
-    }
-    #[cfg(not(target_os = "android"))]
-    {
-        let _ = (app, file_path);
-    }
-    Ok(())
-}
-
-#[tauri::command]
-async fn request_battery_exemption(app: AppHandle) -> Result<(), String> {
-    #[cfg(target_os = "android")]
-    {
-        flow_mobile::call::<serde_json::Value>(
-            app,
-            "requestIgnoreBatteryOptimizations",
-            serde_json::json!({}),
-        )
-        .await?;
-    }
-    #[cfg(not(target_os = "android"))]
-    {
-        let _ = app;
-    }
-    Ok(())
+    app.opener()
+        .reveal_item_in_dir(&target_str)
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
 async fn open_file_item(app: AppHandle, file_path: String) -> Result<(), String> {
     let target = resolve_safe_user_file(&app, &file_path).await?;
     let target_str = target.to_string_lossy().to_string();
-    #[cfg(not(target_os = "android"))]
-    {
-        app.opener()
-            .open_path(&target_str, None::<&str>)
-            .map_err(|e| e.to_string())
-    }
-    #[cfg(target_os = "android")]
-    {
-        flow_mobile::call::<serde_json::Value>(
-            app,
-            "openFile",
-            serde_json::json!({"path":target_str}),
-        )
-        .await?;
-        Ok(())
-    }
+    app.opener()
+        .open_path(&target_str, None::<&str>)
+        .map_err(|e| e.to_string())
 }
 
 #[tauri::command]
@@ -1457,8 +1266,6 @@ pub fn run() {
             if let Ok(mut guard) = app.state::<Arc<TaskManager>>().bridge_token.write() {
                 *guard = persisted_token;
             }
-            #[cfg(target_os = "android")]
-            app.handle().plugin(flow_mobile::init())?;
             #[cfg(desktop)]
             {
                 tray::setup_tray(app.handle())?;
@@ -1560,9 +1367,6 @@ pub fn run() {
             open_destination_folder,
             open_file_item,
             share_file_item,
-            scan_media_file,
-            request_battery_exemption,
-            sync_android_transfer_notification,
             delete_file_item,
             open_browser_extension_dir,
             system_shutdown,

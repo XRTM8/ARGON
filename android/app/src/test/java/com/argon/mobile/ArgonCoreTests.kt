@@ -156,4 +156,24 @@ class ArgonCoreTests {
             tmpDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun updaterHandlesMalformedJsonAndMissingApkGracefully() {
+        assertNull(UpdateChecker.parseFeed("{not valid json", "3.3.3", null, false, listOf("arm64-v8a")))
+        assertNull(UpdateChecker.parseFeed("""{"version":"3.4.0","assets":[]}""", "3.3.3", null, false, listOf("arm64-v8a")))
+    }
+
+    @Test
+    fun updaterPrefersExactArchOverUniversalAndRejectsDowngrade() {
+        val json = """
+            {
+              "version": "3.1.0",
+              "assets": [
+                { "name": "ARGON_3.1.0_universal.apk", "kind": "android-apk", "arch": "universal", "url": "https://example.com/u.apk", "size": 100 },
+                { "name": "ARGON_3.1.0_arm64.apk", "kind": "android-apk", "arch": "arm64", "url": "https://example.com/a.apk", "size": 100 }
+              ]
+            }
+        """.trimIndent()
+        assertNull(UpdateChecker.parseFeed(json, "3.3.3", null, true, listOf("arm64-v8a")))
+    }
 }

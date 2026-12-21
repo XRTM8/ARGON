@@ -79,11 +79,30 @@ describe('confirmed browser handoff', () => {
     await vi.waitFor(() => expect(chromeMock.downloads.resume).toHaveBeenCalledWith(42));
     expect(chromeMock.downloads.cancel).not.toHaveBeenCalled(); expect(local['handoff:42']).toBeUndefined();
   });
-  it('leaves browser downloads alone when the app is offline or uses an older protocol', async () => {
+  it('pauses early then resumes browser downloads when the app is offline or uses an older protocol', async () => {
     fetchMock.mockResolvedValue(response({ status: 'ok', app: 'ARGON' }));
     await import('../../browser-extension/background.js'); listeners.created({ ...item });
-    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
-    expect(chromeMock.downloads.pause).not.toHaveBeenCalled(); expect(chromeMock.downloads.cancel).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(chromeMock.downloads.resume).toHaveBeenCalledWith(42));
+    expect(chromeMock.downloads.pause).toHaveBeenCalledWith(42);
+    expect(chromeMock.downloads.cancel).not.toHaveBeenCalled();
+  });
+  it('wakes the desktop app via native messaging when offline and completes handoff', async () => {
+    let awake = false;
+    chromeMock.runtime.sendNativeMessage = vi.fn((host, msg, cb) => {
+      expect(host).toBe('com.otium.downloader');
+      expect(msg).toEqual({ action: 'wake' });
+      awake = true;
+      cb({ status: 'ok' });
+    });
+    fetchMock.mockImplementation(async (url) => {
+      if (!awake) throw new Error('offline');
+      return response(url.endsWith('/ping') ? { status: 'ok', app: 'ARGON', capabilities: ['persisted-handoff'] } : { status: 'accepted' });
+    });
+    await import('../../browser-extension/background.js');
+    listeners.created({ ...item });
+    await vi.waitFor(() => expect(chromeMock.runtime.sendNativeMessage).toHaveBeenCalled(), { timeout: 2000 });
+    await vi.waitFor(() => expect(chromeMock.downloads.cancel).toHaveBeenCalledWith(42), { timeout: 3000 });
+    expect(chromeMock.downloads.resume).not.toHaveBeenCalled();
   });
   it('recovers a paused, unconfirmed transfer when the service worker restarts', async () => {
     local['handoff:42'] = { id: 42, startTime: item.startTime, saved: false }; item.paused = true;
