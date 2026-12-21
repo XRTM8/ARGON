@@ -2,7 +2,7 @@
 
 ## العربية
 
-تطبيق لتنزيل الملفات ومشاركتها بين الأجهزة على الشبكة المحلية (v3.3.4). واجهة الحاسبة React وTypeScript ضمن Tauri، ومحرك التنزيل والنقل مكتوب بـ Rust. يضم المستودع أيضًا تطبيق أندرويد أصلي (Kotlin + Jetpack Compose + UniFFI) وإضافة للمتصفح.
+تطبيق لتنزيل الملفات ومشاركتها بين الأجهزة على الشبكة المحلية (v3.3.5). واجهة الحاسبة React وTypeScript ضمن Tauri، ومحرك التنزيل والنقل مكتوب بـ Rust. يضم المستودع أيضًا تطبيق أندرويد أصلي (Kotlin + Jetpack Compose + UniFFI) وإضافة للمتصفح.
 
 ### الموجود في المستودع
 
@@ -40,7 +40,7 @@ npm run tauri:build -- --bundles nsis
 
 ## English
 
-ARGON is a file downloader and local device-to-device sharing application (v3.3.4). Desktop uses React and TypeScript inside Tauri with Rust cores for downloads and transfers. The repository also includes a native Android app (Kotlin + Jetpack Compose + UniFFI) and a browser extension.
+ARGON is a file downloader and local device-to-device sharing application (v3.3.5). Desktop uses React and TypeScript inside Tauri with Rust cores for downloads and transfers. The repository also includes a native Android app (Kotlin + Jetpack Compose + UniFFI) and a browser extension.
 
 ### Repository contents
 
