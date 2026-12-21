@@ -3,6 +3,12 @@
 db-path = "~/.cargo/advisory-db"
 db-urls = ["https://github.com/rustsec/advisory-db"]
 yanked = "warn"
+ignore = [
+    # Transitive via librqbit 8.1.1 -> librqbit-upnp 1.0.0 -> quick-xml 0.37.5.
+    # Remove once ARGON upgrades librqbit to v9.
+    "RUSTSEC-2026-0194",
+    "RUSTSEC-2026-0195",
+]
 
 [licenses]
 allow = [
@@ -11,11 +17,11 @@ allow = [
     "Apache-2.0 WITH LLVM-exception",
     "BSD-2-Clause",
     "BSD-3-Clause",
+    "BSL-1.0",
     "ISC",
     "Zlib",
     "MPL-2.0",
     "Unicode-3.0",
-    "Unicode-DFS-2016",
     "CC0-1.0",
     "GPL-3.0-or-later",
     "GPL-3.0-only",
