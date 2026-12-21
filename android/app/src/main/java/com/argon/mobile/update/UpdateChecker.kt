@@ -131,7 +131,7 @@ object UpdateChecker {
         force: Boolean,
         supportedAbis: List<String>,
     ): AppUpdateInfo? {
-        val root = JSONObject(jsonText)
+        val root = runCatching { JSONObject(jsonText) }.getOrNull() ?: return null
         val remoteVersion = root.optString("version", "").trim()
         if (remoteVersion.isEmpty()) return null
         if (compareSemver(remoteVersion, currentVersion) <= 0) return null
