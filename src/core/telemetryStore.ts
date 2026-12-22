@@ -69,9 +69,30 @@ class ZeroGcTelemetryStore {
   private nativeToTask = new Map<string, { taskId: string; h1: number; h2: number }>();
   private hashBuckets = new Map<number, Set<{ taskId: string; h1: number; h2: number }>>();
   private taskToNative = new Map<string, string>();
-  private rafId: number | null = null;
-  private lastPollAt = 0;
+  private timerId: ReturnType<typeof setTimeout> | null = null;
   private pollingInFlight = false;
+  private cachedInvoke: ((cmd: string) => Promise<ArrayBuffer>) | null = null;
+  private visibilityAttached = false;
+
+  private ensureVisibilityListener() {
+    if (this.visibilityAttached || typeof document === 'undefined') return;
+    this.visibilityAttached = true;
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState === 'hidden') {
+        this.stopLoop();
+      } else if (this.nativeToTask.size > 0) {
+        this.ensureLoop();
+      }
+    });
+  }
+
+  private getInvoke(): Promise<(cmd: string) => Promise<ArrayBuffer>> {
+    if (this.cachedInvoke) return Promise.resolve(this.cachedInvoke);
+    return import('@tauri-apps/api/core').then(({ invoke }) => {
+      this.cachedInvoke = invoke as (cmd: string) => Promise<ArrayBuffer>;
+      return this.cachedInvoke;
+    });
+  }
 
   public bindNativeRun(taskId: string, nativeId: string | null) {
     const prev = this.taskToNative.get(taskId);
@@ -114,82 +135,99 @@ class ZeroGcTelemetryStore {
     const known = total > 0;
     const ratio = known ? Math.min(1, Math.max(0, downloaded / total)) : 0;
     const pct = known ? Math.min(100, Math.floor(ratio * 100)) : 0;
+    const roundedPct = known ? Math.min(100, Math.max(0, Math.round(ratio * 100))) : 0;
     const eta = known && speedBps > 0 ? Math.ceil(Math.max(0, total - downloaded) / speedBps) : 0;
+    const speedLabel = speedBps > 0 ? formatSpeed(speedBps) : '';
+    const etaLabel = eta > 0 ? formatEta(eta) : '';
 
     if (dom.progressBar) {
-      dom.progressBar.style.transform = `scaleX(${ratio})`;
+      const nextTransform = `scaleX(${ratio})`;
+      if (dom.progressBar.style.transform !== nextTransform) dom.progressBar.style.transform = nextTransform;
     }
     if (dom.progressWidthBar) {
-      dom.progressWidthBar.style.width = `${known ? Math.min(100, Math.max(0, Math.round(ratio * 100))) : 0}%`;
+      const nextWidth = `${roundedPct}%`;
+      if (dom.progressWidthBar.style.width !== nextWidth) dom.progressWidthBar.style.width = nextWidth;
     }
     if (dom.percentText) {
-      dom.percentText.textContent = `${known ? Math.min(100, Math.max(0, Math.round(ratio * 100))) : 0}%`;
+      const nextPctText = `${roundedPct}%`;
+      if (dom.percentText.textContent !== nextPctText) dom.percentText.textContent = nextPctText;
     }
     if (dom.bytesText) {
-      dom.bytesText.textContent = known
+      const nextBytesText = known
         ? `${formatBytes(downloaded)} / ${formatBytes(total)}`
         : formatBytes(downloaded);
+      if (dom.bytesText.textContent !== nextBytesText) dom.bytesText.textContent = nextBytesText;
     }
     if (dom.speedText) {
-      dom.speedText.textContent = speedBps > 0 ? formatSpeed(speedBps) : known && downloaded > 0 ? `${pct}%` : '—';
+      const nextSpeedText = speedLabel || (known && downloaded > 0 ? `${pct}%` : '—');
+      if (dom.speedText.textContent !== nextSpeedText) dom.speedText.textContent = nextSpeedText;
     }
-    if (dom.etaText) {
-      dom.etaText.textContent = eta > 0 ? formatEta(eta) : '';
+    if (dom.etaText && dom.etaText.textContent !== etaLabel) {
+      dom.etaText.textContent = etaLabel;
     }
     if (dom.compactRateText) {
-      dom.compactRateText.textContent =
-        speedBps > 0 ? `${formatSpeed(speedBps)}${eta > 0 ? ` · ${formatEta(eta)}` : ''}` : '';
+      const nextCompact = speedLabel ? `${speedLabel}${etaLabel ? ` · ${etaLabel}` : ''}` : '';
+      if (dom.compactRateText.textContent !== nextCompact) dom.compactRateText.textContent = nextCompact;
     }
   }
 
   private ensureLoop() {
-    if (this.rafId !== null || typeof window === 'undefined' || typeof requestAnimationFrame === 'undefined') return;
+    if (this.timerId !== null || typeof window === 'undefined') return;
     if (!('__TAURI_INTERNALS__' in window)) return;
+    this.ensureVisibilityListener();
+    if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
 
-    const step = (now: number) => {
+    const scheduleNext = () => {
       if (this.nativeToTask.size === 0) {
-        this.rafId = null;
+        this.timerId = null;
         return;
       }
       if (typeof document !== 'undefined' && document.visibilityState === 'hidden') {
-        this.rafId = requestAnimationFrame(step);
+        this.timerId = null;
         return;
       }
-      // Progress text remains readable at 10 updates per second without polling every frame.
-      if (now - this.lastPollAt >= 100 && !this.pollingInFlight) {
-        this.lastPollAt = now;
-        this.pollingInFlight = true;
-        void import('@tauri-apps/api/core')
-          .then(({ invoke }) => invoke<ArrayBuffer>('poll_telemetry_binary'))
-          .then((buffer) => {
-            if (buffer instanceof ArrayBuffer) {
-              parseBinaryTelemetryFrame(buffer, (h1, h2, downloaded, total, speedBps) => {
-                const bucket = this.hashBuckets.get(h1);
-                if (!bucket) return;
-                for (const entry of bucket) {
-                  if (entry.h2 === h2) {
-                    this.applyTaskMetrics(entry.taskId, downloaded, total, speedBps);
-                    break;
-                  }
-                }
-              });
-            }
-          })
-          .catch(() => {})
-          .finally(() => {
-            this.pollingInFlight = false;
-          });
-      }
-      this.rafId = requestAnimationFrame(step);
+      this.timerId = setTimeout(tick, 120);
     };
 
-    this.rafId = requestAnimationFrame(step);
+    const tick = () => {
+      this.timerId = null;
+      if (this.nativeToTask.size === 0) return;
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return;
+      if (this.pollingInFlight) {
+        scheduleNext();
+        return;
+      }
+      this.pollingInFlight = true;
+      void this.getInvoke()
+        .then((invoke) => invoke('poll_telemetry_binary'))
+        .then((buffer) => {
+          if (buffer instanceof ArrayBuffer) {
+            parseBinaryTelemetryFrame(buffer, (h1, h2, downloaded, total, speedBps) => {
+              const bucket = this.hashBuckets.get(h1);
+              if (!bucket) return;
+              for (const entry of bucket) {
+                if (entry.h2 === h2) {
+                  this.applyTaskMetrics(entry.taskId, downloaded, total, speedBps);
+                  break;
+                }
+              }
+            });
+          }
+        })
+        .catch(() => {})
+        .finally(() => {
+          this.pollingInFlight = false;
+          scheduleNext();
+        });
+    };
+
+    this.timerId = setTimeout(tick, 0);
   }
 
   private stopLoop() {
-    if (this.rafId !== null && typeof cancelAnimationFrame !== 'undefined') {
-      cancelAnimationFrame(this.rafId);
-      this.rafId = null;
+    if (this.timerId !== null) {
+      clearTimeout(this.timerId);
+      this.timerId = null;
     }
   }
 }

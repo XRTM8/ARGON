@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React, { memo, useId } from 'react';
 
 interface ThroughputSparklineProps {
   history: number[];
@@ -7,24 +7,37 @@ interface ThroughputSparklineProps {
   height?: number;
 }
 
-export const ThroughputSparkline: React.FC<ThroughputSparklineProps> = ({
+export const ThroughputSparkline: React.FC<ThroughputSparklineProps> = memo(({
   history,
   className = 'w-16 h-5',
   width = 64,
   height = 20
 }) => {
   const gradId = useId();
-  if (!history || history.length < 2) return null;
+  const len = history?.length || 0;
+  if (len < 2) return null;
 
-  const max = Math.max(...history, 1);
-  const points = history.map((val, idx) => {
-    const x = (idx / (history.length - 1)) * width;
-    const y = height - (val / max) * (height - 4) - 2;
-    return `${x.toFixed(1)},${y.toFixed(1)}`;
-  });
-
-  const pathD = `M ${points.join(' L ')}`;
-  const areaD = `M ${points[0]} L ${points.join(' L ')} L ${width},${height} L 0,${height} Z`;
+  let max = 1;
+  for (let i = 0; i < len; i++) {
+    if (history[i] > max) max = history[i];
+  }
+  const usableHeight = height - 4;
+  const invSpan = width / (len - 1);
+  let pathD = '';
+  let firstPoint = '';
+  for (let i = 0; i < len; i++) {
+    const x = (i * invSpan).toFixed(1);
+    const y = (height - (history[i] / max) * usableHeight - 2).toFixed(1);
+    const pt = `${x},${y}`;
+    if (i === 0) {
+      firstPoint = pt;
+      pathD = `M ${pt}`;
+    } else {
+      pathD += ` L ${pt}`;
+    }
+  }
+  const areaD = `${pathD} L ${width},${height} L 0,${height} Z`;
+  void firstPoint;
 
   return (
     <svg
@@ -36,18 +49,18 @@ export const ThroughputSparkline: React.FC<ThroughputSparklineProps> = ({
     >
       <defs>
         <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="var(--argon-accent, #9E1B42)" stopOpacity="0.35" />
-          <stop offset="100%" stopColor="var(--argon-accent, #9E1B42)" stopOpacity="0.0" />
+          <stop offset="0%" stopColor="var(--argon-accent, #5C9DFF)" stopOpacity="0.35" />
+          <stop offset="100%" stopColor="var(--argon-accent, #5C9DFF)" stopOpacity="0.0" />
         </linearGradient>
       </defs>
       <path d={areaD} fill={`url(#${gradId})`} />
       <path
         d={pathD}
-        stroke="var(--argon-accent, #9E1B42)"
+        stroke="var(--argon-accent, #5C9DFF)"
         strokeWidth="1.6"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
     </svg>
   );
-};
+});

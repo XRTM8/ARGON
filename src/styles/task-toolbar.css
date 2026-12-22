@@ -293,6 +293,7 @@ input[type=checkbox] {
   border-top: 1px solid var(--argon-border);
   background: var(--argon-panel);
   transition: background-color .14s ease, box-shadow .14s ease;
+  animation: argon-row-enter 0.24s cubic-bezier(0.16, 1, 0.3, 1);
   content-visibility: auto;
   contain-intrinsic-size: auto 68px;
   contain: layout style paint;
@@ -301,10 +302,10 @@ input[type=checkbox] {
   background: var(--argon-surface);
 }
 .download-row.is-selected {
-  background: rgba(158, 27, 66, 0.14);
+  background: rgba(92, 157, 255, 0.14);
 }
 .download-row.is-inspected {
-  background: rgba(158, 27, 66, 0.08);
+  background: rgba(92, 157, 255, 0.08);
   box-shadow: inset 3px 0 0 var(--argon-accent);
 }
 :dir(rtl) .download-row.is-inspected {

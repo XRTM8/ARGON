@@ -172,7 +172,22 @@ fun DownloadsScreen(
     }
 
     val categories = remember(items) {
-        items.map { it.category.lowercase() }.distinct().filter { it.isNotBlank() }
+        val seen = LinkedHashSet<String>()
+        for (item in items) {
+            val cat = item.category.lowercase()
+            if (cat.isNotBlank()) seen.add(cat)
+        }
+        seen.toList()
+    }
+
+    val statusCounts = remember(items) {
+        var completed = 0
+        var error = 0
+        for (item in items) {
+            if (item.status.equals("completed", ignoreCase = true)) completed++
+            else if (item.status.equals("error", ignoreCase = true)) error++
+        }
+        Triple(items.size - completed - error, completed, error)
     }
 
     val filtered = remember(items, searchQuery, filter, categoryFilter) {
@@ -439,10 +454,8 @@ fun DownloadsScreen(
         }
 
         if (items.isNotEmpty()) {
-            item {
-                val completedCount = items.count { it.status.equals("completed", ignoreCase = true) }
-                val errorCount = items.count { it.status.equals("error", ignoreCase = true) }
-                val activeCount = items.size - completedCount - errorCount
+            item(key = "filter_bar", contentType = "filter_bar") {
+                val (activeCount, completedCount, errorCount) = statusCounts
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
@@ -700,7 +713,7 @@ fun DownloadsScreen(
                 }
             }
         } else {
-            items(filtered, key = { it.id }) { item ->
+            items(filtered, key = { it.id }, contentType = { "download_item" }) { item ->
                 val isSelected = item.id in selectedIds
                 DownloadItemCard(
                     item = item,

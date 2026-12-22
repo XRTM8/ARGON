@@ -68,7 +68,7 @@
 }
 :root[data-theme="light"] .argon-emblem-wrap {
   background: var(--argon-accent-soft);
-  border-color: rgba(114, 20, 43, 0.28);
+  border-color: rgba(37, 99, 235, 0.28);
   box-shadow: none;
 }
 :root[data-theme="light"] .argon-brand-text strong {
@@ -152,11 +152,11 @@
   justify-content: center;
   border-radius: 9999px;
   background: var(--argon-accent-grad);
-  color: #FFFFFF;
+  color: var(--argon-accent-contrast);
   font-size: 10px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  box-shadow: 0 2px 6px rgba(158, 27, 66, 0.35);
+  box-shadow: 0 2px 6px rgba(92, 157, 255, 0.30);
 }
 .sidebar-navigation button:last-child {
   margin-top: 14px;

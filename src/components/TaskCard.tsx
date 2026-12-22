@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import {
   Play,
   Pause,
@@ -37,7 +37,7 @@ interface Props {
   onShare?: (task: DownloadTask) => void;
 }
 
-export function TaskCard({
+export const TaskCard = memo(function TaskCard({
   task,
   lang,
   onPause,
@@ -283,7 +283,20 @@ export function TaskCard({
       )}
 
       {task.errorMessage && (
-        <p className="task-error"><AlertCircle size={14} /><span>{humanizeErrorMessage(task.errorMessage, lang)}</span></p>
+        <div className="task-error" role="alert">
+          <AlertCircle size={14} />
+          <span style={{ flex: 1 }}>{humanizeErrorMessage(task.errorMessage, lang)}</span>
+          {!expanded && (
+            <button
+              type="button"
+              className="text-button"
+              style={{ flexShrink: 0, color: 'var(--argon-accent)' }}
+              onClick={() => setExpanded(true)}
+            >
+              {ar ? 'تحديث الرابط / التفاصيل' : 'Update URL / Details'}
+            </button>
+          )}
+        </div>
       )}
 
       {task.resumeNotice && (
@@ -339,4 +352,4 @@ export function TaskCard({
       )}
     </article>
   );
-}
+});

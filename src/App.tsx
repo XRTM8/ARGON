@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   AlertCircle,
   X,
@@ -11,14 +11,22 @@ import { Header, type MainViewTab } from './components/Header';
 import { Topbar } from './components/Topbar';
 import { QuickAddBar } from './components/QuickAddBar';
 import { TaskList } from './components/TaskList';
-import { TaskInspector } from './components/TaskInspector';
-import { CommandPalette } from './components/CommandPalette';
-import { SettingsView, type SettingsTab } from './components/SettingsView';
-import { BrowserView } from './components/BrowserView';
-import { HistoryView } from './components/HistoryView';
-import { MiniWidget } from './components/MiniWidget';
-import { SharingView, ClipboardView, FlowDialogs, SendDownloadDialog } from './components/FlowPanels';
+import { FlowDialogs } from './components/flow/FlowDialogs';
+import { SendDownloadDialog } from './components/flow/SendDownloadDialog';
+import { ClipboardToast } from './components/ClipboardToast';
+import type { SettingsTab } from './components/SettingsView';
 import { downloadManager } from './core/downloadManager';
+import { haptics } from './core/haptics';
+import { soundEngine } from './core/sound';
+
+const TaskInspector = lazy(() => import('./components/TaskInspector').then((m) => ({ default: m.TaskInspector })));
+const CommandPalette = lazy(() => import('./components/CommandPalette').then((m) => ({ default: m.CommandPalette })));
+const SettingsView = lazy(() => import('./components/SettingsView').then((m) => ({ default: m.SettingsView })));
+const BrowserView = lazy(() => import('./components/BrowserView').then((m) => ({ default: m.BrowserView })));
+const HistoryView = lazy(() => import('./components/HistoryView').then((m) => ({ default: m.HistoryView })));
+const MiniWidget = lazy(() => import('./components/MiniWidget').then((m) => ({ default: m.MiniWidget })));
+const SharingView = lazy(() => import('./components/flow/SharingView').then((m) => ({ default: m.SharingView })));
+const ClipboardView = lazy(() => import('./components/flow/ClipboardView').then((m) => ({ default: m.ClipboardView })));
 import { updateManager } from './core/updates/updateManager';
 import { useFlow } from './core/useFlow';
 import { useAppEvents } from './core/useAppEvents';
@@ -125,9 +133,26 @@ export function App() {
         lastStructSigRef.current = sig;
         setTasks([...nextTasks]);
       }
-      setStats({ ...downloadManager.getStats() });
-      setSpeedHistory(downloadManager.getSpeedHistory());
-      setRuntime(downloadManager.getRuntimeStatus());
+      const nextStats = downloadManager.getStats();
+      setStats((prev) =>
+        prev.activeCount === nextStats.activeCount &&
+        prev.queuedCount === nextStats.queuedCount &&
+        prev.completedCount === nextStats.completedCount &&
+        prev.totalBytesDownloaded === nextStats.totalBytesDownloaded &&
+        prev.currentTotalSpeed === nextStats.currentTotalSpeed &&
+        prev.speedLimitBytesPerSec === nextStats.speedLimitBytesPerSec
+          ? prev
+          : { ...nextStats }
+      );
+      const nextHistory = downloadManager.getSpeedHistory();
+      setSpeedHistory((prev) =>
+        prev.length === nextHistory.length &&
+        prev[prev.length - 1] === nextHistory[nextHistory.length - 1]
+          ? prev
+          : nextHistory
+      );
+      const nextRuntime = downloadManager.getRuntimeStatus();
+      setRuntime((prev) => (prev !== nextRuntime ? nextRuntime : prev));
       const nextTheme = downloadManager.getSettings().theme ?? 'dark';
       setTheme((prev) => (prev !== nextTheme ? nextTheme : prev));
     });
@@ -160,6 +185,13 @@ export function App() {
     torrentMeta?: TorrentMetadata
   ) => {
     setActiveView('downloads');
+    const settings = downloadManager.getSettings();
+    if (settings.enableSound) {
+      soundEngine.enabled = true;
+      soundEngine.volume = settings.soundVolume ?? 0.5;
+      soundEngine.playStartSweep();
+    }
+    haptics.light();
     void downloadManager.addTaskAsync(url, filename, segments, expectedSha256, undefined, mediaInfo, queueId, mirrors, torrentMeta);
   };
 
@@ -197,15 +229,17 @@ export function App() {
   if (miniMode) {
     return (
       <>
-        <MiniWidget
-          lang={lang}
-          theme={theme}
-          tasks={tasks}
-          stats={stats}
-          speedHistory={speedHistory}
-          onToggleTheme={toggleTheme}
-          onRestore={() => void toggleMiniMode(false)}
-        />
+        <Suspense fallback={null}>
+          <MiniWidget
+            lang={lang}
+            theme={theme}
+            tasks={tasks}
+            stats={stats}
+            speedHistory={speedHistory}
+            onToggleTheme={toggleTheme}
+            onRestore={() => void toggleMiniMode(false)}
+          />
+        </Suspense>
         <FlowDialogs lang={lang} />
       </>
     );
@@ -213,7 +247,7 @@ export function App() {
 
   return (
     <div className="argon-app">
-      <Header lang={lang} activeTab={activeView} onTabChange={setActiveView} stats={stats} runtime={runtime} />
+      <Header lang={lang} activeTab={activeView} onTabChange={setActiveView} activeCount={stats.activeCount} runtime={runtime} />
 
       <div className="argon-content">
         <Topbar
@@ -348,18 +382,22 @@ export function App() {
 
                 {inspectedTask && (
                   <div className="desktop-inspector-wrap">
-                    <TaskInspector key={inspectedTask.id} task={inspectedTask} lang={lang} onClose={() => setInspectedId(null)} />
+                    <Suspense fallback={null}>
+                      <TaskInspector key={inspectedTask.id} task={inspectedTask} lang={lang} onClose={() => setInspectedId(null)} />
+                    </Suspense>
                   </div>
                 )}
               </div>
             </>
           )}
 
-          {activeView === 'sharing' && <SharingView lang={lang} onSwitchTab={setActiveView} />}
-          {activeView === 'clipboard' && <ClipboardView lang={lang} onDownload={(url) => add(url)} onSwitchTab={setActiveView} />}
-          {activeView === 'history' && <HistoryView lang={lang} tasks={tasks} />}
-          {activeView === 'browser' && <BrowserView lang={lang} />}
-          {activeView === 'settings' && <SettingsView lang={lang} requestedTab={settingsTabRequest} />}
+          <Suspense fallback={null}>
+            {activeView === 'sharing' && <SharingView lang={lang} onSwitchTab={setActiveView} />}
+            {activeView === 'clipboard' && <ClipboardView lang={lang} onDownload={(url) => add(url)} onSwitchTab={setActiveView} />}
+            {activeView === 'history' && <HistoryView lang={lang} tasks={tasks} />}
+            {activeView === 'browser' && <BrowserView lang={lang} />}
+            {activeView === 'settings' && <SettingsView lang={lang} requestedTab={settingsTabRequest} />}
+          </Suspense>
         </main>
       </div>
 
@@ -374,19 +412,35 @@ export function App() {
         />
       )}
 
-      <CommandPalette
-        open={paletteOpen}
-        onClose={() => setPaletteOpen(false)}
-        lang={lang}
-        theme={theme}
-        onNavigate={setActiveView}
-        onPauseAll={() => downloadManager.pauseAll()}
-        onResumeAll={() => downloadManager.resumeAll()}
-        onToggleTheme={toggleTheme}
-        onToggleLang={() => setLang(ar ? 'en' : 'ar')}
-        onSetSpeedLimit={(limit) => void downloadManager.updateSettings({ globalSpeedLimitBytes: limit })}
-        onFocusIntake={() => setTimeout(() => document.getElementById('download-url')?.focus(), 40)}
-      />
+      {paletteOpen && (
+        <Suspense fallback={null}>
+          <CommandPalette
+            open={paletteOpen}
+            onClose={() => setPaletteOpen(false)}
+            lang={lang}
+            theme={theme}
+            onNavigate={setActiveView}
+            onPauseAll={() => downloadManager.pauseAll()}
+            onResumeAll={() => downloadManager.resumeAll()}
+            onToggleTheme={toggleTheme}
+            onToggleLang={() => setLang(ar ? 'en' : 'ar')}
+            onSetSpeedLimit={(limit) => void downloadManager.updateSettings({ globalSpeedLimitBytes: limit })}
+            onFocusIntake={() => setTimeout(() => document.getElementById('download-url')?.focus(), 40)}
+          />
+        </Suspense>
+      )}
+
+      {clipboardUrl && activeView !== 'downloads' && (
+        <ClipboardToast
+          url={clipboardUrl.text}
+          lang={lang}
+          onDownload={(url) => {
+            setClipboardUrl(null);
+            add(url);
+          }}
+          onDismiss={() => setClipboardUrl(null)}
+        />
+      )}
 
       {dragging && (
         <div className="url-drop-overlay">

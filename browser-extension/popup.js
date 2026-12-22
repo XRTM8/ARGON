@@ -3,7 +3,7 @@ import { buildAuthHeaders, connection, sendDownload, setBridgeToken } from './br
 const $ = id => document.getElementById(id);
 let settings = await chrome.storage.local.get(DEFAULTS), language = settings.language === 'en' ? 'en' : 'ar', theme = settings.theme === 'light' ? 'light' : 'dark';
 setBridgeToken(settings.bridgeToken || '');
-let tab, media = [], pageFiles = [], online = false, hasFfmpeg = false, needsPairing = false, busy = false;
+let tab, media = [], pageFiles = [], online = false, hasFfmpeg = false, needsPairing = false, busy = false, filterKind = 'all';
 const sent = new Set();
 const t = (ar,en) => language === 'ar' ? ar : en;
 function applyTheme(){
@@ -15,7 +15,10 @@ function message(text='',error=false){$('feedback').textContent=text;$('feedback
 function labels(){
  applyTheme();
  document.documentElement.lang=language;document.documentElement.dir=language==='ar'?'rtl':'ltr';$('language').textContent=t('EN','عربي');
- for(const [id,ar,en]of [['optionsLabel','خيارات','Options'],['captureLabel','التقاط التنزيلات تلقائياً','Capture browser downloads'],['videoLabel','إظهار زر التنزيل على الفيديو','Show video download button'],['cookiesLabel','تمرير الكوكيز للمواقع المحمية','Forward cookies for gated sites'],['minSizeLabel','أقل حجم للالتقاط','Minimum capture size'],['anySize','أي حجم','Any size'],['manualLabel','رابط يدوي','Manual link'],['sendBtn','تنزيل','Download'],['privacyLabel','اكتشاف محلي','Local discovery'],['pairLabel','أدخل مفتاح الربط من صفحة «إضافة المتصفح» داخل ARGON','Enter Bridge Key from ARGON Browser Integration'],['saveTokenBtn','ربط','Pair']])$(id).textContent=t(ar,en);
+ for(const [id,ar,en]of [['optionsLabel','خيارات','Options'],['captureLabel','التقاط التنزيلات تلقائياً','Capture browser downloads'],['askBeforeLabel','نافذة تأكيد قبل التحميل (IDM)','Ask before download (IDM dialog)'],['autoCancelLabel','منع وإخفاء تحميل المتصفح','Cancel & hide browser download'],['videoLabel','إظهار زر التنزيل على الفيديو','Show video download button'],['cookiesLabel','تمرير الكوكيز للمواقع المحمية','Forward cookies for gated sites'],['minSizeLabel','أقل حجم للالتقاط','Minimum capture size'],['anySize','أي حجم','Any size'],['manualLabel','رابط يدوي','Manual link'],['sendBtn','تنزيل','Download'],['privacyLabel','اكتشاف محلي','Local discovery'],['pairLabel','أدخل مفتاح الربط من صفحة «إضافة المتصفح» داخل ARGON','Enter Bridge Key from ARGON Browser Integration'],['saveTokenBtn','ربط','Pair']])$(id).textContent=t(ar,en);
+ const extId=chrome.runtime?.id||'';
+ $('copyExtId').hidden=!extId;
+ if(extId)$('copyExtId').textContent=t(`نسخ معرّف الإضافة · ${extId.slice(0,8)}…`,`Copy Extension ID · ${extId.slice(0,8)}…`);
  $('version').textContent=`v${chrome.runtime.getManifest().version}`;
  $('checkStatus').setAttribute('aria-label',t('فحص الاتصال','Check connection'));$('scanPage').setAttribute('aria-label',t('تحديث الملفات المكتشفة','Refresh detected files'));
  const host=httpUrl(tab?.url)?.hostname;$('excludeSite').hidden=!host;
@@ -28,8 +31,38 @@ function items(){
  for(const item of [...(platform?[platform]:media.filter(item=>item.supported||item.playlist)),...pageFiles.filter(item=>!platform||!item.media)])if(!found.has(item.url))found.set(item.url,item);
  return [...found.values()].slice(0,40);
 }
+function itemCategory(item){
+ const ext = (item.filename || item.url || '').toLowerCase();
+ if (item.playlist || item.platform || item.media || /\.(mp4|webm|mkv|mov|mp3|m4a|ogg|wav|flac|aac)(?:$|[?#])/.test(ext)) return 'media';
+ if (/\.(zip|rar|7z|tar|gz|iso)(?:$|[?#])/.test(ext)) return 'archive';
+ return 'other';
+}
+function filteredItems(){
+ const all = items();
+ return filterKind === 'all' ? all : all.filter(item => itemCategory(item) === filterKind);
+}
 function render(){
- const files=items();$('filesHeading').textContent=t('ملفات الصفحة','Page downloads')+(files.length?` (${files.length})`:'');$('mediaList').replaceChildren();$('emptyMedia').hidden=!!files.length;
+ const allFiles=items();
+ const files=filteredItems();
+ $('filesHeading').textContent=t('ملفات الصفحة','Page downloads')+(allFiles.length?` (${allFiles.length})`:'');
+ const grabCount=files.filter(i=>!sent.has(i.url)&&(!i.playlist||hasFfmpeg)).length;
+ $('grabAllBtn').hidden=grabCount<2;
+ $('grabAllBtn').textContent=t(`تحميل الكل (${grabCount})`,`Grab all (${grabCount})`);
+ $('grabAllBtn').disabled=busy||!online||needsPairing;
+ $('filterRow').hidden=allFiles.length<2;
+ $('filterRow').replaceChildren();
+ if(allFiles.length>=2){
+  for(const [key,ar,en] of [['all','الكل','All'],['media','وسائط','Media'],['archive','مضغوط','Archives'],['other','ملفات','Files']]){
+   const cnt=key==='all'?allFiles.length:allFiles.filter(i=>itemCategory(i)===key).length;
+   if(key!=='all'&&cnt===0)continue;
+   const pill=document.createElement('button');
+   pill.type='button';pill.className=`filter-pill${filterKind===key?' is-active':''}`;
+   pill.textContent=`${t(ar,en)} (${cnt})`;
+   pill.addEventListener('click',()=>{filterKind=key;render();});
+   $('filterRow').append(pill);
+  }
+ }
+ $('mediaList').replaceChildren();$('emptyMedia').hidden=!!files.length;
  $('emptyMedia').textContent=httpUrl(tab?.url)?t('شغّل الفيديو أو افتح صفحة فيها ملفات. تظهر التنزيلات هنا تلقائياً.','Play a video or open a page with file links. Downloads appear here automatically.'):t('افتح صفحة فيديو أو ملفات؛ هذه صفحة إعدادات المتصفح.','Open a video or file page. Browser settings cannot be scanned.');
  for(const item of files){
   const row=document.createElement('div');row.className='file-item';const info=document.createElement('div');info.className='file-info';const title=document.createElement('span');title.className='file-title';title.dir='auto';title.textContent=item.filename;title.title=item.filename;
@@ -43,7 +76,7 @@ async function check(){
   const ping=await connection();online=true;hasFfmpeg=!!ping.capabilities?.includes('ffmpeg-hls');
   needsPairing=!!ping.authRequired&&!ping.authenticated;
   $('pairBox').hidden=!needsPairing;
-  if(needsPairing){$('statusText').textContent=t('بانتظار مفتاح الربط','Pairing required');$('statusDot').className='dot';}
+  if(needsPairing){$('statusText').textContent=t('بانتظار مفتاح الربط','Pairing required');$('statusDot').className='dot';setTimeout(()=>{try{$('bridgeTokenInput').focus();}catch{}},40);}
   else{$('statusText').textContent=t('متصل بـ ARGON','Connected to ARGON');$('statusDot').className='dot online';}
   $('statusHelp').hidden=true;
  }
@@ -78,6 +111,12 @@ async function scan(){
  try{const result=await chrome.scripting.executeScript({target:{tabId:tab.id},func:scanPageLinks});pageFiles=result[0]?.result||[];render();}catch{/* Restricted browser pages cannot be scanned. */}
 }
 $('checkStatus').addEventListener('click',check);$('scanPage').addEventListener('click',()=>void scan());
+$('grabAllBtn').addEventListener('click',async()=>{
+ const targets=filteredItems().filter(i=>!sent.has(i.url)&&(!i.playlist||hasFfmpeg));
+ if(!targets.length||busy||!online||needsPairing)return;
+ for(const item of targets){await send(item);}
+ message(t(`تمت إضافة ${targets.length} رابط إلى ARGON.`,`Added ${targets.length} links to ARGON.`));
+});
 $('saveTokenBtn').addEventListener('click',async()=>{
  const token=$('bridgeTokenInput').value.trim();
  settings.bridgeToken=token;setBridgeToken(token);
@@ -92,8 +131,9 @@ $('saveTokenBtn').addEventListener('click',async()=>{
 });
 $('themeToggle').addEventListener('click',async()=>{theme=theme==='dark'?'light':'dark';await chrome.storage.local.set({theme});applyTheme();});
 $('language').addEventListener('click',async()=>{language=language==='ar'?'en':'ar';await chrome.storage.local.set({language});labels();void check();});
-$('interceptToggle').checked=settings.autoIntercept;$('videoToggle').checked=settings.showVideoButton;$('cookiesToggle').checked=!!settings.forwardCookies;
-for(const[id,key]of [['interceptToggle','autoIntercept'],['videoToggle','showVideoButton']])$(id).addEventListener('change',async()=>{settings[key]=$(id).checked;await chrome.storage.local.set({[key]:settings[key]});});
+$('interceptToggle').checked=settings.autoIntercept;$('askBeforeToggle').checked=settings.askBeforeDownload!==false;$('autoCancelToggle').checked=settings.autoCancelBrowserDownload!==false;$('videoToggle').checked=settings.showVideoButton;$('cookiesToggle').checked=!!settings.forwardCookies;
+for(const[id,key]of [['interceptToggle','autoIntercept'],['askBeforeToggle','askBeforeDownload'],['autoCancelToggle','autoCancelBrowserDownload'],['videoToggle','showVideoButton']])$(id).addEventListener('change',async()=>{settings[key]=$(id).checked;await chrome.storage.local.set({[key]:settings[key]});});
+$('copyExtId').addEventListener('click',async()=>{try{await navigator.clipboard.writeText(chrome.runtime.id);message(t('تم نسخ معرّف الإضافة.','Extension ID copied.'));}catch{message(chrome.runtime.id);}});
 $('cookiesToggle').addEventListener('change',async()=>{
  const want=$('cookiesToggle').checked;
  if(want && chrome.permissions?.request){

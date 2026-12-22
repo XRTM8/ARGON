@@ -127,8 +127,8 @@
 .segment-pill-btn.is-active {
   background: var(--argon-accent-grad);
   border-color: var(--argon-accent-deep);
-  color: #FFFFFF;
-  box-shadow: 0 2px 8px rgba(158, 27, 66, 0.35);
+  color: var(--argon-accent-contrast);
+  box-shadow: 0 2px 8px rgba(92, 157, 255, 0.30);
 }
 .argon-switch {
   width: 44px;
@@ -145,7 +145,7 @@
 .argon-switch[aria-checked="true"] {
   background: var(--argon-accent);
   border-color: var(--argon-accent);
-  box-shadow: 0 0 10px rgba(158, 27, 66, 0.42);
+  box-shadow: 0 0 10px rgba(92, 157, 255, 0.40);
 }
 .argon-switch-thumb {
   width: 18px;

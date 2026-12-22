@@ -13,6 +13,8 @@ export function BrowserView({ lang }: { lang: 'ar' | 'en' }) {
   const [error, setError] = useState('');
   const [copied, setCopied] = useState('');
   const [snifferUrl, setSnifferUrl] = useState('https://');
+  const [customExtId, setCustomExtId] = useState('');
+  const [extIdSaved, setExtIdSaved] = useState(false);
 
   const check = async () => {
     setStatus('checking');
@@ -51,6 +53,29 @@ export function BrowserView({ lang }: { lang: 'ar' | 'en' }) {
       const fresh = await invoke<string>('regenerate_bridge_token');
       setBridgeToken(fresh);
       setCopied('');
+    } catch (err) {
+      setError(String(err));
+    }
+  };
+
+  const saveExtensionId = async () => {
+    setError('');
+    setExtIdSaved(false);
+    const cleaned = customExtId.trim().toLowerCase();
+    if (!/^[a-p]{32}$/.test(cleaned)) {
+      setError(
+        ar
+          ? 'معرّف الإضافة غير صالح — يجب أن يتكون من 32 حرفاً (a-p). انسخه من نافذة الإضافة.'
+          : 'Invalid extension ID — expected 32 characters (a-p). Copy it from the extension popup.'
+      );
+      return;
+    }
+    try {
+      const { invoke } = await import('@tauri-apps/api/core');
+      await invoke('set_extension_id', { id: cleaned });
+      setExtIdSaved(true);
+      setCustomExtId('');
+      setTimeout(() => setExtIdSaved(false), 3000);
     } catch (err) {
       setError(String(err));
     }
@@ -224,6 +249,45 @@ export function BrowserView({ lang }: { lang: 'ar' | 'en' }) {
               </p>
             </div>
           )}
+
+          <div className="browser-setup glass-panel" style={{ marginBottom: '1rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
+              <strong>{ar ? 'جاهزية الالتقاط التلقائي (IDM Mode)' : 'Auto-Capture Health (IDM Mode)'}</strong>
+              <span className="queue-pill" style={{ color: status === 'ready' ? 'var(--argon-emerald)' : 'var(--argon-amber)' }}>
+                {status === 'ready' ? (ar ? 'جاهز' : 'Ready') : ar ? 'قيد الفحص / غير جاهز' : 'Checking / Offline'}
+              </span>
+            </div>
+            <div style={{ display: 'grid', gap: 8, fontSize: 12.5, marginBottom: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ color: status === 'ready' ? 'var(--argon-emerald)' : 'var(--argon-muted)' }}>{status === 'ready' ? '●' : '○'}</span>
+                <span>{ar ? '1. الجسر المحلي يعمل على 127.0.0.1:41523' : '1. Local bridge listening on 127.0.0.1:41523'}</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ color: bridgeToken ? 'var(--argon-emerald)' : 'var(--argon-muted)' }}>{bridgeToken ? '●' : '○'}</span>
+                <span>{ar ? '2. مفتاح الربط (Bridge Key) جاهز للنسخ واللصق في الإضافة' : '2. Bridge Key ready to paste into the extension'}</span>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <span style={{ color: extIdSaved ? 'var(--argon-emerald)' : 'var(--argon-info)' }}>{extIdSaved ? '●' : '○'}</span>
+                <span>{ar ? '3. اختياري للإضافة المثبتة يدوياً (Unpacked): سجّل معرّفها لتعمل ميزة إيقاظ التطبيق تلقائياً' : '3. Optional for unpacked extension: register its ID for automatic app wake'}</span>
+              </div>
+            </div>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              <input
+                type="text"
+                className="argon-input"
+                dir="ltr"
+                style={{ flex: 1, minWidth: 220, fontFamily: 'monospace' }}
+                value={customExtId}
+                onChange={(e) => setCustomExtId(e.target.value)}
+                placeholder={ar ? 'معرّف الإضافة (32 حرفاً a-p)' : 'Extension ID (32 chars a-p)'}
+                spellCheck={false}
+              />
+              <button type="button" className="action-button primary" onClick={() => void saveExtensionId()}>
+                {extIdSaved ? <Check size={14} /> : null}
+                <span>{extIdSaved ? (ar ? 'تم التسجيل' : 'Registered') : ar ? 'تسجيل المعرّف' : 'Register ID'}</span>
+              </button>
+            </div>
+          </div>
 
           <BrowserExtensionSteps
             lang={lang}

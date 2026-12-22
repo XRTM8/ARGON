@@ -1,3 +1,4 @@
+import { memo } from 'react';
 import {
   ArrowDownToLine,
   Send,
@@ -6,20 +7,19 @@ import {
   Sliders
 } from 'lucide-react';
 import { ArgonMark } from './ArgonMark';
-import type { DownloadStats } from '../types/downloader';
 
 export type MainViewTab = 'downloads' | 'sharing' | 'clipboard' | 'history' | 'browser' | 'settings';
-export const CURRENT_VERSION = '3.3.5';
+export const CURRENT_VERSION = '3.4.0';
 
 interface Props {
   lang: 'ar' | 'en';
   activeTab: MainViewTab;
   onTabChange: (tab: MainViewTab) => void;
-  stats: DownloadStats;
+  activeCount: number;
   runtime: 'preview' | 'starting' | 'ready' | 'error';
 }
 
-export function Header({ lang, activeTab, onTabChange, stats, runtime }: Props) {
+export const Header = memo(function Header({ lang, activeTab, onTabChange, activeCount, runtime }: Props) {
   const ar = lang === 'ar';
   const isFlowActive = activeTab === 'sharing' || activeTab === 'clipboard';
 
@@ -35,7 +35,7 @@ export function Header({ lang, activeTab, onTabChange, stats, runtime }: Props) 
       id: 'downloads',
       label: ar ? 'التنزيلات' : 'Downloads',
       icon: ArrowDownToLine,
-      count: stats.activeCount,
+      count: activeCount,
       active: activeTab === 'downloads'
     },
     {
@@ -111,6 +111,6 @@ export function Header({ lang, activeTab, onTabChange, stats, runtime }: Props) 
       </div>
     </aside>
   );
-}
+});
 
 export default Header;

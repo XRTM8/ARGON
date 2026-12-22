@@ -13,8 +13,8 @@
 }
 .quick-add.drag-active {
   border-color: var(--argon-accent-hover);
-  background: linear-gradient(180deg, rgba(158, 27, 66, 0.22) 0%, rgba(158, 27, 66, 0.05) 100%);
-  box-shadow: 0 0 26px rgba(158, 27, 66, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  background: linear-gradient(180deg, rgba(92, 157, 255, 0.20) 0%, rgba(92, 157, 255, 0.05) 100%);
+  box-shadow: 0 0 26px rgba(92, 157, 255, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.12);
 }
 .quick-add-heading {
   display: flex;
@@ -81,7 +81,7 @@
 }
 .url-field textarea:focus, .url-field input:focus {
   border-color: var(--argon-accent);
-  box-shadow: var(--argon-input-shadow), 0 0 0 3px rgba(158, 27, 66, 0.20);
+  box-shadow: var(--argon-input-shadow), 0 0 0 3px rgba(92, 157, 255, 0.22);
   outline: none;
 }
 .url-field > button { position: absolute; inset-inline-end: 5px; top: 5px; }
@@ -113,7 +113,7 @@
   color: var(--argon-accent);
 }
 .media-pill-btn:hover:not(:disabled) {
-  background: rgba(158, 27, 66, 0.24);
+  background: rgba(92, 157, 255, 0.22);
 }
 .media-pill-btn.is-torrent {
   border-color: rgba(245, 158, 11, 0.45);

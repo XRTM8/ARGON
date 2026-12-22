@@ -4,13 +4,17 @@ import {
   Sun,
   Moon,
   Command,
-  Minimize2
+  Minimize2,
+  Gauge
 } from 'lucide-react';
 import { ArgonMark } from './ArgonMark';
 import { ThroughputSparkline } from './ThroughputSparkline';
 import { formatSpeed } from '../core/segmentation';
+import { downloadManager } from '../core/downloadManager';
 import type { DownloadStats } from '../types/downloader';
 import type { MainViewTab } from './Header';
+
+const SPEED_PRESETS = [0, 5 * 1024 * 1024, 2 * 1024 * 1024, 1024 * 1024, 512 * 1024];
 
 interface Props {
   lang: 'ar' | 'en';
@@ -40,6 +44,18 @@ export function Topbar({
   onToggleLang
 }: Props) {
   const ar = lang === 'ar';
+  const currentLimit = stats.speedLimitBytesPerSec || 0;
+  const cycleSpeedLimit = () => {
+    const idx = SPEED_PRESETS.indexOf(currentLimit);
+    const next = SPEED_PRESETS[(idx + 1) % SPEED_PRESETS.length];
+    void downloadManager.updateSettings({ globalSpeedLimitBytes: next });
+  };
+  const limitLabel =
+    currentLimit > 0
+      ? formatSpeed(currentLimit).replace('/s', '')
+      : ar
+        ? '∞'
+        : 'Max';
 
   return (
     <header className="argon-topbar">
@@ -76,6 +92,19 @@ export function Topbar({
             <span className="hud-count">{stats.activeCount}</span>
           )}
         </div>
+
+        <button
+          type="button"
+          className={`topbar-chip hide-on-mobile ${currentLimit > 0 ? 'is-active' : ''}`}
+          onClick={cycleSpeedLimit}
+          aria-label={ar ? 'حد السرعة العام' : 'Global speed limit'}
+          title={ar ? 'انقر لتغيير حد السرعة العام (غير محدود / 5 / 2 / 1 MB/s)' : 'Cycle global speed limit (Max / 5 / 2 / 1 MB/s / 512 KB/s)'}
+          dir="ltr"
+          style={currentLimit > 0 ? { borderColor: 'var(--argon-border-active)', color: 'var(--argon-accent)' } : undefined}
+        >
+          <Gauge size={13} />
+          <span className="tabular-nums">{limitLabel}</span>
+        </button>
 
         <button
           type="button"

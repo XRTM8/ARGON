@@ -2,54 +2,54 @@
   color-scheme: dark;
   --font-sans: 'Plus Jakarta Sans Variable', 'Tajawal', system-ui, sans-serif;
   --font-mono: ui-monospace, 'Cascadia Mono', 'SFMono-Regular', Menlo, Monaco, Consolas, monospace;
-  --argon-bg: #090A0E;
-  --argon-sidebar: #0E1016;
-  --argon-panel: #13161E;
-  --argon-surface: #191D27;
-  --argon-surface-hover: #212634;
-  --argon-surface-recessed: rgba(9, 10, 14, 0.78);
-  --argon-input-bg: #0B0D12;
-  --argon-control-bg: rgba(255, 255, 255, 0.035);
+  --argon-bg: #000000;
+  --argon-sidebar: #0A0D13;
+  --argon-panel: #10141C;
+  --argon-surface: #171C28;
+  --argon-surface-hover: #1E2534;
+  --argon-surface-recessed: rgba(0, 0, 0, 0.72);
+  --argon-input-bg: #0A0D13;
+  --argon-control-bg: rgba(255, 255, 255, 0.04);
   --argon-control-shadow: none;
-  --argon-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.045);
-  --argon-panel-shadow: 0 2px 12px rgba(0, 0, 0, 0.32), var(--argon-highlight);
-  --argon-input-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.32);
-  --argon-file-tile-bg: rgba(255, 255, 255, 0.04);
-  --argon-backdrop: rgba(8, 9, 13, 0.82);
-  --argon-drop-overlay-bg: rgba(9, 10, 14, 0.94);
-  --argon-chip-bg: rgba(255, 255, 255, 0.055);
-  --argon-border: rgba(255, 255, 255, 0.075);
+  --argon-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --argon-panel-shadow: 0 2px 12px rgba(0, 0, 0, 0.42), var(--argon-highlight);
+  --argon-input-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.42);
+  --argon-file-tile-bg: rgba(255, 255, 255, 0.045);
+  --argon-backdrop: rgba(0, 0, 0, 0.84);
+  --argon-drop-overlay-bg: rgba(0, 0, 0, 0.92);
+  --argon-chip-bg: rgba(255, 255, 255, 0.06);
+  --argon-border: rgba(255, 255, 255, 0.08);
   --argon-border-hover: rgba(255, 255, 255, 0.15);
-  --argon-border-active: rgba(200, 35, 82, 0.45);
-  --argon-text: #E5E8EF;
-  --argon-bright: #F8FAFC;
-  --argon-muted: #9399A8;
-  --argon-subtle: #646A7A;
-  --argon-accent: #C82352;
-  --argon-accent-hover: #E02E61;
-  --argon-accent-deep: #9E1B42;
-  --argon-accent-soft: rgba(200, 35, 82, 0.14);
-  --argon-accent-grad: linear-gradient(135deg, #C82352 0%, #9E1B42 100%);
-  --argon-accent-grad-hover: linear-gradient(135deg, #E02E61 0%, #C82352 100%);
-  --argon-hero-bg: linear-gradient(180deg, #161A24 0%, #12151D 100%);
-  --argon-hero-border: rgba(255, 255, 255, 0.11);
-  --argon-accent-contrast: #F5F6F8;
+  --argon-border-active: rgba(92, 157, 255, 0.46);
+  --argon-text: #F3F4F6;
+  --argon-bright: #FFFFFF;
+  --argon-muted: #9CA3AF;
+  --argon-subtle: #6B7280;
+  --argon-accent: #5C9DFF;
+  --argon-accent-hover: #7BB1FF;
+  --argon-accent-deep: #2563EB;
+  --argon-accent-soft: rgba(92, 157, 255, 0.12);
+  --argon-accent-grad: linear-gradient(135deg, #5C9DFF 0%, #3B82F6 100%);
+  --argon-accent-grad-hover: linear-gradient(135deg, #7BB1FF 0%, #5C9DFF 100%);
+  --argon-hero-bg: linear-gradient(180deg, #151A25 0%, #0A0D13 100%);
+  --argon-hero-border: rgba(255, 255, 255, 0.14);
+  --argon-accent-contrast: #060A12;
   --argon-telemetry: #10B981;
   --argon-telemetry-soft: rgba(16, 185, 129, 0.12);
-  --argon-info: #38BDF8;
+  --argon-info: #5C9DFF;
   --argon-cyan: var(--argon-accent);
   --argon-emerald: #10B981;
   --argon-amber: #F59E0B;
   --argon-amber-text: #FBBF24;
-  --argon-rose: #E02447;
+  --argon-rose: #EF4444;
   --argon-danger-text: #FCA5A5;
-  --argon-danger-bg: rgba(224, 36, 71, 0.12);
-  --argon-danger-border: rgba(224, 36, 71, 0.30);
+  --argon-danger-bg: rgba(239, 68, 68, 0.12);
+  --argon-danger-border: rgba(239, 68, 68, 0.30);
   --argon-radius: 12px;
   --argon-radius-lg: 14px;
   --argon-radius-sm: 8px;
-  --argon-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.6);
-  --argon-topbar-glass: rgba(9, 10, 14, 0.86);
+  --argon-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.72);
+  --argon-topbar-glass: rgba(0, 0, 0, 0.86);
   --argon-canvas: var(--argon-bg);
   --argon-card: var(--argon-panel);
   --argon-line: var(--argon-border);
@@ -82,31 +82,31 @@
   --argon-chip-bg: rgba(15, 16, 20, 0.055);
   --argon-border: rgba(15, 16, 20, 0.09);
   --argon-border-hover: rgba(15, 16, 20, 0.18);
-  --argon-border-active: rgba(158, 27, 66, 0.42);
+  --argon-border-active: rgba(37, 99, 235, 0.42);
   --argon-text: #111318;
-  --argon-bright: #0B0D12;
+  --argon-bright: #060A12;
   --argon-muted: #5A606E;
-  --argon-subtle: #828998;
-  --argon-accent: #9E1B42;
-  --argon-accent-hover: #B8204D;
-  --argon-accent-deep: #72142B;
-  --argon-accent-soft: rgba(158, 27, 66, 0.09);
-  --argon-accent-grad: linear-gradient(135deg, #B8204D 0%, #8B1538 100%);
-  --argon-accent-grad-hover: linear-gradient(135deg, #C82352 0%, #9E1B42 100%);
-  --argon-hero-bg: linear-gradient(180deg, #FFFFFF 0%, #F7F8FA 100%);
+  --argon-subtle: #6B7280;
+  --argon-accent: #2563EB;
+  --argon-accent-hover: #1D4ED8;
+  --argon-accent-deep: #1E40AF;
+  --argon-accent-soft: rgba(37, 99, 235, 0.10);
+  --argon-accent-grad: linear-gradient(135deg, #3B82F6 0%, #2563EB 100%);
+  --argon-accent-grad-hover: linear-gradient(135deg, #2563EB 0%, #1D4ED8 100%);
+  --argon-hero-bg: linear-gradient(180deg, #FFFFFF 0%, #F4F6FA 100%);
   --argon-hero-border: rgba(15, 16, 20, 0.12);
   --argon-accent-contrast: #FFFFFF;
   --argon-telemetry: #059669;
   --argon-telemetry-soft: rgba(5, 150, 105, 0.10);
-  --argon-info: #0284C7;
+  --argon-info: #2563EB;
   --argon-cyan: var(--argon-accent);
   --argon-emerald: #10B981;
   --argon-amber: #D97706;
   --argon-amber-text: #B45309;
-  --argon-rose: #C81E3D;
+  --argon-rose: #DC2626;
   --argon-danger-text: #B91C1C;
-  --argon-danger-bg: rgba(200, 30, 61, 0.08);
-  --argon-danger-border: rgba(200, 30, 61, 0.28);
+  --argon-danger-bg: rgba(220, 38, 38, 0.08);
+  --argon-danger-border: rgba(220, 38, 38, 0.28);
   --argon-radius: 12px;
   --argon-radius-lg: 14px;
   --argon-radius-sm: 8px;
@@ -129,6 +129,29 @@
   0% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.7); }
   70% { box-shadow: 0 0 0 6px rgba(16, 185, 129, 0); }
   100% { box-shadow: 0 0 0 0 rgba(16, 185, 129, 0); }
+}
+@keyframes argon-row-enter {
+  0% { opacity: 0; transform: translateY(8px) scale(0.99); }
+  100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes argon-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+@keyframes argon-complete-glow {
+  0% { box-shadow: inset 0 0 0 1px rgba(16, 185, 129, 0.55), 0 0 18px rgba(16, 185, 129, 0.22); }
+  100% { box-shadow: inset 0 0 0 1px transparent, 0 0 0 rgba(16, 185, 129, 0); }
+}
+@keyframes argon-drop-pulse {
+  0%, 100% { box-shadow: inset 0 0 0 0 rgba(92, 157, 255, 0.16), 0 0 0 0 rgba(92, 157, 255, 0.22); }
+  50% { box-shadow: inset 0 0 36px 0 rgba(92, 157, 255, 0.16), 0 0 28px 0 rgba(92, 157, 255, 0.26); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 * { box-sizing: border-box; }

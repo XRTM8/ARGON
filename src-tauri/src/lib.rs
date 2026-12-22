@@ -736,19 +736,68 @@ fn start_clipboard_monitor(app_handle: AppHandle) {
 }
 
 #[cfg(all(windows, desktop))]
+fn is_valid_chromium_extension_id(id: &str) -> bool {
+    id.len() == 32 && id.bytes().all(|b| matches!(b, b'a'..=b'p'))
+}
+
+#[cfg(all(windows, desktop))]
+fn load_custom_extension_ids(app: &AppHandle) -> Vec<String> {
+    let Ok(dir) = app.path().app_local_data_dir() else {
+        return Vec::new();
+    };
+    let path = dir.join("downloader-v2").join("extension-ids.txt");
+    let Ok(raw) = std::fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    raw.lines()
+        .map(|l| l.trim().to_ascii_lowercase())
+        .filter(|l| is_valid_chromium_extension_id(l))
+        .collect()
+}
+
+#[cfg(all(windows, desktop))]
+#[tauri::command]
+async fn set_extension_id(app: AppHandle, id: String) -> Result<Vec<String>, String> {
+    let clean = id.trim().to_ascii_lowercase();
+    if !is_valid_chromium_extension_id(&clean) {
+        return Err("Invalid Chromium extension ID (expected 32 characters a-p).".into());
+    }
+    let state_dir = app
+        .path()
+        .app_local_data_dir()
+        .map_err(|e| e.to_string())?
+        .join("downloader-v2");
+    std::fs::create_dir_all(&state_dir).map_err(|e| e.to_string())?;
+    let mut ids = load_custom_extension_ids(&app);
+    if !ids.contains(&clean) {
+        ids.push(clean);
+    }
+    std::fs::write(state_dir.join("extension-ids.txt"), ids.join("\n"))
+        .map_err(|e| e.to_string())?;
+    Ok(register_native_messaging_host(&app))
+}
+
+#[cfg(all(windows, desktop))]
 fn register_native_messaging_host(app: &AppHandle) -> Vec<String> {
     let mut registered = Vec::new();
     if let Ok(exe_path) = std::env::current_exe() {
         if let Ok(local_data) = app.path().app_local_data_dir() {
+            let mut allowed_origins = vec![
+                "chrome-extension://ikdgdlmiillcilhcjcbmplacomoiemhk/".to_string(),
+            ];
+            for ext_id in load_custom_extension_ids(app) {
+                let origin = format!("chrome-extension://{ext_id}/");
+                if !allowed_origins.contains(&origin) {
+                    allowed_origins.push(origin);
+                }
+            }
             let manifest_path = local_data.join("com.otium.downloader.json");
             let json_content = serde_json::json!({
                 "name": "com.otium.downloader",
                 "description": "ARGON Native Messaging Host",
                 "path": exe_path.to_string_lossy(),
                 "type": "stdio",
-                "allowed_origins": [
-                    "chrome-extension://ikdgdlmiillcilhcjcbmplacomoiemhk/"
-                ]
+                "allowed_origins": allowed_origins
             });
             if let Ok(content_str) = serde_json::to_string_pretty(&json_content) {
                 let _ = std::fs::create_dir_all(&local_data);
@@ -1360,6 +1409,8 @@ pub fn run() {
             set_browser_bridge_ready,
             browser_bridge_status,
             regenerate_bridge_token,
+            #[cfg(all(windows, desktop))]
+            set_extension_id,
             open_media_sniffer,
             parse_torrent_info,
             open_browser_test,

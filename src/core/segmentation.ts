@@ -59,20 +59,20 @@ export function parseContentRange(header: string): { start: number; end: number;
   return { start, end, total };
 }
 
+const BYTE_UNITS = ['B', 'KB', 'MB', 'GB', 'TB'] as const;
+const LOG_1024 = Math.log(1024);
+
 /**
  * Formats byte size into human readable string.
  */
 export function formatBytes(bytes: number, decimals: number = 2): string {
   if (bytes === 0) return '0 B';
   if (!Number.isFinite(bytes) || bytes < 0) return '—';
-  if (bytes < 1) return `${parseFloat(bytes.toFixed(decimals < 0 ? 0 : decimals))} B`;
-
-  const k = 1024;
   const dm = decimals < 0 ? 0 : decimals;
-  const sizes = ['B', 'KB', 'MB', 'GB', 'TB'];
-  const i = Math.min(sizes.length - 1, Math.max(0, Math.floor(Math.log(bytes) / Math.log(k))));
+  if (bytes < 1) return `${parseFloat(bytes.toFixed(dm))} B`;
 
-  return `${parseFloat((bytes / Math.pow(k, i)).toFixed(dm))} ${sizes[i]}`;
+  const i = Math.min(BYTE_UNITS.length - 1, Math.max(0, Math.floor(Math.log(bytes) / LOG_1024)));
+  return `${parseFloat((bytes / (1024 ** i)).toFixed(dm))} ${BYTE_UNITS[i]}`;
 }
 
 /**

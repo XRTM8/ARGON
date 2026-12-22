@@ -29,9 +29,9 @@
   place-items: center;
   margin: 0 auto 14px;
   color: var(--argon-accent-hover);
-  background: linear-gradient(135deg, rgba(158, 27, 66, 0.22) 0%, rgba(114, 20, 43, 0.06) 100%);
+  background: linear-gradient(135deg, rgba(92, 157, 255, 0.20) 0%, rgba(37, 99, 235, 0.06) 100%);
   border: 1px solid var(--argon-border-active);
-  box-shadow: 0 0 16px rgba(158, 27, 66, 0.22), var(--argon-control-shadow);
+  box-shadow: 0 0 16px rgba(92, 157, 255, 0.20), var(--argon-control-shadow);
 }
 :root[data-theme="light"] .dialog-symbol {
   color: var(--argon-accent);

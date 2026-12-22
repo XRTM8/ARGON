@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
+import { memo, useEffect, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowDownToLine,
   Clipboard,
@@ -41,7 +41,7 @@ interface Props {
   onClearClipboardUrl?: () => void;
 }
 
-export function QuickAddBar({ lang, onAdd, detectedClipboardUrl, intakeKey, onClearClipboardUrl }: Props) {
+export const QuickAddBar = memo(function QuickAddBar({ lang, onAdd, detectedClipboardUrl, intakeKey, onClearClipboardUrl }: Props) {
   const ar = lang === 'ar';
   const [value, setValue] = useState('');
   const [advanced, setAdvanced] = useState(false);
@@ -416,4 +416,4 @@ export function QuickAddBar({ lang, onAdd, detectedClipboardUrl, intakeKey, onCl
       />
     </section>
   );
-}
+});

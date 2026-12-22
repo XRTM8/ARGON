@@ -22,8 +22,9 @@ describe('browser capture eligibility', () => {
     expect(mediaDescriptor('https://cdn.example.com/part.m4s', 'video/mp4')).toBeNull();
     expect(mediaDescriptor('https://cdn.example.com/segment.ts', 'video/mp2t')).toBeNull();
   });
-  it('is opt-in and respects hostname boundaries and source-site exclusions', () => {
-    expect(shouldCapture(download, DEFAULTS)).toBe(false);
+  it('respects autoIntercept toggle, hostname boundaries and source-site exclusions', () => {
+    expect(shouldCapture(download, DEFAULTS)).toBe(true);
+    expect(shouldCapture(download, { ...DEFAULTS, autoIntercept: false })).toBe(false);
     expect(excludedHost(download.url, ['example.com'])).toBe(true);
     expect(excludedHost('https://notexample.com/file', ['example.com'])).toBe(false);
     expect(shouldCapture({ ...download, referrer: 'https://private.example.org/page' }, { ...enabled, excludedHosts: ['example.org'] })).toBe(false);
@@ -33,7 +34,8 @@ describe('browser capture eligibility', () => {
     expect(shouldCapture({ ...download, danger: 'file' }, enabled)).toBe(true);
     expect(shouldCapture({ ...download, danger: 'uncommon' }, enabled)).toBe(true);
     expect(shouldCapture(download, { ...enabled, minSizeBytes: 10000 })).toBe(false);
-    expect(shouldCapture({ ...download, totalBytes: -1 }, { ...enabled, minSizeBytes: 100 })).toBe(false);
+    expect(shouldCapture({ ...download, totalBytes: -1 }, { ...enabled, minSizeBytes: 100 })).toBe(true);
+    expect(shouldCapture({ ...download, url: 'https://files.example.com/export', totalBytes: -1 }, { ...enabled, minSizeBytes: 100 })).toBe(false);
     expect(shouldCapture(download, enabled)).toBe(true);
   });
   it('distinguishes direct media from unsupported playlists using MIME as well as extension', () => {

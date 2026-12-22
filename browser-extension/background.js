@@ -46,6 +46,10 @@ async function reconcileHandoff(key, record) {
     if (status === 'prepared') throw new Error('handoff_still_pending');
     if (status === 'accepted' && inProgress) {
       await chrome.downloads.cancel(item.id);
+      const settings = await getFastSettings();
+      if (settings.autoCancelBrowserDownload && typeof chrome.downloads?.erase === 'function') {
+        await chrome.downloads.erase({ id: item.id }).catch(() => {});
+      }
       await notify(['حُفظ التنزيل في ARGON.', 'Download saved in ARGON.']);
     }
     if (status === 'missing' && inProgress && item.paused) await chrome.downloads.resume(item.id);
@@ -80,18 +84,34 @@ chrome.alarms?.onAlarm.addListener((alarm) => {
   if (alarm.name === handoffAlarm) void recoverHandoffs().catch(retryRecovery);
 });
 const keyFor = (id) => `media:${id}`;
+const mediaNotifyTimers = new Map();
+function scheduleMediaChanged(id) {
+  if (typeof chrome.tabs.sendMessage !== 'function') return;
+  const existing = mediaNotifyTimers.get(id);
+  if (existing) clearTimeout(existing);
+  const timer = setTimeout(() => {
+    mediaNotifyTimers.delete(id);
+    void chrome.tabs.sendMessage(id, { type: 'ARGON_MEDIA_CHANGED' }).catch(() => {});
+  }, 150);
+  mediaNotifyTimers.set(id, timer);
+}
 function updateTab(id, operation) {
   const previous = writes.get(id) || Promise.resolve();
   const next = previous.catch(() => {}).then(async () => {
     const key = keyFor(id);
     const data = await chrome.storage.session.get(key);
     const list = operation(data[key] || []);
-    if (list === null) await chrome.storage.session.remove(key);
-    else await chrome.storage.session.set({ [key]: list });
+    if (list === null) {
+      await chrome.storage.session.remove(key);
+      const pending = mediaNotifyTimers.get(id);
+      if (pending) { clearTimeout(pending); mediaNotifyTimers.delete(id); }
+    } else {
+      await chrome.storage.session.set({ [key]: list });
+    }
     const count = list?.filter((item) => item.supported || item.playlist).length || 0;
     await chrome.action.setBadgeText({ tabId: id, text: count ? String(count) : '' }).catch(() => {});
-    await chrome.action.setBadgeBackgroundColor({ tabId: id, color: '#9E1B42' }).catch(() => {});
-    if (typeof chrome.tabs.sendMessage === 'function') void chrome.tabs.sendMessage(id, { type: 'ARGON_MEDIA_CHANGED' }).catch(() => {});
+    await chrome.action.setBadgeBackgroundColor({ tabId: id, color: '#2563EB' }).catch(() => {});
+    if (list !== null) scheduleMediaChanged(id);
   });
   writes.set(id, next);
   void next.catch(() => {}).finally(() => { if (writes.get(id) === next) writes.delete(id); });
@@ -170,7 +190,55 @@ async function capture(item) {
       return;
     }
     if (ping.capabilities?.includes('staged-handoff')) {
-      await captureStaged(key, current, settings, ping, pausedEarly);
+      let chosenFilename;
+      if (settings.askBeforeDownload && typeof chrome.tabs?.query === 'function') {
+        try {
+          const [activeTab] = await chrome.tabs.query({ active: true, currentWindow: true });
+          if (activeTab?.id !== undefined && httpUrl(activeTab.url)) {
+            const url = current.finalUrl || current.url;
+            const rawName = current.filename?.split(/[\\/]+/).pop() || '';
+            const bytes = current.fileSize > 0 ? current.fileSize : current.totalBytes;
+            const choice = await chrome.tabs.sendMessage(activeTab.id, {
+              type: 'ARGON_CONFIRM_DOWNLOAD',
+              payload: {
+                url,
+                filename: rawName,
+                fileSize: bytes,
+                language: settings.language
+              }
+            }).catch(() => null);
+            if (choice?.action === 'exclude') {
+              const targetHost = httpUrl(url)?.hostname?.toLowerCase();
+              if (targetHost) {
+                const existing = Array.isArray(settings.excludedHosts) ? settings.excludedHosts : [];
+                if (!excludedHost(url, existing)) {
+                  const nextHosts = [...existing, targetHost];
+                  settings.excludedHosts = nextHosts;
+                  await chrome.storage.local.set({ excludedHosts: nextHosts }).catch(() => {});
+                }
+              }
+              if (pausedEarly && current.paused) await chrome.downloads.resume(item.id).catch(() => {});
+              await notify([`تم استثناء ${targetHost || 'الموقع'} من الالتقاط التلقائي.`, `Excluded ${targetHost || 'site'} from auto-capture.`]);
+              return;
+            }
+            if (choice?.action === 'browser') {
+              if (pausedEarly && current.paused) await chrome.downloads.resume(item.id).catch(() => {});
+              return;
+            }
+            if (choice?.action === 'cancel') {
+              await chrome.downloads.cancel(item.id).catch(() => {});
+              if (settings.autoCancelBrowserDownload && typeof chrome.downloads?.erase === 'function') {
+                await chrome.downloads.erase({ id: item.id }).catch(() => {});
+              }
+              return;
+            }
+            if (choice?.filename) chosenFilename = choice.filename;
+          }
+        } catch {
+          // If the page cannot display the overlay, continue directly to ARGON.
+        }
+      }
+      await captureStaged(key, current, settings, ping, pausedEarly, chosenFilename);
     } else {
       await captureLegacy(key, current, settings, ping, pausedEarly);
     }
@@ -179,7 +247,7 @@ async function capture(item) {
   }
 }
 
-async function captureStaged(key, item, settings, ping, alreadyPaused = false) {
+async function captureStaged(key, item, settings, ping, alreadyPaused = false, overrideFilename = undefined) {
   const requestId = crypto.randomUUID();
   const record = { id: item.id, startTime: item.startTime, requestId, phase: 'preparing' };
   await chrome.storage.local.set({ [key]: record });
@@ -187,7 +255,7 @@ async function captureStaged(key, item, settings, ping, alreadyPaused = false) {
     if (!alreadyPaused) await chrome.downloads.pause(item.id);
     const url = item.finalUrl || item.url;
     const headers = await buildAuthHeaders(url, item.referrer, settings, !!item.incognito);
-    const filename = item.filename?.split(/[\\/]+/).pop();
+    const filename = overrideFilename || item.filename?.split(/[\\/]+/).pop();
     try {
       await sendDownload(url, filename, item.referrer, headers, undefined, undefined, !!ping.capabilities?.includes('ffmpeg-hls'), { requestId });
     } catch (error) {
@@ -245,8 +313,11 @@ async function captureLegacy(key, current, settings, ping, alreadyPaused = false
   }
 }
 
+const IGNORED_REQUEST_TYPES = new Set(['stylesheet', 'script', 'image', 'font', 'websocket', 'ping', 'csp_report', 'object']);
+
 chrome.webRequest.onHeadersReceived.addListener((details) => {
   if (details.tabId < 0 || details.incognito || details.statusCode < 200 || details.statusCode >= 400) return;
+  if (details.type && IGNORED_REQUEST_TYPES.has(details.type)) return;
   const mime = details.responseHeaders?.find((header) => header.name.toLowerCase() === 'content-type')?.value || '';
   const descriptor = mediaDescriptor(details.url, mime);
   if (!descriptor) return;

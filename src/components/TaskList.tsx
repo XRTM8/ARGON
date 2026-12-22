@@ -58,6 +58,15 @@ export const TaskList = memo(function TaskList({
   );
   const hasActiveFilter = status !== 'all' || category !== 'all' || queue !== 'all' || sort !== 'newest';
 
+  const statusCounts = useMemo(() => {
+    const counts = { all: inMode.length, downloading: 0, queued: 0, paused: 0, completed: 0, error: 0 };
+    for (let i = 0; i < inMode.length; i++) {
+      const s = inMode[i].status;
+      if (s in counts) counts[s as keyof typeof counts] += 1;
+    }
+    return counts;
+  }, [inMode]);
+
   const labels: Record<string, string> = ar
     ? {
         all: 'كل الحالات',
@@ -172,10 +181,7 @@ export const TaskList = memo(function TaskList({
           {(mode === 'all' || mode === 'downloads') && (
             <div className="quick-status-pills" role="tablist" aria-label={ar ? 'تصفية سريعة بالحالة' : 'Quick status filter'}>
               {(['all', 'downloading', 'paused', 'completed', 'error'] as const).map((key) => {
-                const count =
-                  key === 'all'
-                    ? inMode.length
-                    : inMode.filter((t) => t.status === key).length;
+                const count = statusCounts[key];
                 if (key === 'error' && count === 0 && status !== 'error') return null;
                 if (key === 'paused' && count === 0 && status !== 'paused') return null;
                 const activePill = status === key;
@@ -412,8 +418,9 @@ export const TaskList = memo(function TaskList({
               ? ar ? 'جرب تغيير خيارات التصفية أو البحث' : 'Try changing your search or filter criteria'
               : ar ? 'أدخل رابطاً في الأعلى أو الصقه ليبدأ التنزيل تلقائياً' : 'Enter a link above or paste a URL to begin downloading'}
           </p>
-          {hasActiveFilter && (
+          {(hasActiveFilter || query.trim().length > 0) && (
             <button
+              type="button"
               className="action-button"
               style={{ marginTop: 12 }}
               onClick={() => {

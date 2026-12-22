@@ -4,9 +4,15 @@
   host.style.cssText = 'all:initial;position:fixed;z-index:2147483646;display:none;pointer-events:none;';
   const shadow = host.attachShadow({ mode: 'closed' });
   const style = document.createElement('style');
-  style.textContent = 'button{font:600 12px/1.3 "Tajawal","Segoe UI",Tahoma,system-ui,sans-serif;display:flex;align-items:center;gap:7px;background:rgba(20,21,27,0.94);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#F8FAFC;border:1px solid rgba(158,27,66,0.45);border-radius:8px;padding:7px 12px;cursor:pointer;pointer-events:auto;box-shadow:0 8px 24px rgba(0,0,0,0.55),inset 0 1px 0 rgba(255,255,255,0.12);transition:all .14s ease}button:hover{background:rgba(30,32,40,0.96);border-color:#E86488;box-shadow:0 10px 28px rgba(0,0,0,0.65),0 0 12px rgba(158,27,66,0.35);transform:translateY(-1px)}button:focus-visible{outline:2px solid #9E1B42;outline-offset:2px}button:disabled{opacity:.65;cursor:wait}';
+  style.textContent = '@keyframes argonBtnIn{0%{opacity:0;transform:translateY(-4px) scale(0.95)}100%{opacity:1;transform:translateY(0) scale(1)}}button{font:600 12px/1.3 "Tajawal","Segoe UI",Tahoma,system-ui,sans-serif;display:flex;align-items:center;gap:7px;background:rgba(16,20,28,0.94);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);color:#F3F4F6;border:1px solid rgba(92,157,255,0.48);border-radius:9px;padding:7px 11px;cursor:pointer;pointer-events:auto;box-shadow:0 8px 24px rgba(0,0,0,0.62),inset 0 1px 0 rgba(255,255,255,0.14);transition:all .14s ease;animation:argonBtnIn .18s cubic-bezier(0.16,1,0.3,1)}button:hover{background:rgba(23,28,40,0.97);border-color:#7BB1FF;box-shadow:0 10px 28px rgba(0,0,0,0.72),0 0 14px rgba(92,157,255,0.38);transform:translateY(-1px)}button:active{transform:scale(0.96)}button:focus-visible{outline:2px solid #5C9DFF;outline-offset:2px}button:disabled{opacity:.72;cursor:wait}button.is-ok{border-color:#10B981;color:#A7F3D0}button.is-err{border-color:#EF4444;color:#FCA5A5}.kind{font:700 9.5px/1 ui-monospace,Menlo,Consolas,monospace;padding:2px 5px;border-radius:5px;background:rgba(92,157,255,0.18);color:#7BB1FF;letter-spacing:.3px}';
   const button = document.createElement('button');
-  button.type = 'button'; button.textContent = '↓ ARGON';
+  button.type = 'button';
+  const labelSpan = document.createElement('span');
+  labelSpan.textContent = '↓ ARGON';
+  const kindBadge = document.createElement('span');
+  kindBadge.className = 'kind';
+  kindBadge.hidden = true;
+  button.append(labelSpan, kindBadge);
   shadow.append(style, button); document.documentElement.append(host);
   let video, available = false, language = 'ar', timer, refreshTimer, frame;
   function position() {
@@ -26,7 +32,11 @@
     try {
       const response = await chrome.runtime.sendMessage({ type: 'GET_VIDEO_TARGET', source: getVideoSource(video) });
       available = !!response?.ok; language = response?.language || 'ar';
-      button.textContent = language === 'ar' ? '↓ تنزيل بـ ARGON' : '↓ Download · ARGON';
+      button.className = '';
+      labelSpan.textContent = language === 'ar' ? '↓ تنزيل بـ ARGON' : '↓ Download · ARGON';
+      const kind = response?.target?.type || '';
+      kindBadge.textContent = String(kind).slice(0, 10);
+      kindBadge.hidden = !kind;
       if (!available) host.style.display = 'none';
     } catch { available = false; host.style.display = 'none'; }
   }
@@ -61,11 +71,13 @@
     button.disabled = true;
     try {
       const result = await chrome.runtime.sendMessage({ type: 'DOWNLOAD_VIDEO', source: getVideoSource(video) });
-      button.textContent = result?.ok ? (language === 'ar' ? 'أُضيف إلى ARGON' : 'Added to ARGON')
+      button.className = result?.ok ? 'is-ok' : 'is-err';
+      kindBadge.hidden = true;
+      labelSpan.textContent = result?.ok ? (language === 'ar' ? '✓ أُضيف إلى ARGON' : '✓ Added to ARGON')
         : result?.error === 'media_tools_required' ? (language === 'ar' ? 'ثبّت FFmpeg من الإعدادات' : 'Install FFmpeg in Settings')
         : (language === 'ar' ? 'شغّل ARGON أولاً' : 'Open ARGON first');
-    } catch { button.textContent = language === 'ar' ? 'أعد تحميل الصفحة' : 'Reload this page'; }
-    finally { setTimeout(() => { button.disabled = false; host.style.display = 'none'; }, 2500); }
+    } catch { button.className = 'is-err'; kindBadge.hidden = true; labelSpan.textContent = language === 'ar' ? 'أعد تحميل الصفحة' : 'Reload this page'; }
+    finally { setTimeout(() => { button.disabled = false; button.className = ''; host.style.display = 'none'; }, 2500); }
   });
   chrome.runtime.onMessage.addListener(request => { if (request.type === 'ARGON_MEDIA_CHANGED' && video) { clearTimeout(refreshTimer); refreshTimer = setTimeout(() => void refresh(), 250); } });
   chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && (changes.showVideoButton || changes.excludedHosts)) void refresh(); });

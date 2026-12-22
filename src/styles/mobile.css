@@ -135,7 +135,7 @@
     place-items: center;
     background: var(--argon-accent-grad);
     color: var(--argon-accent-contrast);
-    box-shadow: 0 8px 22px rgba(158, 27, 66, 0.45);
+    box-shadow: 0 8px 22px rgba(92, 157, 255, 0.36);
   }
 
   .workspace-footer {
