@@ -259,7 +259,6 @@
   border-radius: var(--argon-radius);
   overflow: hidden;
   background: var(--argon-panel);
-  box-shadow: var(--argon-panel-shadow);
 }
 .list-column-head {
   display: grid;
@@ -315,9 +314,9 @@ input[type=checkbox] {
 .download-table:not(.is-select-mode) .task-check { display: none; }
 .download-row-main {
   display: grid;
-  grid-template-columns: 40px minmax(0, 1fr) 170px 120px 88px;
+  grid-template-columns: 38px minmax(0, 1fr) 170px 120px 88px;
   gap: 12px;
-  padding: 13px 16px;
+  padding: 11px 14px;
   align-items: center;
 }
 .download-table.is-select-mode .download-row-main {

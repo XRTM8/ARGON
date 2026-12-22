@@ -3983,7 +3983,7 @@ dependencies = [
 
 [[package]]
 name = "otium_downloader"
-version = "3.4.0"
+version = "3.4.1"
 dependencies = [
  "arboard",
  "argon-downloader-core",

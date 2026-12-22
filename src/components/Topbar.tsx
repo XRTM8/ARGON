@@ -1,8 +1,5 @@
 import {
-  Globe,
   ArrowDownToLine,
-  Sun,
-  Moon,
   Command,
   Minimize2,
   Gauge
@@ -18,7 +15,6 @@ const SPEED_PRESETS = [0, 5 * 1024 * 1024, 2 * 1024 * 1024, 1024 * 1024, 512 * 1
 
 interface Props {
   lang: 'ar' | 'en';
-  theme: 'dark' | 'light';
   activeView: MainViewTab;
   viewName: string;
   taskCount: number;
@@ -26,22 +22,17 @@ interface Props {
   speedHistory: number[];
   onOpenPalette: () => void;
   onEnterMiniMode: () => void;
-  onToggleTheme: () => void;
-  onToggleLang: () => void;
 }
 
 export function Topbar({
   lang,
-  theme,
   activeView,
   viewName,
   taskCount,
   stats,
   speedHistory,
   onOpenPalette,
-  onEnterMiniMode,
-  onToggleTheme,
-  onToggleLang
+  onEnterMiniMode
 }: Props) {
   const ar = lang === 'ar';
   const currentLimit = stats.speedLimitBytesPerSec || 0;
@@ -52,9 +43,9 @@ export function Topbar({
   };
   const limitLabel =
     currentLimit > 0
-      ? formatSpeed(currentLimit).replace('/s', '')
+      ? formatSpeed(currentLimit)
       : ar
-        ? '∞'
+        ? 'بلا حد'
         : 'Max';
 
   return (
@@ -78,7 +69,7 @@ export function Topbar({
         <div
           className={`topbar-sparkline-pill ${stats.activeCount > 0 ? 'is-live' : ''}`}
           dir="ltr"
-          title={ar ? 'مراقب الأداء الحي' : 'Live throughput HUD'}
+          title={ar ? 'السرعة الحالية' : 'Current download speed'}
         >
           <span className={`hud-dot ${stats.activeCount > 0 ? 'is-active' : ''}`} />
           {stats.currentTotalSpeed > 0 && (
@@ -98,7 +89,7 @@ export function Topbar({
           className={`topbar-chip hide-on-mobile ${currentLimit > 0 ? 'is-active' : ''}`}
           onClick={cycleSpeedLimit}
           aria-label={ar ? 'حد السرعة العام' : 'Global speed limit'}
-          title={ar ? 'انقر لتغيير حد السرعة العام (غير محدود / 5 / 2 / 1 MB/s)' : 'Cycle global speed limit (Max / 5 / 2 / 1 MB/s / 512 KB/s)'}
+          title={ar ? 'حد السرعة العام (انقر للتغيير)' : 'Global speed limit (click to cycle)'}
           dir="ltr"
           style={currentLimit > 0 ? { borderColor: 'var(--argon-border-active)', color: 'var(--argon-accent)' } : undefined}
         >
@@ -126,26 +117,6 @@ export function Topbar({
         >
           <Minimize2 size={13} />
           <span>{ar ? 'مصغر' : 'Mini'}</span>
-        </button>
-
-        <button
-          type="button"
-          className="topbar-chip"
-          onClick={onToggleTheme}
-          aria-label={ar ? 'تبديل المظهر' : 'Toggle theme'}
-          title={ar ? 'تبديل المظهر' : 'Toggle theme'}
-        >
-          {theme === 'dark' ? <Sun size={14} /> : <Moon size={14} />}
-        </button>
-
-        <button
-          type="button"
-          className="language-button"
-          onClick={onToggleLang}
-          aria-label={ar ? 'Switch to English' : 'التبديل إلى العربية'}
-        >
-          <Globe size={14} />
-          <span>{ar ? 'EN' : 'عربي'}</span>
         </button>
       </div>
     </header>

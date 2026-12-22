@@ -519,13 +519,19 @@ async fn browser_bridge_status(
     state: tauri::State<'_, Arc<TaskManager>>,
 ) -> Result<serde_json::Value, String> {
     let token = state.bridge_token.read().map(|g| g.clone()).unwrap_or_default();
+    let listening = state.bridge_listening.load(Ordering::Relaxed);
+    #[cfg(all(windows, desktop))]
+    let registered_extension_count = load_custom_extension_ids(&app).len();
+    #[cfg(not(all(windows, desktop)))]
+    let registered_extension_count = 0usize;
     Ok(serde_json::json!({
-        "listening": state.bridge_listening.load(Ordering::Relaxed),
-        "ready": true,
+        "listening": listening,
+        "ready": listening,
         "frontendMounted": state.frontend_ready.load(Ordering::Relaxed),
         "hasFfmpeg": media::has_ffmpeg_installed(&app),
         "port": 41523,
-        "token": token
+        "token": token,
+        "registeredExtensionCount": registered_extension_count
     }))
 }
 

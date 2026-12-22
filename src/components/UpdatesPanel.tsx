@@ -78,7 +78,7 @@ export function UpdatesPanel({ lang }: { lang: 'ar' | 'en' }) {
         <strong>{ar ? 'فحص وتنزيل التحديثات تلقائياً' : 'Check and download updates automatically'}</strong>
         <p>
           {installed
-            ? (ar ? 'اختياري ومطفأ افتراضياً. يفحص عند التشغيل وكل 6 ساعات؛ التثبيت بموافقتك بعد انتهاء العمليات.' : 'Optional and off by default. Checks at startup and every 6 hours; you approve installation after transfers finish.')
+            ? (ar ? 'يفحص عند التشغيل وكل 6 ساعات. التثبيت يتطلب موافقتك بعد انتهاء العمليات.' : 'Checks at startup and every 6 hours. You approve installation after transfers finish.')
             : state.mode === 'portable'
             ? (ar ? 'نسخة Portable تُحدّث بحزمة ZIP متوافقة حتى تبقى مستقلة عن المثبّت.' : 'Portable copies use a compatible ZIP to stay separate from the installer.')
             : android

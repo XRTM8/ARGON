@@ -317,14 +317,14 @@ export const QuickAddBar = memo(function QuickAddBar({ lang, onAdd, detectedClip
             <button type="button" className="text-button" aria-expanded={advanced} aria-controls="download-options" onClick={() => setAdvanced(!advanced)}>
               <SlidersHorizontal size={13} /><span>{ar ? 'خيارات' : 'Options'}</span>
             </button>
-            {!isAndroidRuntime() && (
+            <button type="button" className="text-button" title={isAndroidRuntime() ? (ar ? 'استيراد ملف .torrent (يُنزّل سحابياً عبر Real-Debrid)' : 'Import a .torrent file (resolved via Real-Debrid)') : (ar ? 'استيراد ملف .torrent (P2P محلي أو Real-Debrid)' : 'Import a .torrent file (Local P2P or Real-Debrid)')} onClick={() => fileInputRef.current?.click()}>
+              <Magnet size={13} /><span>{ar ? 'تورنت' : 'Torrent'}</span>
+            </button>
+            {!isAndroidRuntime() && advanced && (
               <button type="button" className="text-button" onClick={() => setShowHfModal(true)} title={ar ? 'تنزيل نموذج من Hugging Face' : 'Download model from Hugging Face'}>
                 <Cpu size={13} /><span>Hugging Face</span>
               </button>
             )}
-            <button type="button" className="text-button" title={isAndroidRuntime() ? (ar ? 'استيراد ملف .torrent (يُنزّل سحابياً عبر Real-Debrid)' : 'Import a .torrent file (resolved via Real-Debrid)') : (ar ? 'استيراد ملف .torrent (P2P محلي أو Real-Debrid)' : 'Import a .torrent file (Local P2P or Real-Debrid)')} onClick={() => fileInputRef.current?.click()}>
-              <Magnet size={13} /><span>{ar ? 'تورنت' : 'Torrent'}</span>
-            </button>
             {isMediaPlatform && (
               <button type="button" className="media-pill-btn" disabled={probingMedia} onClick={() => void inspectMedia()}>
                 {probingMedia ? <Loader2 size={13} className="animate-spin" /> : <Film size={13} />}

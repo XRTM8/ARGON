@@ -35,7 +35,7 @@ export function MediaToolsSettingsBlock({
         <div className="settings-label">
           <strong style={{ display: 'flex', alignItems: 'center', gap: 7 }}>
             <Film size={15} className="accent-text" />
-            {ar ? 'محرك الوسائط و FFmpeg (1080p/4K و HLS/DASH)' : 'Media Engine & FFmpeg (HD Mux & HLS/DASH)'}
+            {ar ? 'أدوات الوسائط (FFmpeg و yt-dlp)' : 'Media Tools (FFmpeg & yt-dlp)'}
           </strong>
           <span>
             {mediaTools

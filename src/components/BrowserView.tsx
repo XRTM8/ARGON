@@ -15,6 +15,7 @@ export function BrowserView({ lang }: { lang: 'ar' | 'en' }) {
   const [snifferUrl, setSnifferUrl] = useState('https://');
   const [customExtId, setCustomExtId] = useState('');
   const [extIdSaved, setExtIdSaved] = useState(false);
+  const [registeredExtCount, setRegisteredExtCount] = useState(0);
 
   const check = async () => {
     setStatus('checking');
@@ -24,9 +25,17 @@ export function BrowserView({ lang }: { lang: 'ar' | 'en' }) {
     }
     try {
       const { invoke } = await import('@tauri-apps/api/core');
-      const result = await invoke<{ listening: boolean; ready: boolean; token?: string }>('browser_bridge_status');
+      const result = await invoke<{
+        listening: boolean;
+        ready: boolean;
+        token?: string;
+        registeredExtensionCount?: number;
+      }>('browser_bridge_status');
       setStatus(result.listening && result.ready ? 'ready' : 'offline');
       if (result.token) setBridgeToken(result.token);
+      if (typeof result.registeredExtensionCount === 'number') {
+        setRegisteredExtCount(result.registeredExtensionCount);
+      }
     } catch {
       setStatus('offline');
     }
@@ -74,6 +83,7 @@ export function BrowserView({ lang }: { lang: 'ar' | 'en' }) {
       const { invoke } = await import('@tauri-apps/api/core');
       await invoke('set_extension_id', { id: cleaned });
       setExtIdSaved(true);
+      setRegisteredExtCount((prev) => Math.max(prev, 1));
       setCustomExtId('');
       setTimeout(() => setExtIdSaved(false), 3000);
     } catch (err) {
@@ -115,27 +125,18 @@ export function BrowserView({ lang }: { lang: 'ar' | 'en' }) {
         <Compass size={24} className="accent-text" />
       </div>
 
+      {isAndroid && (
       <div className="browser-setup glass-panel" style={{ marginTop: '1rem', marginBottom: '1.5rem' }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', marginBottom: '0.75rem' }}>
           <Globe size={20} className="accent-text" />
           <h2 style={{ margin: 0 }}>
-            {isAndroid
-              ? ar
-                ? 'متصفح اقتناص الوسائط والتدفقات المدمج'
-                : 'Built-in Media Sniffer Browser'
-              : ar
-                ? 'فتح روابط المنصات في المتصفح المقترن'
-                : 'Open Platform Pages in Paired Browser'}
+            {ar ? 'متصفح اقتناص الوسائط والتدفقات المدمج' : 'Built-in Media Sniffer Browser'}
           </h2>
         </div>
         <p className="browser-lead">
-          {isAndroid
-            ? ar
-              ? 'افتح صفحة الفيديو داخل المتصفح المدمج لاعتراض روابط البث (.m3u8 / MP4) مباشرةً.'
-              : 'Open the page in the built-in Android WebView sniffer to intercept HLS (.m3u8) and direct video streams.'
-            : ar
-              ? 'يفتح هذا الاختصار الرابط في متصفحك الافتراضي لتلتقطه إضافة ARGON المثبتة في المتصفح.'
-              : 'Opens the URL in your default browser so the installed ARGON browser extension can detect video and file links.'}
+          {ar
+            ? 'افتح صفحة الفيديو داخل المتصفح المدمج لاعتراض روابط البث (.m3u8 / MP4) مباشرةً.'
+            : 'Open the page in the built-in Android WebView sniffer to intercept HLS (.m3u8) and direct video streams.'}
         </p>
 
         <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1rem', flexDirection: 'column' }}>
@@ -155,7 +156,7 @@ export function BrowserView({ lang }: { lang: 'ar' | 'en' }) {
               style={{ whiteSpace: 'nowrap' }}
             >
               <Compass size={16} />
-              {isAndroid ? (ar ? 'فتح واقتناص' : 'Sniff Page') : ar ? 'فتح في المتصفح' : 'Open in Browser'}
+              {ar ? 'فتح واقتناص' : 'Sniff Page'}
             </button>
           </div>
 
@@ -186,42 +187,43 @@ export function BrowserView({ lang }: { lang: 'ar' | 'en' }) {
           </div>
         </div>
       </div>
+      )}
 
       {desktop && (
         <>
-          <div className="bridge-status">
-            <span className={`presence ${status === 'ready' ? 'online' : ''}`} />
-            <div>
-              <strong>
-                {status === 'checking'
-                  ? ar
-                    ? 'جارٍ الفحص…'
-                    : 'Checking…'
-                  : status === 'ready'
+          <div className="browser-setup glass-panel" style={{ marginBottom: '1rem', display: 'grid', gap: 14 }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+              <span className={`presence ${status === 'ready' ? 'online' : ''}`} />
+              <div style={{ flex: 1 }}>
+                <strong style={{ display: 'block' }}>
+                  {status === 'checking'
                     ? ar
-                      ? 'الجسر المحلي (127.0.0.1:41523) جاهز ومؤمّن بمفتاح ربط'
-                      : 'Local bridge (127.0.0.1:41523) is ready & token-authenticated'
-                    : ar
-                      ? 'الاتصال المحلي غير متاح'
-                      : 'Local bridge is unavailable'}
-              </strong>
-              <p>
-                {ar
-                  ? 'تتواصل الإضافة مع التطبيق عبر HTTP محلي (127.0.0.1:41523) باستخدام مفتاح الربط أدناه، مع دعم إيقاظ التطبيق عبر Native Messaging.'
-                  : 'The extension talks to ARGON over authenticated local loopback HTTP (127.0.0.1:41523) with optional Native Messaging wake.'}
-              </p>
+                      ? 'جارٍ فحص الجسر المحلي…'
+                      : 'Checking local bridge…'
+                    : status === 'ready'
+                      ? ar
+                        ? 'الجسر المحلي متصل (127.0.0.1:41523)'
+                        : 'Local bridge connected (127.0.0.1:41523)'
+                      : ar
+                        ? 'الجسر المحلي غير متصل'
+                        : 'Local bridge offline'}
+                </strong>
+                <span className="settings-subcopy">
+                  {ar
+                    ? 'تتواصل إضافة المتصفح مع التطبيق محلياً عبر مفتاح الربط أدناه.'
+                    : 'The browser extension connects locally using the Bridge Key below.'}
+                </span>
+              </div>
+              <button className="icon-button" onClick={() => void check()} aria-label={ar ? 'إعادة الفحص' : 'Check again'}>
+                <RefreshCw size={16} />
+              </button>
             </div>
-            <button className="icon-button" onClick={() => void check()} aria-label={ar ? 'إعادة الفحص' : 'Check again'}>
-              <RefreshCw size={16} />
-            </button>
-          </div>
 
-          {bridgeToken && (
-            <div className="browser-setup glass-panel" style={{ marginBottom: '1rem' }}>
-              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+            {bridgeToken && (
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', paddingTop: 10, borderTop: '1px solid var(--argon-border)' }}>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                  <Key size={16} className="accent-text" />
-                  <strong>{ar ? 'مفتاح ربط الإضافة (Bridge Key)' : 'Extension Bridge Key'}</strong>
+                  <Key size={15} className="accent-text" />
+                  <strong>{ar ? 'مفتاح الربط' : 'Bridge Key'}</strong>
                 </div>
                 <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
                   <code className="bridge-token-code" dir="ltr">
@@ -229,64 +231,20 @@ export function BrowserView({ lang }: { lang: 'ar' | 'en' }) {
                   </code>
                   <button type="button" className="action-button primary" onClick={() => void copy(bridgeToken)}>
                     {copied === bridgeToken ? <Check size={14} /> : <Copy size={14} />}
-                    <span>{copied === bridgeToken ? (ar ? 'تم النسخ' : 'Copied') : ar ? 'نسخ المفتاح' : 'Copy Key'}</span>
+                    <span>{copied === bridgeToken ? (ar ? 'تم النسخ' : 'Copied') : ar ? 'نسخ' : 'Copy'}</span>
                   </button>
                   <button
                     type="button"
                     className="action-button"
                     onClick={() => void regenerateToken()}
-                    title={ar ? 'إصدار مفتاح ربط جديد (يتطلب إعادة لصقه في الإضافة)' : 'Generate a new Bridge Key'}
+                    title={ar ? 'توليد مفتاح جديد (يتطلب إعادة لصقه في الإضافة)' : 'Generate a new Bridge Key'}
                   >
                     <RotateCcw size={14} />
-                    <span>{ar ? 'تدوير المفتاح' : 'Rotate'}</span>
+                    <span>{ar ? 'تجديد' : 'Rotate'}</span>
                   </button>
                 </div>
               </div>
-              <p className="browser-lead" style={{ marginTop: 8, marginBottom: 0 }}>
-                {ar
-                  ? 'انسخ هذا المفتاح والصقه مرة واحدة داخل نافذة إضافة المتصفح لإتمام الربط ومنع أي طرف غير مصرح له من إرسال روابط إلى ARGON.'
-                  : 'Copy and paste this key once into the browser extension popup to authenticate handoffs and block unauthorized local callers.'}
-              </p>
-            </div>
-          )}
-
-          <div className="browser-setup glass-panel" style={{ marginBottom: '1rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', marginBottom: 10 }}>
-              <strong>{ar ? 'جاهزية الالتقاط التلقائي (IDM Mode)' : 'Auto-Capture Health (IDM Mode)'}</strong>
-              <span className="queue-pill" style={{ color: status === 'ready' ? 'var(--argon-emerald)' : 'var(--argon-amber)' }}>
-                {status === 'ready' ? (ar ? 'جاهز' : 'Ready') : ar ? 'قيد الفحص / غير جاهز' : 'Checking / Offline'}
-              </span>
-            </div>
-            <div style={{ display: 'grid', gap: 8, fontSize: 12.5, marginBottom: 12 }}>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ color: status === 'ready' ? 'var(--argon-emerald)' : 'var(--argon-muted)' }}>{status === 'ready' ? '●' : '○'}</span>
-                <span>{ar ? '1. الجسر المحلي يعمل على 127.0.0.1:41523' : '1. Local bridge listening on 127.0.0.1:41523'}</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ color: bridgeToken ? 'var(--argon-emerald)' : 'var(--argon-muted)' }}>{bridgeToken ? '●' : '○'}</span>
-                <span>{ar ? '2. مفتاح الربط (Bridge Key) جاهز للنسخ واللصق في الإضافة' : '2. Bridge Key ready to paste into the extension'}</span>
-              </div>
-              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                <span style={{ color: extIdSaved ? 'var(--argon-emerald)' : 'var(--argon-info)' }}>{extIdSaved ? '●' : '○'}</span>
-                <span>{ar ? '3. اختياري للإضافة المثبتة يدوياً (Unpacked): سجّل معرّفها لتعمل ميزة إيقاظ التطبيق تلقائياً' : '3. Optional for unpacked extension: register its ID for automatic app wake'}</span>
-              </div>
-            </div>
-            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-              <input
-                type="text"
-                className="argon-input"
-                dir="ltr"
-                style={{ flex: 1, minWidth: 220, fontFamily: 'monospace' }}
-                value={customExtId}
-                onChange={(e) => setCustomExtId(e.target.value)}
-                placeholder={ar ? 'معرّف الإضافة (32 حرفاً a-p)' : 'Extension ID (32 chars a-p)'}
-                spellCheck={false}
-              />
-              <button type="button" className="action-button primary" onClick={() => void saveExtensionId()}>
-                {extIdSaved ? <Check size={14} /> : null}
-                <span>{extIdSaved ? (ar ? 'تم التسجيل' : 'Registered') : ar ? 'تسجيل المعرّف' : 'Register ID'}</span>
-              </button>
-            </div>
+            )}
           </div>
 
           <BrowserExtensionSteps
@@ -298,6 +256,72 @@ export function BrowserView({ lang }: { lang: 'ar' | 'en' }) {
             onOpenTest={openTest}
             onError={setError}
           />
+
+          <details className="settings-advanced" style={{ marginTop: '1rem' }}>
+            <summary>
+              {ar ? 'إعدادات متقدمة (معرّف الإضافة واختصارات المواقع)' : 'Advanced (Extension ID & Quick Links)'}
+            </summary>
+            <div className="settings-advanced-body">
+              <div style={{ display: 'grid', gap: 8 }}>
+                <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: 12.5, fontWeight: 600 }}>
+                    {ar ? 'معرّف الإضافة غير المضغوطة (اختياري)' : 'Unpacked extension ID (optional)'}
+                  </span>
+                  {registeredExtCount > 0 && (
+                    <span className="queue-pill" style={{ color: 'var(--argon-emerald)' }}>
+                      {ar ? `${registeredExtCount} مسجّل` : `${registeredExtCount} registered`}
+                    </span>
+                  )}
+                </div>
+                <span className="settings-subcopy">
+                  {ar
+                    ? 'لإيقاظ التطبيق تلقائياً عند استخدام إضافة مثبتة يدوياً عبر وضع المطوّر.'
+                    : 'Enables Native Messaging auto-wake for manually loaded developer extensions.'}
+                </span>
+                <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+                  <input
+                    type="text"
+                    className="argon-input"
+                    dir="ltr"
+                    style={{ flex: 1, minWidth: 220, fontFamily: 'monospace' }}
+                    value={customExtId}
+                    onChange={(e) => setCustomExtId(e.target.value)}
+                    placeholder={ar ? 'معرّف الإضافة (32 حرفاً a-p)' : 'Extension ID (32 chars a-p)'}
+                    spellCheck={false}
+                  />
+                  <button type="button" className="action-button primary" onClick={() => void saveExtensionId()}>
+                    {extIdSaved ? <Check size={14} /> : null}
+                    <span>{extIdSaved ? (ar ? 'تم التسجيل' : 'Registered') : ar ? 'تسجيل' : 'Register'}</span>
+                  </button>
+                </div>
+              </div>
+
+              <div style={{ display: 'grid', gap: 8, paddingTop: 12, borderTop: '1px solid var(--argon-border)' }}>
+                <span style={{ fontSize: 12.5, fontWeight: 600 }}>
+                  {ar ? 'فتح موقع في المتصفح الافتراضي' : 'Open site in default browser'}
+                </span>
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {[
+                    { name: 'Instagram', url: 'https://instagram.com' },
+                    { name: 'TikTok', url: 'https://tiktok.com' },
+                    { name: 'YouTube', url: 'https://m.youtube.com' },
+                    { name: 'Facebook', url: 'https://m.facebook.com' },
+                    { name: 'Pinterest', url: 'https://pinterest.com' },
+                    { name: 'Twitch', url: 'https://m.twitch.tv' }
+                  ].map((item) => (
+                    <button
+                      key={item.name}
+                      className="action-button"
+                      style={{ fontSize: '0.8rem', padding: '0.3rem 0.6rem' }}
+                      onClick={() => void launchSniffer(item.url)}
+                    >
+                      {item.name}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </details>
         </>
       )}
 

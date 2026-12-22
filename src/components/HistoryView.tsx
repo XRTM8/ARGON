@@ -44,14 +44,35 @@ export function HistoryView({ lang, tasks }: { lang: 'ar' | 'en'; tasks: Downloa
     .sort((a, b) => b.date - a.date)
     .filter((e) => !filter.trim() || e.name.toLowerCase().includes(filter.toLowerCase()));
 
+  const now = new Date();
+  const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const startOfYesterday = startOfToday - 24 * 60 * 60 * 1000;
+  const startOfWeek = startOfToday - 7 * 24 * 60 * 60 * 1000;
+
+  const grouped = [
+    {
+      label: ar ? 'اليوم' : 'Today',
+      items: entries.filter((e) => e.date >= startOfToday)
+    },
+    {
+      label: ar ? 'أمس' : 'Yesterday',
+      items: entries.filter((e) => e.date >= startOfYesterday && e.date < startOfToday)
+    },
+    {
+      label: ar ? 'هذا الأسبوع' : 'This week',
+      items: entries.filter((e) => e.date >= startOfWeek && e.date < startOfYesterday)
+    },
+    {
+      label: ar ? 'أقدم' : 'Earlier',
+      items: entries.filter((e) => e.date < startOfWeek)
+    }
+  ].filter((g) => g.items.length > 0);
+
   return (
     <div>
       <div className="view-header">
         <div className="view-header-title">
-          <h1>{ar ? 'سجل العمليات' : 'Activity Log'}</h1>
-          <span className="count-badge" dir="ltr">
-            {entries.length} {ar ? 'عنصر' : 'items'}
-          </span>
+          <h1>{ar ? 'السجل' : 'History'}</h1>
         </div>
 
         <div className="search-field" style={{ maxWidth: 260 }}>
@@ -60,7 +81,7 @@ export function HistoryView({ lang, tasks }: { lang: 'ar' | 'en'; tasks: Downloa
             type="text"
             value={filter}
             onChange={(e) => setFilter(e.target.value)}
-            placeholder={ar ? 'بحث في السجل…' : 'Filter activity…'}
+            placeholder={ar ? 'بحث في السجل…' : 'Search history…'}
           />
         </div>
       </div>
@@ -70,71 +91,78 @@ export function HistoryView({ lang, tasks }: { lang: 'ar' | 'en'; tasks: Downloa
           {actionError}
         </p>
       )}
-      <div className="glass-panel">
-        {entries.length > 0 ? (
-          entries.map((entry) => (
-            <article key={entry.id} className="history-row">
-              <div className="file-symbol">
-                {entry.kind === 'download' ? (
-                  <ArrowDownToLine size={16} />
-                ) : entry.kind === 'send' ? (
-                  <ArrowUpRight size={16} />
-                ) : (
-                  <ArrowDownLeft size={16} />
-                )}
+      {grouped.length > 0 ? (
+        <div style={{ display: 'grid', gap: 18 }}>
+          {grouped.map((group) => (
+            <section key={group.label}>
+              <h2 style={{ fontSize: 12, fontWeight: 600, color: 'var(--argon-muted)', margin: '0 0 8px 4px' }}>
+                {group.label}
+              </h2>
+              <div className="glass-panel">
+                {group.items.map((entry) => (
+                  <article key={entry.id} className="history-row">
+                    <div className="file-symbol">
+                      {entry.kind === 'download' ? (
+                        <ArrowDownToLine size={16} />
+                      ) : entry.kind === 'send' ? (
+                        <ArrowUpRight size={16} />
+                      ) : (
+                        <ArrowDownLeft size={16} />
+                      )}
+                    </div>
+
+                    <div>
+                      <strong dir="auto">{entry.name}</strong>
+                      <span>
+                        {entry.kind === 'download'
+                          ? ar ? 'تنزيل' : 'Download'
+                          : `${entry.kind === 'send' ? (ar ? 'إلى' : 'To') : ar ? 'من' : 'From'} ${entry.peer}`}{' '}
+                        · <span dir="ltr">{formatBytes(entry.size)}</span> ·{' '}
+                        {new Date(entry.date).toLocaleString(ar ? 'ar-IQ' : 'en', {
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })}
+                      </span>
+                    </div>
+
+                    <small className={entry.status === 'error' ? 'status-danger' : ''}>
+                      {entry.kind === 'download'
+                        ? {
+                            downloading: ar ? 'جارٍ التنزيل' : 'Downloading',
+                            paused: ar ? 'متوقف' : 'Paused',
+                            queued: ar ? 'في الانتظار' : 'Queued',
+                            completed: ar ? 'مكتمل' : 'Complete',
+                            error: ar ? 'خطأ' : 'Error'
+                          }[entry.status] || entry.status
+                        : flowStatus(entry.status, lang)}
+                    </small>
+
+                    {entry.status === 'completed' && entry.path ? (
+                      <button
+                        className="icon-button"
+                        onClick={() => {
+                          void downloadManager.openFolder(entry.path).catch((error) => setActionError(String(error)));
+                        }}
+                        aria-label={ar ? 'فتح المجلد' : 'Open folder'}
+                      >
+                        <FolderOpen size={15} />
+                      </button>
+                    ) : entry.status === 'completed' ? (
+                      <CheckCircle2 size={15} className="status-ok" />
+                    ) : (
+                      <span />
+                    )}
+                  </article>
+                ))}
               </div>
-
-              <div>
-                <strong dir="auto">{entry.name}</strong>
-                <span>
-                  {entry.kind === 'download'
-                    ? ar ? 'تنزيل' : 'Download'
-                    : `${entry.kind === 'send' ? (ar ? 'إلى' : 'To') : ar ? 'من' : 'From'} ${entry.peer}`}{' '}
-                  · <span dir="ltr">{formatBytes(entry.size)}</span> ·{' '}
-                  {new Date(entry.date).toLocaleString(ar ? 'ar-IQ' : 'en', {
-                    month: 'short',
-                    day: 'numeric',
-                    hour: '2-digit',
-                    minute: '2-digit'
-                  })}
-                </span>
-              </div>
-
-              <small className={entry.status === 'error' ? 'status-danger' : ''}>
-                {entry.kind === 'download'
-                  ? {
-                      downloading: ar ? 'جارٍ التنزيل' : 'Downloading',
-                      paused: ar ? 'متوقف' : 'Paused',
-                      queued: ar ? 'في الانتظار' : 'Queued',
-                      completed: ar ? 'مكتمل' : 'Complete',
-                      error: ar ? 'خطأ' : 'Error'
-                    }[entry.status] || entry.status
-                  : flowStatus(entry.status, lang)}
-              </small>
-
-              {entry.status === 'completed' && entry.path ? (
-                <button
-                  className="icon-button"
-                  onClick={() => {
-                    void downloadManager.openFolder(entry.path).catch((error) => setActionError(String(error)));
-                  }}
-                  aria-label={ar ? 'فتح المجلد' : 'Open folder'}
-                >
-                  <FolderOpen size={15} />
-                </button>
-              ) : entry.status === 'completed' ? (
-                <CheckCircle2 size={15} className="status-ok" />
-              ) : (
-                <span />
-              )}
-            </article>
-          ))
-        ) : (
-          <div className="quiet-empty">
-            <p>{ar ? 'لا توجد عمليات مسجلة حتى الآن.' : 'No activity yet.'}</p>
-          </div>
-        )}
-      </div>
+            </section>
+          ))}
+        </div>
+      ) : (
+        <div className="quiet-empty">
+          <p>{ar ? 'لا توجد عمليات مسجلة.' : 'No activity yet.'}</p>
+        </div>
+      )}
     </div>
   );
 }

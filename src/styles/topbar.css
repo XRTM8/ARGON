@@ -11,7 +11,7 @@
   z-index: 35;
   min-height: 52px;
   padding: 0 26px;
-  display: flex;
+  display: none;
   justify-content: space-between;
   align-items: center;
   gap: 14px;

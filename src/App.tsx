@@ -247,12 +247,11 @@ export function App() {
 
   return (
     <div className="argon-app">
-      <Header lang={lang} activeTab={activeView} onTabChange={setActiveView} activeCount={stats.activeCount} runtime={runtime} />
+      <Header lang={lang} activeTab={activeView} onTabChange={setActiveView} activeCount={stats.activeCount} runtime={runtime} stats={stats} />
 
       <div className="argon-content">
         <Topbar
           lang={lang}
-          theme={theme}
           activeView={activeView}
           viewName={viewNames[activeView]}
           taskCount={tasks.length}
@@ -260,8 +259,6 @@ export function App() {
           speedHistory={speedHistory}
           onOpenPalette={() => setPaletteOpen(true)}
           onEnterMiniMode={() => void toggleMiniMode(true)}
-          onToggleTheme={toggleTheme}
-          onToggleLang={() => setLang(ar ? 'en' : 'ar')}
         />
 
         {(update.phase === 'ready' || update.phase === 'available') && activeView !== 'settings' && (
@@ -304,11 +301,11 @@ export function App() {
                         : 'Interface preview only — open ARGON app to download.'
                       : runtime === 'error'
                         ? ar
-                          ? 'تعذّرت تهيئة المحرك. أعد فتح التطبيق وتحقق من مجلد الحفظ.'
-                          : 'Engine could not start. Check download folder.'
+                          ? 'تعذّر بدء التطبيق. تحقق من مجلد الحفظ وأعد التشغيل.'
+                          : 'Could not start. Check download folder and restart.'
                         : ar
-                          ? 'جارٍ تهيئة المحرك…'
-                          : 'Preparing engine…'}
+                          ? 'جارٍ التشغيل…'
+                          : 'Starting…'}
                   </span>
                 </div>
               )}
@@ -323,6 +320,7 @@ export function App() {
 
               <div className={`workspace-split ${inspectedTask ? 'has-inspector' : ''}`}>
                 <div className="workspace-primary">
+                  {tasks.length > 0 && (
                   <div className="download-toolbar">
                     <div className="stream-badge">
                       <ArrowDownToLine size={14} />
@@ -376,6 +374,7 @@ export function App() {
                       )}
                     </div>
                   </div>
+                  )}
 
                   <TaskList {...taskProps} mode="all" />
                 </div>
@@ -396,7 +395,13 @@ export function App() {
             {activeView === 'clipboard' && <ClipboardView lang={lang} onDownload={(url) => add(url)} onSwitchTab={setActiveView} />}
             {activeView === 'history' && <HistoryView lang={lang} tasks={tasks} />}
             {activeView === 'browser' && <BrowserView lang={lang} />}
-            {activeView === 'settings' && <SettingsView lang={lang} requestedTab={settingsTabRequest} />}
+            {activeView === 'settings' && (
+              <SettingsView
+                lang={lang}
+                requestedTab={settingsTabRequest}
+                onToggleLang={() => setLang(ar ? 'en' : 'ar')}
+              />
+            )}
           </Suspense>
         </main>
       </div>
@@ -426,6 +431,7 @@ export function App() {
             onToggleLang={() => setLang(ar ? 'en' : 'ar')}
             onSetSpeedLimit={(limit) => void downloadManager.updateSettings({ globalSpeedLimitBytes: limit })}
             onFocusIntake={() => setTimeout(() => document.getElementById('download-url')?.focus(), 40)}
+            onEnterMiniMode={() => void toggleMiniMode(true)}
           />
         </Suspense>
       )}

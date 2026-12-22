@@ -10,6 +10,7 @@ interface Props {
   onDirectoryDraftChange: (val: string) => void;
   onDirectorySaved: () => void;
   patch: (next: Partial<AppSettings>) => Promise<unknown>;
+  onToggleLang?: () => void;
 }
 
 export function GeneralSettingsTab({
@@ -19,7 +20,8 @@ export function GeneralSettingsTab({
   directoryDraft,
   onDirectoryDraftChange,
   onDirectorySaved,
-  patch
+  patch,
+  onToggleLang
 }: Props) {
   const ar = lang === 'ar';
   const [directoryMessage, setDirectoryMessage] = useState<string | null>(null);
@@ -85,7 +87,7 @@ export function GeneralSettingsTab({
         <div className="settings-row">
           <div className="settings-label">
             <strong>{ar ? 'مظهر الواجهة' : 'Interface Theme'}</strong>
-            <span>{ar ? 'وضع الاستوديو الداكن أو الفاتح النقي' : 'Deep Studio Dark or Crisp Studio Light'}</span>
+            <span>{ar ? 'داكن أو فاتح' : 'Dark or light interface'}</span>
           </div>
           <div className="intake-mode-tabs">
             <button type="button" aria-pressed={theme === 'dark'} onClick={() => void patch({ theme: 'dark' })}>
@@ -96,6 +98,23 @@ export function GeneralSettingsTab({
             </button>
           </div>
         </div>
+
+        {onToggleLang && (
+          <div className="settings-row">
+            <div className="settings-label">
+              <strong>{ar ? 'اللغة' : 'Language'}</strong>
+              <span>{ar ? 'لغة الواجهة والاتجاه (RTL / LTR)' : 'Interface language and direction'}</span>
+            </div>
+            <div className="intake-mode-tabs">
+              <button type="button" aria-pressed={ar} onClick={() => { if (!ar) onToggleLang(); }}>
+                العربية
+              </button>
+              <button type="button" aria-pressed={!ar} onClick={() => { if (ar) onToggleLang(); }}>
+                English
+              </button>
+            </div>
+          </div>
+        )}
 
         <div className="settings-row">
           <div className="settings-label">
@@ -122,7 +141,7 @@ export function GeneralSettingsTab({
               <Volume2 size={14} className="accent-text" />
               {ar ? 'المؤثرات الصوتية' : 'Sound Effects'}
             </strong>
-            <span>{ar ? 'نغمات رصينة عند البدء والانتهاء' : 'Subtle audio cues on start and finish'}</span>
+            <span>{ar ? 'أصوات تنبيه عند البدء والانتهاء' : 'Audio cues on start and finish'}</span>
           </div>
           <button
             type="button"

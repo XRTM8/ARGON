@@ -97,7 +97,7 @@ export function ClipboardView({
             setText(e.target.value);
             setClean(null);
           }}
-          placeholder={ar ? 'الصق نصاً أو رابطاً هنا لإرساله إلى جهازك الآخر...' : 'Paste text or links here to dispatch to a paired device...'}
+          placeholder={ar ? 'الصق نصاً أو رابطاً هنا لإرساله إلى جهازك الآخر...' : 'Paste text or links here to send to a paired device...'}
           dir="auto"
         />
 
@@ -153,8 +153,8 @@ export function ClipboardView({
 
         <p className="privacy-caption">
           {ar
-            ? 'محتويات الحافظة مشفرة في الذاكرة المؤقتة ولا يتم حفظها على القرص.'
-            : 'Clipboard payloads are transmitted in volatile memory and never retained on disk.'}
+            ? 'تُرسل محتويات الحافظة مشفرة وتبقى في الذاكرة فقط دون حفظها على القرص.'
+            : 'Clipboard items are sent encrypted and kept in memory only, never saved to disk.'}
         </p>
       </div>
 

@@ -106,7 +106,7 @@ export function DesktopEngineExtras({ lang, s, patch, patchDebounced }: Props) {
       {s.antivirusEnabled && (
         <div className="settings-row">
           <div className="settings-label">
-            <strong>{ar ? 'محرك فحص الفيروسات' : 'Antivirus Engine'}</strong>
+            <strong>{ar ? 'أداة الفحص' : 'Scanner'}</strong>
             <span>{ar ? 'اختر أداة الفحص المستخدمة بعد اكتمال التنزيل' : 'Select scanner used after download completes'}</span>
           </div>
           <select
@@ -128,9 +128,17 @@ export function DesktopEngineExtras({ lang, s, patch, patchDebounced }: Props) {
         </div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: 8, paddingBottom: 12 }}>
-        {(['programs', 'media', 'archives', 'documents', 'torrents'] as const).map((cat) => (
+        {(
+          [
+            ['programs', ar ? 'البرامج' : 'Programs'],
+            ['media', ar ? 'الوسائط' : 'Media'],
+            ['archives', ar ? 'الأرشيفات' : 'Archives'],
+            ['documents', ar ? 'المستندات' : 'Documents'],
+            ['torrents', ar ? 'التورنت' : 'Torrents']
+          ] as const
+        ).map(([cat, label]) => (
           <div key={cat} style={{ display: 'grid', gap: 4 }}>
-            <label style={{ fontSize: 11, opacity: 0.75, textTransform: 'capitalize' }}>{cat}</label>
+            <label style={{ fontSize: 11, opacity: 0.75 }}>{label}</label>
             <input
               dir="ltr"
               className="argon-input"

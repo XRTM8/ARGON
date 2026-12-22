@@ -65,6 +65,7 @@
 
   /* Push Topbar safely below Android Status Bar & Camera Cutout without dead padding */
   .argon-topbar {
+    display: flex;
     padding-top: calc(8px + var(--safe-top));
     padding-inline: max(14px, var(--safe-left)) max(14px, var(--safe-right));
     min-height: calc(52px + var(--safe-top));

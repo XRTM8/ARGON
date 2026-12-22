@@ -14,7 +14,6 @@ export function SharingSettings({ lang }: { lang: FlowLang }) {
           <HardDrive size={16} className="accent-text" />
           <span>{ar ? 'مسار استلام ملفات المشاركة' : 'Sharing Storage'}</span>
         </h2>
-        <span>Flow v2.0</span>
       </div>
 
       <label style={{ fontSize: 12, color: 'var(--argon-muted)', display: 'block', marginBottom: 8 }}>

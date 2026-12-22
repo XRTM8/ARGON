@@ -191,7 +191,7 @@ export function SharingView({ lang, onSwitchTab }: { lang: FlowLang; onSwitchTab
                       )}
                       <span>
                         {device.trusted
-                          ? ar ? 'مقترن وموثوق' : 'Paired & Verified'
+                          ? ar ? 'مقترن' : 'Paired'
                           : ar ? 'غير مقترن' : 'Not paired'}
                       </span>
                       <i className={`presence ${device.online ? 'online' : ''}`} />
@@ -228,55 +228,59 @@ export function SharingView({ lang, onSwitchTab }: { lang: FlowLang; onSwitchTab
             </div>
           )}
 
-          <div className="manual-connect">
-            <label htmlFor="flow-address">{ar ? 'اتصال مباشر بعنوان IP' : 'Direct IP Connect'}</label>
-            <div>
-              <input
-                id="flow-address"
-                dir="ltr"
-                value={address}
-                onChange={(e) => setAddress(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') connect();
-                }}
-                placeholder="192.168.1.5:54127"
-                autoComplete="off"
-              />
-              <button
-                className="action-button"
-                disabled={!enabled || !address.trim() || pending.includes('flow_connect')}
-                onClick={connect}
-              >
-                <Link2 size={14} />
-                <span>{ar ? 'اتصال' : 'Connect'}</span>
-              </button>
-            </div>
-          </div>
+          {enabled && (
+            <>
+              <div className="manual-connect">
+                <label htmlFor="flow-address">{ar ? 'اتصال مباشر بعنوان IP' : 'Direct IP Connect'}</label>
+                <div>
+                  <input
+                    id="flow-address"
+                    dir="ltr"
+                    value={address}
+                    onChange={(e) => setAddress(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') connect();
+                    }}
+                    placeholder="192.168.1.5:54127"
+                    autoComplete="off"
+                  />
+                  <button
+                    className="action-button"
+                    disabled={!address.trim() || pending.includes('flow_connect')}
+                    onClick={connect}
+                  >
+                    <Link2 size={14} />
+                    <span>{ar ? 'اتصال' : 'Connect'}</span>
+                  </button>
+                </div>
+              </div>
 
-          <PairingQr lang={lang} />
+              <PairingQr lang={lang} />
 
-          <div className="send-drop glass-panel">
-            <div>
-              <h2>{peer ? (ar ? `إرسال إلى: ${peer.name}` : `Target: ${peer.name}`) : ar ? 'إرسال ملفات' : 'Send Files'}</h2>
-              <p>
-                {peer?.trusted
-                  ? ar
-                    ? 'اختر ملفات للإرسال المشفر عبر بروتوكول Noise XX.'
-                    : 'Select files for end-to-end encrypted transfer.'
-                  : ar
-                    ? 'اختر جهازاً مقترناً أولاً للبدء بالإرسال.'
-                    : 'Pair with a device above to begin sending.'}
-              </p>
-            </div>
-            <button
-              className="action-button primary"
-              disabled={!nativeRuntime() || pending.includes('flow_choose_files')}
-              onClick={() => runFlow(client.chooseFiles())}
-            >
-              <Plus size={15} />
-              <span>{ar ? 'اختيار ملفات' : 'Select Files'}</span>
-            </button>
-          </div>
+              <div className="send-drop glass-panel">
+                <div>
+                  <h2>{peer ? (ar ? `إرسال إلى: ${peer.name}` : `Target: ${peer.name}`) : ar ? 'إرسال ملفات' : 'Send Files'}</h2>
+                  <p>
+                    {peer?.trusted
+                      ? ar
+                        ? 'اختر ملفات للإرسال المباشر المشفر.'
+                        : 'Select files for encrypted direct transfer.'
+                      : ar
+                        ? 'اختر جهازاً مقترناً أولاً للبدء بالإرسال.'
+                        : 'Pair with a device above to begin sending.'}
+                  </p>
+                </div>
+                <button
+                  className="action-button primary"
+                  disabled={!nativeRuntime() || pending.includes('flow_choose_files')}
+                  onClick={() => runFlow(client.chooseFiles())}
+                >
+                  <Plus size={15} />
+                  <span>{ar ? 'اختيار ملفات' : 'Select Files'}</span>
+                </button>
+              </div>
+            </>
+          )}
 
           {selectedFiles.length > 0 && (
             <div className="glass-panel" style={{ marginTop: 14, padding: 16 }}>
@@ -327,7 +331,7 @@ export function SharingView({ lang, onSwitchTab }: { lang: FlowLang; onSwitchTab
                   onClick={() => runFlow(client.sendFiles())}
                 >
                   <Send size={14} />
-                  <span>{ar ? 'إرسال الآن' : 'Dispatch Files'}</span>
+                  <span>{ar ? 'إرسال الآن' : 'Send Files'}</span>
                 </button>
               </div>
             </div>
@@ -343,36 +347,16 @@ export function SharingView({ lang, onSwitchTab }: { lang: FlowLang; onSwitchTab
               </div>
             </>
           )}
-        </section>
 
-        <aside className="sharing-aside glass-panel">
-          <ShieldCheck size={20} className="accent-text" />
-          <h2>{ar ? 'حماية مشفرة نقطة لنقطة' : 'Zero-Knowledge Security'}</h2>
-          <p>
-            {ar
-              ? 'تتم جميع الاتصالات محلياً عبر بروتوكول Noise XX دون المرور عبر أي خوادم أو طرف ثالث.'
-              : 'All communication is direct peer-to-peer over encrypted Noise XX sockets without intermediary servers.'}
+          <p className="privacy-caption" style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 18 }}>
+            <ShieldCheck size={14} className="status-ok" />
+            <span>
+              {ar
+                ? 'تشفير محلي مباشر عبر Noise XX مع تحقق SHA-256 ورمز تأكيد من 6 أرقام — بدون خوادم وسيطة.'
+                : 'Direct local Noise XX encryption with SHA-256 verification and a 6-digit confirmation code — no relay servers.'}
+            </span>
           </p>
-          <div className="aside-rule" />
-          <div className="sharing-feature-list">
-            <span>
-              <Check size={13} className="status-ok" />
-              <span>{ar ? 'تشفير ChaChaPoly مع توثيق BLAKE2s' : 'ChaCha20-Poly1305 + BLAKE2s'}</span>
-            </span>
-            <span>
-              <Check size={13} className="status-ok" />
-              <span>{ar ? 'فحص تلقائي لبصمة SHA-256 للملفات' : 'Mandatory SHA-256 integrity'}</span>
-            </span>
-            <span>
-              <Check size={13} className="status-ok" />
-              <span>{ar ? 'رمز اقتران بصري 6 أرقام' : '6-digit visual handshake'}</span>
-            </span>
-            <span>
-              <Check size={13} className="status-ok" />
-              <span>{ar ? 'استئناف تلقائي للملفات بعد الانقطاع' : 'Resume on reconnection'}</span>
-            </span>
-          </div>
-        </aside>
+        </section>
       </div>
     </div>
   );

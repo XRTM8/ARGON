@@ -410,14 +410,14 @@ export const TaskList = memo(function TaskList({
             {inMode.length > 0
               ? ar ? 'لا توجد نتائج مطابقة' : 'No matching downloads'
               : mode === 'finished'
-                ? ar ? 'لا توجد تنزيلات مكتملة' : 'No completed downloads yet'
-                : ar ? 'لا توجد تنزيلات حالياً' : 'No active downloads'}
+                ? ar ? 'لا توجد تنزيلات مكتملة' : 'No completed downloads'
+                : ar ? 'لا توجد تنزيلات' : 'No downloads'}
           </h2>
-          <p className="empty-subtitle">
-            {inMode.length > 0
-              ? ar ? 'جرب تغيير خيارات التصفية أو البحث' : 'Try changing your search or filter criteria'
-              : ar ? 'أدخل رابطاً في الأعلى أو الصقه ليبدأ التنزيل تلقائياً' : 'Enter a link above or paste a URL to begin downloading'}
-          </p>
+          {inMode.length > 0 && (
+            <p className="empty-subtitle">
+              {ar ? 'جرب تغيير خيارات التصفية أو البحث' : 'Try changing your search or filter criteria'}
+            </p>
+          )}
           {(hasActiveFilter || query.trim().length > 0) && (
             <button
               type="button"

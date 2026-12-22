@@ -11,7 +11,8 @@ import {
   Send,
   Sliders,
   History,
-  Puzzle
+  Puzzle,
+  Minimize2
 } from 'lucide-react';
 import type { MainViewTab } from './Header';
 
@@ -35,6 +36,7 @@ interface Props {
   onToggleLang: () => void;
   onSetSpeedLimit: (bytesPerSec: number) => void;
   onFocusIntake: () => void;
+  onEnterMiniMode?: () => void;
 }
 
 export function CommandPalette({
@@ -48,7 +50,8 @@ export function CommandPalette({
   onToggleTheme,
   onToggleLang,
   onSetSpeedLimit,
-  onFocusIntake
+  onFocusIntake,
+  onEnterMiniMode
 }: Props) {
   const ar = lang === 'ar';
   const [query, setQuery] = useState('');
@@ -96,7 +99,7 @@ export function CommandPalette({
       },
       {
         id: 'nav-sharing',
-        label: ar ? 'الانتقال إلى المشاركة المحلية (Flow)' : 'Open Local Sharing (Flow)',
+        label: ar ? 'الانتقال إلى المشاركة المحلية' : 'Open Local Sharing',
         icon: Send,
         run: () => onNavigate('sharing')
       },
@@ -114,10 +117,20 @@ export function CommandPalette({
       },
       {
         id: 'nav-settings',
-        label: ar ? 'فتح الإعدادات المتقدمة' : 'Open Settings',
+        label: ar ? 'فتح الإعدادات' : 'Open Settings',
         icon: Sliders,
         run: () => onNavigate('settings')
       },
+      ...(onEnterMiniMode
+        ? [
+            {
+              id: 'mini-mode',
+              label: ar ? 'الوضع المصغّر' : 'Mini Mode',
+              icon: Minimize2,
+              run: onEnterMiniMode
+            }
+          ]
+        : []),
       {
         id: 'toggle-theme',
         label:

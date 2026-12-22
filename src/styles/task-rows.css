@@ -83,7 +83,6 @@
   height: 6px;
   border-radius: 50%;
   background: currentColor;
-  box-shadow: 0 0 6px currentColor;
 }
 .download-row[data-status=completed] .task-status { color: var(--argon-emerald); }
 .download-row[data-status=paused] .task-status { color: var(--argon-amber); }
@@ -115,12 +114,19 @@
   display: flex;
   justify-content: flex-end;
   gap: 3px;
-  opacity: 0.82;
+  opacity: 0.9;
   transition: opacity .14s ease;
 }
-.download-row:hover .row-actions,
-.download-row.is-inspected .row-actions {
-  opacity: 1;
+@media (hover: hover) and (pointer: fine) {
+  .row-actions {
+    opacity: 0.28;
+  }
+  .download-row:hover .row-actions,
+  .download-row:focus-within .row-actions,
+  .download-row.is-inspected .row-actions,
+  .download-row.is-selected .row-actions {
+    opacity: 1;
+  }
 }
 .row-progress {
   height: 3px;
@@ -153,12 +159,10 @@
   background-size: 200% 100%;
 }
 .download-row[data-status=paused] .row-progress > span {
-  background: linear-gradient(90deg, #D97706 0%, #F59E0B 100%);
-  box-shadow: 0 0 8px rgba(245, 158, 11, 0.4);
+  background: var(--argon-amber);
 }
 .download-row[data-status=error] .row-progress > span {
-  background: linear-gradient(90deg, #E11D48 0%, #F43F5E 100%);
-  box-shadow: 0 0 8px rgba(244, 63, 94, 0.4);
+  background: var(--argon-rose);
 }
 
 .task-error {

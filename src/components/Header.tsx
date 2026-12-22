@@ -4,12 +4,18 @@ import {
   Send,
   History,
   Puzzle,
-  Sliders
+  Sliders,
+  Gauge
 } from 'lucide-react';
 import { ArgonMark } from './ArgonMark';
+import { formatSpeed } from '../core/segmentation';
+import { downloadManager } from '../core/downloadManager';
+import type { DownloadStats } from '../types/downloader';
 
 export type MainViewTab = 'downloads' | 'sharing' | 'clipboard' | 'history' | 'browser' | 'settings';
-export const CURRENT_VERSION = '3.4.0';
+export const CURRENT_VERSION = '3.4.1';
+
+const SPEED_PRESETS = [0, 5 * 1024 * 1024, 2 * 1024 * 1024, 1024 * 1024, 512 * 1024];
 
 interface Props {
   lang: 'ar' | 'en';
@@ -17,11 +23,20 @@ interface Props {
   onTabChange: (tab: MainViewTab) => void;
   activeCount: number;
   runtime: 'preview' | 'starting' | 'ready' | 'error';
+  stats?: DownloadStats;
 }
 
-export const Header = memo(function Header({ lang, activeTab, onTabChange, activeCount, runtime }: Props) {
+export const Header = memo(function Header({ lang, activeTab, onTabChange, activeCount, runtime, stats }: Props) {
   const ar = lang === 'ar';
   const isFlowActive = activeTab === 'sharing' || activeTab === 'clipboard';
+  const currentLimit = stats?.speedLimitBytesPerSec || 0;
+  const showSpeedBlock = (stats?.activeCount ?? 0) > 0 || currentLimit > 0;
+
+  const cycleSpeedLimit = () => {
+    const idx = SPEED_PRESETS.indexOf(currentLimit);
+    const next = SPEED_PRESETS[(idx + 1) % SPEED_PRESETS.length];
+    void downloadManager.updateSettings({ globalSpeedLimitBytes: next });
+  };
 
   const links: Array<{
     id: MainViewTab;
@@ -72,11 +87,7 @@ export const Header = memo(function Header({ lang, activeTab, onTabChange, activ
           <ArgonMark size={22} />
         </div>
         <div className="argon-brand-text">
-          <div className="argon-brand-title-row">
-            <strong>{ar ? 'آرغون' : 'ARGON'}</strong>
-            <span className="argon-version-pill" dir="ltr">v{CURRENT_VERSION}</span>
-          </div>
-          <span>{ar ? 'استوديو التنزيلات' : 'DOWNLOAD STUDIO'}</span>
+          <strong>{ar ? 'آرغون' : 'ARGON'}</strong>
         </div>
       </div>
 
@@ -96,19 +107,44 @@ export const Header = memo(function Header({ lang, activeTab, onTabChange, activ
         ))}
       </nav>
 
-      <div className="sidebar-bottom">
-        <div className="engine-status-pill">
-          <span className={`status-dot ${runtime !== 'ready' ? 'offline' : ''}`} />
-          <span>
-            {({
-              preview: ar ? 'معاينة' : 'Preview',
-              starting: ar ? 'جاري التشغيل…' : 'Starting…',
-              ready: ar ? 'المحرك جاهز' : 'Engine ready',
-              error: ar ? 'متوقف' : 'Offline'
-            })[runtime]}
-          </span>
+      {(showSpeedBlock || runtime !== 'ready') && (
+        <div className="sidebar-bottom">
+          {showSpeedBlock && stats && (
+            <button
+              type="button"
+              className="engine-status-pill"
+              onClick={cycleSpeedLimit}
+              title={ar ? 'انقر لتغيير سقف السرعة' : 'Click to cycle speed limit'}
+              dir="ltr"
+              style={{ width: '100%', justifyContent: 'space-between', cursor: 'pointer' }}
+            >
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: stats.activeCount > 0 ? 'var(--argon-telemetry)' : 'var(--argon-muted)', fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>
+                <ArrowDownToLine size={12} />
+                {formatSpeed(stats.currentTotalSpeed)}
+              </span>
+              {currentLimit > 0 && (
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--argon-accent)', fontFamily: 'var(--font-mono)', fontSize: 10.5 }}>
+                  <Gauge size={11} />
+                  {formatSpeed(currentLimit)}
+                </span>
+              )}
+            </button>
+          )}
+          {runtime !== 'ready' && (
+            <div className="engine-status-pill">
+              <span className="status-dot offline" />
+              <span>
+                {({
+                  preview: ar ? 'معاينة' : 'Preview',
+                  starting: ar ? 'جاري التشغيل…' : 'Starting…',
+                  ready: '',
+                  error: ar ? 'غير متصل' : 'Offline'
+                })[runtime]}
+              </span>
+            </div>
+          )}
         </div>
-      </div>
+      )}
     </aside>
   );
 });

@@ -196,12 +196,12 @@
 
 /* Empty States */
 .download-empty {
-  min-height: 200px;
-  border: 1px dashed var(--argon-border);
-  border-radius: var(--argon-radius);
-  padding: 36px 20px 28px;
+  min-height: 240px;
+  border: 0;
+  border-radius: 0;
+  padding: 56px 20px 36px;
   text-align: center;
-  background: rgba(21, 24, 33, 0.35);
+  background: transparent;
   display: flex;
   flex-direction: column;
   align-items: center;

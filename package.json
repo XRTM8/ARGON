@@ -1,10 +1,10 @@
 {
   "name": "argon-downloader",
   "private": true,
-  "version": "3.4.0",
+  "version": "3.4.1",
   "license": "GPL-3.0-or-later",
   "type": "module",
-  "description": "ARGON — Sovereign, High-Performance Multi-Segment Download Accelerator",
+  "description": "ARGON — File downloader and encrypted local sharing desktop app",
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",

@@ -2,7 +2,7 @@
 
 ## العربية
 
-تطبيق لتنزيل الملفات ومشاركتها بين الأجهزة على الشبكة المحلية (v3.3.5). واجهة الحاسبة React وTypeScript ضمن Tauri، ومحرك التنزيل والنقل مكتوب بـ Rust. يضم المستودع أيضًا تطبيق أندرويد أصلي (Kotlin + Jetpack Compose + UniFFI) وإضافة للمتصفح.
+تطبيق لتنزيل الملفات ومشاركتها بين الأجهزة على الشبكة المحلية (v3.4.1). واجهة الحاسبة React وTypeScript ضمن Tauri، ومحرك التنزيل والنقل مكتوب بـ Rust. يضم المستودع أيضًا تطبيق أندرويد أصلي (Kotlin + Jetpack Compose + UniFFI) وإضافة للمتصفح.
 
 ### الموجود في المستودع
 
@@ -10,7 +10,7 @@
 - دعم روابط ذات رؤوس طلب مخصصة أو مصادقة أساسية، وفحص اختياري لبصمة SHA-256. لا تُستبدل الملفات الموجودة عند تكرار الاسم.
 - استخراج روابط وسائط عبر أدوات مضمنة في نسخة Windows؛ تعتمد صيغ HLS وDASH ودمج المسارات على توفر الأدوات ومصدر الوسائط. نسخة أندرويد مخصصة للتنزيل المباشر.
 - إضافة Chrome/Edge لتمرير التنزيلات واكتشاف الوسائط إلى التطبيق المحلي. تعليمات الإعداد في [browser-extension/README.md](browser-extension/README.md).
-- مشاركة ملفات ونصوص بين نسختين من ARGON 2 عبر الشبكة المحلية بعد إقران الجهازين وتأكيد رمز من ستة أرقام. قبول كل ملف أو نص وارد إجراء مستقل. النقل مشفر ويتحقق من حجم الملف وبصمته قبل إتمامه.
+- مشاركة ملفات ونصوص بين نسختين من ARGON عبر الشبكة المحلية بعد إقران الجهازين وتأكيد رمز من ستة أرقام. قبول كل ملف أو نص وارد إجراء مستقل. النقل مشفر ويتحقق من حجم الملف وبصمته قبل إتمامه.
 - معاينة لتنظيف الروابط عند الطلب، وصفحات للتنزيلات والمشاركة والحافظة والنشاط والإعدادات.
 
 ### الحدود والبناء
@@ -40,7 +40,7 @@ npm run tauri:build -- --bundles nsis
 
 ## English
 
-ARGON is a file downloader and local device-to-device sharing application (v3.3.5). Desktop uses React and TypeScript inside Tauri with Rust cores for downloads and transfers. The repository also includes a native Android app (Kotlin + Jetpack Compose + UniFFI) and a browser extension.
+ARGON is a file downloader and local device-to-device sharing application (v3.4.1). Desktop uses React and TypeScript inside Tauri with Rust cores for downloads and transfers. The repository also includes a native Android app (Kotlin + Jetpack Compose + UniFFI) and a browser extension.
 
 ### Repository contents
 
@@ -48,7 +48,7 @@ ARGON is a file downloader and local device-to-device sharing application (v3.3.
 - Custom request headers, Basic authentication, optional SHA-256 verification, and collision-safe output names.
 - Media URL extraction using bundled tools on Windows. HLS/DASH downloads and track merging depend on the available tools and source. Android supports direct-file downloads.
 - A Chrome/Edge extension for handing downloads and detected media to the local app. See [browser-extension/README.md](browser-extension/README.md).
-- Encrypted local file and text sharing between two ARGON 2 devices after pairing and comparing a six-digit code. Each incoming item requires separate acceptance. File size and SHA-256 are verified before completion.
+- Encrypted local file and text sharing between two ARGON devices after pairing and comparing a six-digit code. Each incoming item requires separate acceptance. File size and SHA-256 are verified before completion.
 - Optional link-cleaning previews and views for downloads, sharing, clipboard, activity, and settings.
 
 ### Limits and build

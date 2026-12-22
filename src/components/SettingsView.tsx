@@ -14,9 +14,10 @@ export type SettingsTab = 'general' | 'engine' | 'updates';
 interface SettingsViewProps {
   lang: 'ar' | 'en';
   requestedTab?: { tab: SettingsTab; key: number } | null;
+  onToggleLang?: () => void;
 }
 
-export const SettingsView: React.FC<SettingsViewProps> = ({ lang, requestedTab }) => {
+export const SettingsView: React.FC<SettingsViewProps> = ({ lang, requestedTab, onToggleLang }) => {
   const ar = lang === 'ar';
   const android = isAndroidRuntime();
 
@@ -110,18 +111,22 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ lang, requestedTab }
       </div>
 
       {tab === 'general' && (
-        <GeneralSettingsTab
-          lang={lang}
-          android={android}
-          s={s}
-          directoryDraft={directoryDraft}
-          onDirectoryDraftChange={(val) => {
-            setDirectoryDirty(true);
-            setDirectoryDraft(val);
-          }}
-          onDirectorySaved={() => setDirectoryDirty(false)}
-          patch={patch}
-        />
+        <div style={{ display: 'grid', gap: 16 }}>
+          <GeneralSettingsTab
+            lang={lang}
+            android={android}
+            s={s}
+            directoryDraft={directoryDraft}
+            onDirectoryDraftChange={(val) => {
+              setDirectoryDirty(true);
+              setDirectoryDraft(val);
+            }}
+            onDirectorySaved={() => setDirectoryDirty(false)}
+            patch={patch}
+            onToggleLang={onToggleLang}
+          />
+          <SharingSettings lang={lang} />
+        </div>
       )}
 
       {tab === 'engine' && (
@@ -149,12 +154,7 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ lang, requestedTab }
         />
       )}
 
-      {tab === 'updates' && (
-        <div style={{ display: 'grid', gap: 16 }}>
-          <UpdatesPanel lang={lang} />
-          <SharingSettings lang={lang} />
-        </div>
-      )}
+      {tab === 'updates' && <UpdatesPanel lang={lang} />}
 
       <CookieModal open={showCookieModal} lang={lang} onClose={() => setShowCookieModal(false)} />
     </div>

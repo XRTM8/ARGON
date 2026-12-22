@@ -60,11 +60,11 @@ export function MiniWidget({
           <div className="mini-brand">
             <ArgonMark size={18} />
             <strong className="mini-title">ARGON</strong>
-            <span className="mini-status-chip">
-              {stats.activeCount > 0
-                ? ar ? `${stats.activeCount} نشط` : `${stats.activeCount} active`
-                : ar ? 'جاهز' : 'Ready'}
-            </span>
+            {stats.activeCount > 0 && (
+              <span className="mini-status-chip">
+                {ar ? `${stats.activeCount} نشط` : `${stats.activeCount} active`}
+              </span>
+            )}
           </div>
           <div className="mini-widget-actions">
             <button
