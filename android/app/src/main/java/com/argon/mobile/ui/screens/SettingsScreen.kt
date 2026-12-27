@@ -20,6 +20,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Remove
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
@@ -92,6 +94,7 @@ fun SettingsScreen(state: EngineUiState, strings: UiStrings) {
         mutableStateOf(state.engineSettings.realDebridApiKey)
     }
     var showApiKey by remember { mutableStateOf(false) }
+    var showAdvancedNetwork by remember { mutableStateOf(false) }
 
     val networkDirty = proxyMode != state.engineSettings.proxyMode.ifBlank { "system" } ||
         proxyUrl != state.engineSettings.proxyUrl ||
@@ -137,6 +140,34 @@ fun SettingsScreen(state: EngineUiState, strings: UiStrings) {
                             if (state.lang != target) EngineHolder.toggleLanguage()
                         }
                     )
+                }
+
+                HorizontalDivider(color = ArgonBorder, modifier = Modifier.padding(horizontal = 16.dp))
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = strings.themeTitle,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = ArgonTextPrimary
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        SelectPill(
+                            label = strings.themeDark,
+                            selected = state.isDarkTheme,
+                            onClick = { if (!state.isDarkTheme) EngineHolder.setDarkTheme(true) }
+                        )
+                        SelectPill(
+                            label = strings.themeLight,
+                            selected = !state.isDarkTheme,
+                            onClick = { if (state.isDarkTheme) EngineHolder.setDarkTheme(false) }
+                        )
+                    }
                 }
 
                 HorizontalDivider(color = ArgonBorder, modifier = Modifier.padding(horizontal = 16.dp))
@@ -327,9 +358,30 @@ fun SettingsScreen(state: EngineUiState, strings: UiStrings) {
             }
         }
 
-        // 4. Network & Real-Debrid
+        // 4. Advanced (Proxy & Real-Debrid, collapsed by default)
         item {
-            SettingsGroup(title = strings.settingsGroupNetwork) {
+            SettingsGroup {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { showAdvancedNetwork = !showAdvancedNetwork }
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        text = strings.advancedSettingsTitle,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = ArgonTextPrimary
+                    )
+                    Icon(
+                        imageVector = if (showAdvancedNetwork) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                        contentDescription = null,
+                        tint = ArgonTextSecondary
+                    )
+                }
+                if (showAdvancedNetwork) {
+                HorizontalDivider(color = ArgonBorder, modifier = Modifier.padding(horizontal = 16.dp))
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -440,6 +492,7 @@ fun SettingsScreen(state: EngineUiState, strings: UiStrings) {
                             Text(strings.saveNetworkSettings, fontWeight = FontWeight.SemiBold)
                         }
                     }
+                }
                 }
             }
         }

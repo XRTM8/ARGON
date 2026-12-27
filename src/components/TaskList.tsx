@@ -67,6 +67,24 @@ export const TaskList = memo(function TaskList({
     return counts;
   }, [inMode]);
 
+  const categoryCounts = useMemo(() => {
+    const counts: Record<string, number> = {};
+    for (let i = 0; i < inMode.length; i++) {
+      const c = inMode[i].category || 'other';
+      counts[c] = (counts[c] ?? 0) + 1;
+    }
+    return counts;
+  }, [inMode]);
+
+  const activeCategoryKeys = useMemo(
+    () => Object.keys(categoryCounts).filter((k) => categoryCounts[k] > 0),
+    [categoryCounts]
+  );
+
+  const categoryLabels: Record<string, string> = ar
+    ? { programs: 'برامج', archives: 'أرشيفات', media: 'وسائط', documents: 'مستندات', torrents: 'تورنت', other: 'أخرى' }
+    : { programs: 'Apps', archives: 'Archives', media: 'Media', documents: 'Docs', torrents: 'Torrents', other: 'Other' };
+
   const labels: Record<string, string> = ar
     ? {
         all: 'كل الحالات',
@@ -199,6 +217,33 @@ export const TaskList = memo(function TaskList({
                   </button>
                 );
               })}
+            </div>
+          )}
+
+          {inMode.length > 2 && activeCategoryKeys.length >= 2 && (
+            <div className="quick-status-pills" role="tablist" aria-label={ar ? 'تصفية سريعة بالفئة' : 'Quick category filter'}>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={category === 'all'}
+                className={`quick-status-pill ${category === 'all' ? 'is-active' : ''}`}
+                onClick={() => setCategory('all')}
+              >
+                <span>{ar ? 'كل الأنواع' : 'All types'}</span>
+              </button>
+              {activeCategoryKeys.map((key) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={category === key}
+                  className={`quick-status-pill ${category === key ? 'is-active' : ''}`}
+                  onClick={() => setCategory(category === key ? 'all' : key)}
+                >
+                  <span>{categoryLabels[key] || key}</span>
+                  <b dir="ltr">{categoryCounts[key]}</b>
+                </button>
+              ))}
             </div>
           )}
 

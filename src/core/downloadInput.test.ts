@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { expandWildcardPattern, extractSharedUrl, parseDownloadInput } from './downloadInput';
+import { expandWildcardPattern, extractSharedUrl, guessLinkCategory, guessLinkFilename, parseDownloadInput } from './downloadInput';
 
 describe('batch download input', () => {
   it('preserves signed query strings and removes exact duplicates', () => {
@@ -49,5 +49,16 @@ describe('batch download input', () => {
       duplicates: 0
     });
     expect(extractSharedUrl(`Check this torrent: ${magnet}`)).toBe(magnet);
+  });
+
+  it('infers filenames and categories for Link Grabber filtering', () => {
+    expect(guessLinkFilename('https://example.com/files/My%20Video.mp4?token=1')).toBe('My Video.mp4');
+    expect(guessLinkFilename('magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567&dn=Ubuntu.iso')).toBe('Ubuntu.iso');
+    expect(guessLinkCategory('https://example.com/setup.exe')).toBe('programs');
+    expect(guessLinkCategory('https://example.com/backup.tar.gz')).toBe('archives');
+    expect(guessLinkCategory('https://example.com/clip.mp4')).toBe('media');
+    expect(guessLinkCategory('https://example.com/report.pdf')).toBe('documents');
+    expect(guessLinkCategory('magnet:?xt=urn:btih:0123456789abcdef0123456789abcdef01234567')).toBe('torrents');
+    expect(guessLinkCategory('https://example.com/data.bin')).toBe('other');
   });
 });

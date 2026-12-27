@@ -33,12 +33,11 @@
   justify-content: space-between;
   gap: 12px;
   border-radius: var(--argon-radius);
-  background: linear-gradient(90deg, rgba(92, 157, 255, 0.12) 0%, rgba(92, 157, 255, 0.03) 100%);
+  background: var(--argon-accent-soft);
   border: 1px solid var(--argon-border-active);
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 :dir(rtl) .connection-strip {
-  background: linear-gradient(-90deg, rgba(92, 157, 255, 0.12) 0%, rgba(92, 157, 255, 0.03) 100%);
+  background: var(--argon-accent-soft);
 }
 .connection-strip > div { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--argon-bright); }
 .connection-strip code {
@@ -194,11 +193,10 @@
   height: 38px;
   display: grid;
   place-items: center;
-  border: 1px solid var(--argon-border-active);
+  border: 1px solid var(--argon-border);
   border-radius: 10px;
-  background: linear-gradient(135deg, rgba(92, 157, 255, 0.18) 0%, rgba(37, 99, 235, 0.04) 100%);
-  color: var(--argon-accent-hover);
-  box-shadow: var(--argon-control-shadow);
+  background: var(--argon-accent-soft);
+  color: var(--argon-accent);
   flex-shrink: 0;
 }
 :root[data-theme="light"] .file-symbol {

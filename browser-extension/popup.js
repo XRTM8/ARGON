@@ -15,21 +15,23 @@ function message(text='',error=false){$('feedback').textContent=text;$('feedback
 function labels(){
  applyTheme();
  document.documentElement.lang=language;document.documentElement.dir=language==='ar'?'rtl':'ltr';$('language').textContent=t('EN','عربي');
- for(const [id,ar,en]of [['optionsLabel','خيارات','Options'],['captureLabel','التقاط التنزيلات تلقائياً','Capture browser downloads'],['askBeforeLabel','نافذة تأكيد قبل التحميل (IDM)','Ask before download (IDM dialog)'],['autoCancelLabel','منع وإخفاء تحميل المتصفح','Cancel & hide browser download'],['videoLabel','إظهار زر التنزيل على الفيديو','Show video download button'],['cookiesLabel','تمرير الكوكيز للمواقع المحمية','Forward cookies for gated sites'],['minSizeLabel','أقل حجم للالتقاط','Minimum capture size'],['anySize','أي حجم','Any size'],['manualLabel','رابط يدوي','Manual link'],['sendBtn','تنزيل','Download'],['privacyLabel','اكتشاف محلي','Local discovery'],['pairLabel','أدخل مفتاح الربط من صفحة «إضافة المتصفح» داخل ARGON','Enter Bridge Key from ARGON Browser Integration'],['saveTokenBtn','ربط','Pair']])$(id).textContent=t(ar,en);
+ for(const [id,ar,en]of [['optionsLabel','خيارات','Options'],['captureLabel','التقاط التنزيلات تلقائياً','Capture browser downloads'],['askBeforeLabel','نافذة تأكيد قبل التحميل','Ask before download'],['autoCancelLabel','منع وإخفاء تحميل المتصفح','Cancel & hide browser download'],['videoLabel','إظهار زر التنزيل على الفيديو','Show video download button'],['cookiesLabel','تمرير الكوكيز للمواقع المحمية','Forward cookies for gated sites'],['minSizeLabel','أقل حجم للالتقاط','Minimum capture size'],['anySize','أي حجم','Any size'],['manualLabel','رابط يدوي','Manual link'],['sendBtn','تنزيل','Download'],['pairLabel','أدخل مفتاح الربط من صفحة «المتصفح» داخل ARGON','Enter Bridge Key from ARGON Extension page'],['saveTokenBtn','ربط','Pair']])$(id).textContent=t(ar,en);
  const extId=chrome.runtime?.id||'';
  $('copyExtId').hidden=!extId;
  if(extId)$('copyExtId').textContent=t(`نسخ معرّف الإضافة · ${extId.slice(0,8)}…`,`Copy Extension ID · ${extId.slice(0,8)}…`);
- $('version').textContent=`v${chrome.runtime.getManifest().version}`;
  $('checkStatus').setAttribute('aria-label',t('فحص الاتصال','Check connection'));$('scanPage').setAttribute('aria-label',t('تحديث الملفات المكتشفة','Refresh detected files'));
  const host=httpUrl(tab?.url)?.hostname;$('excludeSite').hidden=!host;
  if(host)$('excludeSite').textContent=t(excludedHost(tab.url,settings.excludedHosts)?'إلغاء استثناء الموقع':'استثناء الموقع',excludedHost(tab.url,settings.excludedHosts)?'Enable this site':'Exclude this site')+` · ${host}`;
  render();
 }
-function items(){
+function allItems(){
  const platform=platformVideo(tab?.url,tab?.title);
  const found=new Map();
  for(const item of [...(platform?[platform]:media.filter(item=>item.supported||item.playlist)),...pageFiles.filter(item=>!platform||!item.media)])if(!found.has(item.url))found.set(item.url,item);
- return [...found.values()].slice(0,40);
+ return [...found.values()];
+}
+function items(){
+ return allItems().slice(0,40);
 }
 function itemCategory(item){
  const ext = (item.filename || item.url || '').toLowerCase();
@@ -42,9 +44,10 @@ function filteredItems(){
  return filterKind === 'all' ? all : all.filter(item => itemCategory(item) === filterKind);
 }
 function render(){
+ const totalFound=allItems().length;
  const allFiles=items();
  const files=filteredItems();
- $('filesHeading').textContent=t('ملفات الصفحة','Page downloads')+(allFiles.length?` (${allFiles.length})`:'');
+ $('filesHeading').textContent=t('ملفات الصفحة','Page downloads')+(allFiles.length?` (${totalFound>allFiles.length?`${allFiles.length}/${totalFound}`:allFiles.length})`:'');
  const grabCount=files.filter(i=>!sent.has(i.url)&&(!i.playlist||hasFfmpeg)).length;
  $('grabAllBtn').hidden=grabCount<2;
  $('grabAllBtn').textContent=t(`تحميل الكل (${grabCount})`,`Grab all (${grabCount})`);
@@ -83,21 +86,27 @@ async function check(){
  catch(error){online=false;hasFfmpeg=false;needsPairing=false;$('pairBox').hidden=true;$('statusText').textContent=t('شغّل ARGON للتنزيل','Open ARGON to download');$('statusDot').className='dot';$('statusHelp').hidden=error.message!=='update_required';$('statusHelp').textContent=t('حدّث تطبيق ARGON أولاً.','Update the ARGON app first.');}
  finally{$('checkStatus').disabled=false;render();}
 }
- async function send(item){
+async function ensureBridgeReady(){
+ try{return await connection();}
+ catch{
+  message(t('جارٍ تشغيل ARGON…','Starting ARGON…'));
+  const woke=await chrome.runtime.sendMessage({type:'WAKE_APP'}).catch(()=>({ok:false}));
+  if(!woke?.ok)throw new Error('offline');
+  return await connection();
+ }
+}
+async function sendOne(item,ping){
+ const allowPlaylists=!!ping.capabilities?.includes('ffmpeg-hls');
+ const headers=await buildAuthHeaders(item.url,tab?.url,settings,!!tab?.incognito);
+ await sendDownload(item.url,item.platform?undefined:item.filename,tab?.url,headers,undefined,undefined,allowPlaylists,{streamKind:item.playlist?item.type:undefined});
+ sent.add(item.url);
+}
+async function send(item){
  if(busy)return;busy=true;render();
  try{
-  let ping;
-  try{ping=await connection();}
-  catch{
-   message(t('جارٍ تشغيل ARGON…','Starting ARGON…'));
-   const woke=await chrome.runtime.sendMessage({type:'WAKE_APP'}).catch(()=>({ok:false}));
-   if(!woke?.ok)throw new Error('offline');
-   ping=await connection();
-  }
-  const allowPlaylists=!!ping.capabilities?.includes('ffmpeg-hls');
-  const headers=await buildAuthHeaders(item.url,tab?.url,settings,!!tab?.incognito);
-  await sendDownload(item.url,item.platform?undefined:item.filename,tab?.url,headers,undefined,undefined,allowPlaylists,{streamKind:item.playlist?item.type:undefined});
-  sent.add(item.url);message(t('أُضيف إلى ARGON.','Added to ARGON.'));
+  const ping=await ensureBridgeReady();
+  await sendOne(item,ping);
+  message(t('أُضيف إلى ARGON.','Added to ARGON.'));
  }
  catch(err){
   if(err?.message==='unauthorized_client'){needsPairing=true;$('pairBox').hidden=false;message(t('مفتاح الربط غير صحيح أو مفقود.','Bridge Key is missing or invalid.'),true);}
@@ -114,8 +123,27 @@ $('checkStatus').addEventListener('click',check);$('scanPage').addEventListener(
 $('grabAllBtn').addEventListener('click',async()=>{
  const targets=filteredItems().filter(i=>!sent.has(i.url)&&(!i.playlist||hasFfmpeg));
  if(!targets.length||busy||!online||needsPairing)return;
- for(const item of targets){await send(item);}
- message(t(`تمت إضافة ${targets.length} رابط إلى ARGON.`,`Added ${targets.length} links to ARGON.`));
+ busy=true;render();
+ let added=0,failed=0;
+ try{
+  const ping=await ensureBridgeReady();
+  for(const item of targets){
+   try{await sendOne(item,ping);added++;}
+   catch(err){
+    failed++;
+    if(err?.message==='unauthorized_client'){needsPairing=true;$('pairBox').hidden=false;break;}
+    if(err?.message==='update_required'){break;}
+   }
+  }
+  if(needsPairing){message(t('مفتاح الربط غير صحيح أو مفقود.','Bridge Key is missing or invalid.'),true);}
+  else if(failed>0&&added===0){message(t('تعذّر التسليم؛ شغّل ARGON وأعد المحاولة.','Could not hand off. Open ARGON and try again.'),true);}
+  else if(failed>0){message(t(`تمت إضافة ${added} من ${targets.length} رابطاً (فشل ${failed}).`,`Added ${added} of ${targets.length} links (${failed} failed).`),true);}
+  else{message(t(`تمت إضافة ${added} رابطاً إلى ARGON.`,`Added ${added} links to ARGON.`));}
+ }
+ catch{
+  message(t('تعذّر التسليم؛ شغّل ARGON وأعد المحاولة.','Could not hand off. Open ARGON and try again.'),true);
+ }
+ finally{busy=false;render();void check();}
 });
 $('saveTokenBtn').addEventListener('click',async()=>{
  const token=$('bridgeTokenInput').value.trim();

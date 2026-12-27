@@ -1,57 +1,51 @@
 # ARGON Privacy Policy
 
-**Last Updated:** November 15, 2026
+**Last Updated:** December 27, 2026
 
-ARGON is an open-source download manager designed with a strict **local-first, privacy-by-design architecture**. This Privacy Policy applies to the ARGON desktop application (Windows, Linux, macOS), the ARGON Android companion application, and the ARGON Integration browser extension (Chrome, Edge, Brave, Firefox).
-
----
-
-## 1. Zero Data Collection & Zero Telemetry
-
-ARGON does **not** collect, store, sell, or transmit any personally identifiable information (PII) or usage data to external servers or third parties.
-
-- **No Remote Tracking:** There are no analytics SDKs (no Google Analytics, no Mixpanel, no Sentry, no telemetry tracking).
-- **No User Accounts:** You do not need to register, log in, or provide an email address to use ARGON.
-- **No Central Servers:** ARGON operates completely autonomously on your local hardware.
+This policy applies to the **ARGON** desktop application (Windows), the **ARGON** Android app, and the **ARGON Integration** browser extension (Chrome, Edge, Brave, and manual Firefox testing).
 
 ---
 
-## 2. Browser Extension Data Handling
+## 1. Data Collection
 
-The **ARGON Integration** browser extension requests browser permissions solely to detect downloadable files and transfer download requests to your locally installed ARGON application:
-
-- **Localhost Communication:** All intercepted download links, HTTP headers (such as Referer), and requested media streams are transmitted exclusively to the local loopback address (`http://127.0.0.1:41523`) or via local Native Messaging IPC (`com.otium.downloader`). No URLs or network data ever leave your computer.
-- **Media Detection:** Content scripts inspect web page DOM elements (e.g. video and audio tags) strictly on the client side to surface a download action. No browsing history or page content is logged or transmitted.
-- **Cookies (Optional Permission):** When enabled by the user for protected sites (such as age-restricted or authenticated video portals), session cookies are read locally and sent directly to the local ARGON desktop engine to authenticate the download stream. They are never transmitted across any external network.
-- **Local Storage:** The extension uses `chrome.storage.local` exclusively to persist user preferences (such as minimum file size and site exclusion rules) and transient recovery IDs for interrupted downloads.
+ARGON does not collect, sell, or transmit analytics, telemetry, or account data to a developer-controlled server. There are no analytics SDKs, crash-reporting services, or user accounts.
 
 ---
 
-## 3. Local-Only Peer-to-Peer Transfer (Flow v2)
+## 2. Optional External Network Requests
 
-When using **ARGON Flow** to transfer files between devices (e.g. PC to Android):
+When you explicitly use or enable specific features, ARGON connects directly to the corresponding service from your device:
 
-- Transfers occur strictly over your local area network (LAN / Wi-Fi) or direct peer connection.
-- All transfers are end-to-end encrypted with authenticated ephemeral keys.
-- No third-party relay or cloud servers are used.
+- **Downloads:** Connects to the URLs (and mirror URLs) you add.
+- **Updates:** Checks `https://api.github.com/repos/XRTM8/ARGON/releases` when you trigger a check or opt in to automatic checks. No user identifiers are included.
+- **Media Tools (Desktop):** Downloads `FFmpeg` / updates `yt-dlp` only when you click install/update inside Settings.
+- **Real-Debrid (optional):** When enabled with your API token, Magnet/torrent/filehost links are sent to `api.real-debrid.com`.
+- **Hugging Face (optional):** Queries `huggingface.co` (or `hf-mirror.com` if checked) when you open the Hugging Face dialog and fetch a repository.
 
----
-
-## 4. Updates & Security
-
-- **Application Updates:** The desktop application periodically queries the official GitHub repository (`https://api.github.com/repos/XRTM8/ARGON/releases`) to check for newer versions. No user identifiers or telemetry data are included in these release queries.
-- **Checksum Verification:** Hash verification (SHA-256) is computed 100% locally on your machine using your CPU.
+SHA-256 verification runs locally on your device.
 
 ---
 
-## 5. Open Source Transparency
+## 3. Browser Extension
 
-ARGON is open-source software under the GPL-3.0-or-later license. Its full source code, including all network communication, backend Rust crates, and extension scripts, is publicly auditable at:  
-👉 **[https://github.com/XRTM8/ARGON](https://github.com/XRTM8/ARGON)**
+- Communicates only with `http://127.0.0.1:41523` using a user-entered **Bridge Key**, and uses Native Messaging (`com.otium.downloader`) only to wake the desktop app if it is closed.
+- Inspects DOM video elements and active tab links locally when needed for the video button or popup scan. No browsing history is sent off-device.
+- **Cookies (optional):** When enabled, session cookies for the target download URL are forwarded directly to the local bridge (`127.0.0.1:41523`) for authenticated downloads.
+- Stores preferences, transient tab media (`storage.session`), and recovery records locally in the browser.
 
 ---
 
-## 6. Contact & Inquiries
+## 4. Local Sharing (`argon-flow/2`)
 
-For questions regarding this privacy policy or to report an issue, please open an issue on our GitHub repository:  
-[https://github.com/XRTM8/ARGON/issues](https://github.com/XRTM8/ARGON/issues)
+- Transfers between paired devices run directly over your local network (LAN / Wi-Fi) with Noise XX encryption and a 6-digit pairing confirmation code. No relay server is used.
+- Sharing starts disabled on every launch.
+
+---
+
+## 5. Source Code & Contact
+
+ARGON is licensed under GPL-3.0-or-later:
+https://github.com/XRTM8/ARGON
+
+Issues and privacy questions:
+https://github.com/XRTM8/ARGON/issues

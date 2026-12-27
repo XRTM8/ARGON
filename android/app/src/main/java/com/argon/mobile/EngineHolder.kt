@@ -130,8 +130,9 @@ data class EngineSettingsUi(
 
 data class EngineUiState(
     val initialized: Boolean = false,
-    val appVersion: String = "3.4.1",
+    val appVersion: String = "3.4.2",
     val lang: AppLang = AppLang.AR,
+    val isDarkTheme: Boolean = true,
     val error: String? = null,
     val infoMessage: String? = null,
     val downloads: List<DownloadItem> = emptyList(),
@@ -165,6 +166,7 @@ object EngineHolder : MobileEventListener {
     private const val PREFS_NAME = "argon_mobile_prefs"
     private const val KEY_WIFI_ONLY = "wifi_only"
     private const val KEY_LANG = "app_lang"
+    private const val KEY_DARK_THEME = "app_dark_theme"
     private const val KEY_CUSTOM_FOLDER = "custom_folder_uri"
     private const val KEY_EXPORTED_IDS = "exported_ids"
     private const val KEY_EXPORTED_FLOW_IDS = "exported_flow_ids"
@@ -220,6 +222,7 @@ object EngineHolder : MobileEventListener {
 
         val wifiOnly = sp.getBoolean(KEY_WIFI_ONLY, false)
         val lang = if (sp.getString(KEY_LANG, "AR") == "EN") AppLang.EN else AppLang.AR
+        val isDark = sp.getBoolean(KEY_DARK_THEME, true)
         val customFolder = sp.getString(KEY_CUSTOM_FOLDER, null)?.let { Uri.parse(it) }
         val deviceName = Build.MODEL ?: "Android"
         val currentVersion = runCatching {
@@ -308,6 +311,11 @@ object EngineHolder : MobileEventListener {
         _uiState.value = _uiState.value.copy(lang = next)
     }
 
+    fun setDarkTheme(dark: Boolean) {
+        prefs?.edit()?.putBoolean(KEY_DARK_THEME, dark)?.apply()
+        _uiState.value = _uiState.value.copy(isDarkTheme = dark)
+    }
+
     fun setWifiOnly(enabled: Boolean) {
         prefs?.edit()?.putBoolean(KEY_WIFI_ONLY, enabled)?.apply()
         _uiState.value = _uiState.value.copy(wifiOnly = enabled)
@@ -361,9 +369,19 @@ object EngineHolder : MobileEventListener {
         val eng = engine
         if (eng == null) {
             val msg = if (_uiState.value.lang == AppLang.AR) {
-                "المحرك قيد التشغيل، حاول بعد لحظة"
+                "جاري التشغيل، حاول بعد لحظة"
             } else {
-                "Engine is still starting, please wait"
+                "Starting, please wait"
+            }
+            _uiState.value = _uiState.value.copy(error = msg)
+            return
+        }
+        val trimmedUrl = url.trim()
+        if (trimmedUrl.startsWith("magnet:", ignoreCase = true) && _uiState.value.engineSettings.realDebridApiKey.isBlank()) {
+            val msg = if (_uiState.value.lang == AppLang.AR) {
+                "روابط Magnet على Android تتطلب مفتاح Real-Debrid (الإعدادات ← إعدادات متقدمة)."
+            } else {
+                "Magnet links on Android require a Real-Debrid API key (Settings → Advanced Settings)."
             }
             _uiState.value = _uiState.value.copy(error = msg)
             return

@@ -25,7 +25,7 @@ class MainActivity : ComponentActivity() {
             val state by EngineHolder.uiState.collectAsState()
             val direction = if (state.lang == AppLang.AR) LayoutDirection.Rtl else LayoutDirection.Ltr
             CompositionLocalProvider(LocalLayoutDirection provides direction) {
-                ArgonTheme {
+                ArgonTheme(isDark = state.isDarkTheme) {
                     ArgonAppShell(state = state, shortcutEvent = shortcutEvent)
                 }
             }

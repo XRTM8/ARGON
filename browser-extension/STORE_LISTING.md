@@ -1,75 +1,73 @@
 # ARGON Integration — Store Listing & Submission Guide
 
-This document contains all official store metadata, descriptions, single-purpose justifications, and permission rationales required to publish the **ARGON Integration** extension to the **Chrome Web Store** and **Microsoft Edge Add-ons**.
+Official store metadata, descriptions, single-purpose statement, and permission justifications for publishing **ARGON Integration** to the Chrome Web Store and Microsoft Edge Add-ons.
 
 ---
 
-## 1. Store Basic Metadata
+## 1. Basic Metadata
 
 - **Name:** ARGON Integration
-- **Short Description (max 132 chars):**  
-  *EN:* High-speed download manager integration. Intercept browser downloads and stream media directly to ARGON.  
-  *AR:* ربط متكامل لمدير التنزيلات ARGON. التقاط تنزيلات المتصفح واقتناص تدفقات الفيديو والصوت بضغطة واحدة.
+- **Short Description (max 132 chars):**
+  - *EN:* Connects your browser to the local ARGON desktop app to hand off downloads and detected media.
+  - *AR:* يربط متصفحك بتطبيق ARGON المحلي لإرسال التنزيلات وملفات الوسائط المكتشفة.
 - **Category:** Productivity / Utilities
-- **Language:** English (United States) & Arabic (العربية)
+- **Languages:** English & Arabic
 - **Privacy Policy URL:** `https://github.com/XRTM8/ARGON/blob/main/docs/PRIVACY.md`
-- **Support / Website URL:** `https://github.com/XRTM8/ARGON`
+- **Support / Source URL:** `https://github.com/XRTM8/ARGON`
 
 ---
 
-## 2. Store Long Description
+## 2. Store Description
 
-### English:
-> **ARGON Integration** connects Google Chrome, Brave, and Microsoft Edge directly with your locally installed **ARGON Download Manager** for ultra-fast, multi-stream file and media downloads.
+### English
+> **ARGON Integration** connects Chrome, Brave, and Microsoft Edge to your locally installed **ARGON** desktop app.
 >
-> **Key Capabilities:**
-> - ⚡ **Automatic Download Interception:** Effortlessly hand over browser downloads to ARGON's high-speed segmented engine with zero packet loss.
-> - 🎬 **Smart Video & Media Sniffer:** Automatically discovers high-definition HLS (.m3u8), DASH (.mpd), and direct video/audio streams on web pages with an instant one-click download button.
-> - 🛡️ **Zero-Cloud & 100% Private:** Operates entirely locally via your machine's loopback bridge and Native Messaging Host (`127.0.0.1`). No browsing history or download links are ever transmitted to remote servers.
-> - 🎛️ **Granular Per-Site Control:** Set minimum file size thresholds, exclude specific domains or subdomains, and toggle media sniffing on demand.
-> - 📋 **Multi-Link Page Extractor:** Open the compact popup to scan all downloadable media and files on the active tab and send selected batches to ARGON simultaneously.
+> - **Download handoff:** Intercepts browser downloads when enabled and asks whether to send them to ARGON, keep them in the browser, cancel, or exclude the site.
+> - **Media detection:** Detects direct video/audio files and supported platform pages on the active tab, with an optional button over playing videos.
+> - **Page link scan:** Opens a 340px popup listing detected files with category filters and batch handoff (`Grab all`).
+> - **Per-site controls:** Exclude domains/subdomains and set a minimum file size threshold.
+> - **Local bridge:** Sends download requests only to `http://127.0.0.1:41523` using a user-entered Bridge Key, and uses Native Messaging only to wake the desktop app if it is closed. No remote servers are contacted by the extension.
 >
-> *Note:* This extension requires the free, open-source ARGON desktop application installed on your computer.
+> Requires the ARGON desktop app installed on your computer.
 
-### العربية:
-> **إضافة آرغون (ARGON Integration)** تربط متصفحك (Chrome، Edge، Brave) مباشرة بتطبيق **ARGON لسطح المكتب** لتحقيق أقصى سرعات التنزيل المجزأ متعدد المسارات واقتناص الوسائط باحترافية.
+### العربية
+> إضافة **ARGON Integration** تربط متصفحك (Chrome، Brave، Edge) بتطبيق **ARGON** المثبّت محلياً على جهازك.
 >
-> **أبرز المميزات:**
-> - ⚡ **اعتراض التنزيلات التلقائي:** تسليم تنزيلات المتصفح فوراً لمحرك ARGON فائق السرعة مع الحفاظ على الكوكيز وترويسات المصادقة.
-> - 🎬 **كاشف وسائط الويب الذكي:** اكتشاف مقاطع الفيديو وتدفقات HLS (.m3u8) و DASH عالية الدقة وإظهار زر تنزيل فوري بلمسة واحدة.
-> - 🛡️ **خصوصية محلية 100%:** يتم نقل الروابط محلياً على جهازك فقط (`127.0.0.1`) عبر Native Messaging دون إرسال أي بايت لخوادم خارجية.
-> - 🎛️ **تحكم كامل لكل موقع:** استثناء مواقع معينة، تحديد الحد الأدنى لحجم الملفات المراد التقاطها، والتحكم بالالتقاط التلقائي بسهولة.
-> - 📋 **فحص روابط الصفحة بالكامل:** فتح نافذة الإضافة لفحص واستخراج كافة ملفات الوسائط في التبويب الحالي وإرسالها دفعة واحدة للتطبيق.
+> - **تحويل التنزيلات:** تلتقط تنزيلات المتصفح عند التفعيل وتعرض نافذة تأكيد للاختيار بين التحميل عبر ARGON أو المتصفح أو الإلغاء أو استثناء الموقع.
+> - **اكتشاف الوسائط:** ترصد ملفات الفيديو والصوت المباشرة وصفحات المنصات المدعومة، مع زر اختياري فوق الفيديو أثناء التشغيل أو التمرير.
+> - **فحص روابط الصفحة:** نافذة منبثقة (`340px`) تعرض الملفات المكتشفة مع تصفية حسب النوع وزر تحميل الكل.
+> - **تحكم لكل موقع:** استثناء النطاقات وتحديد الحد الأدنى لحجم الملفات الملتقطة.
+> - **اتصال محلي فقط:** ترسل الطلبات إلى `http://127.0.0.1:41523` بمفتاح ربط (Bridge Key)، وتستخدم `Native Messaging` فقط لإيقاظ التطبيق عند إغلاقه، بدون أي خوادم خارجية.
 >
-> *ملاحظة:* تتطلب الإضافة وجود تطبيق ARGON لسطح المكتب مثبتاً على جهازك.
+> تتطلب الإضافة تثبيت تطبيق ARGON على جهازك.
 
 ---
 
 ## 3. Chrome Web Store Policy Justifications
 
-### A) Single Purpose Statement:
-> "The sole purpose of ARGON Integration is to detect downloadable files and media streams within the browser and seamlessly hand them over to the locally installed ARGON download manager application."
+### Single Purpose Statement
+> The sole purpose of ARGON Integration is to detect downloadable files and media streams in the browser and hand them off to the locally installed ARGON desktop application.
 
-### B) Permission Justifications for Reviewers:
+### Permission Justifications
 
-| Permission | Justification for Chrome Web Store Reviewers |
+| Permission | Justification |
 |---|---|
-| `downloads` | Required to intercept browser downloads when automatic capture is enabled, pause the native browser download, and cancel it once ARGON successfully receives the task. |
-| `nativeMessaging` | Required to communicate directly with the local ARGON desktop binary via secure standard input/output (IPC), avoiding firewall interference. |
-| `webRequest` | Required to passively observe HTTP response Content-Type headers to identify direct media formats (.m3u8, .mp4, .zip, .iso) before downloading. |
-| `storage` | Required to save user preferences locally (such as minimum capture size and excluded domains) and keep state recovery journals. |
-| `activeTab` & `scripting` | Required to scan links on the currently active tab when the user explicitly clicks the extension icon, and to mount the video download hover button. |
-| `contextMenus` | Required to add "Download with ARGON" and "Download all links with ARGON" to the browser right-click context menu. |
-| `notifications` | Required to display notification banners when a handoff completes or fails. |
-| `alarms` | Required to periodically retry interrupted local handoffs in Manifest V3 background service worker. |
-| `cookies` *(optional)* | Only requested when the user explicitly enables "Forward session cookies for protected downloads", enabling ARGON to download authenticated media streams. |
-| `<all_urls>` | Required because downloads and media files originate from arbitrary websites across the web, and the extension must detect media responses on any page the user chooses to download from. |
+| `downloads` | Pause intercepted browser downloads when capture is enabled, hand them off to ARGON, and cancel the browser copy only after local confirmation (resuming in the browser on failure). |
+| `nativeMessaging` | Wake the locally installed ARGON desktop application (`com.otium.downloader`) when the loopback HTTP bridge (`127.0.0.1:41523`) is offline. |
+| `webRequest` | Passively inspect HTTP response headers to detect direct media streams (`.m3u8`, `.mpd`, video/audio MIME types). |
+| `storage` | Store user preferences locally (`minSizeBytes`, `excludedHosts`, `bridgeToken`, capture toggles), transient per-tab media (`storage.session`), and recovery IDs for interrupted handoffs. |
+| `activeTab` & `scripting` | Scan links on the active tab when the user clicks the extension icon, display the confirmation dialog, and mount the optional video button. |
+| `contextMenus` | Add right-click actions to send a link or media item to ARGON. |
+| `notifications` | Display handoff confirmation or failure notices. |
+| `alarms` | Retry interrupted local handoffs in the Manifest V3 service worker. |
+| `cookies` *(optional)* | Read session cookies only when the user enables cookie forwarding, sending them directly to the local bridge for authenticated downloads. |
+| `<all_urls>` | Required because downloads and media streams originate from arbitrary websites chosen by the user. |
 
 ---
 
 ## 4. Visual Assets Checklist
 
-- [x] **128x128 Icon:** Present at `browser-extension/icons/icon128.png`.
-- [ ] **Screenshot 1 (1280x800):** Popup interface showing captured page links and connection status.
-- [ ] **Screenshot 2 (1280x800):** Video download button overlay on a streaming site.
-- [ ] **Promo Tile (440x280 - optional):** Clean brand graphic with "ARGON Integration".
+- [x] `128x128` icon at `browser-extension/icons/icon128.png`.
+- [ ] Screenshot 1 (`1280x800`): Popup showing detected files and Bridge Key pairing.
+- [ ] Screenshot 2 (`1280x800`): Inline video download button overlay.
+- [ ] Promo tile (`440x280`, optional): Clean ARGON mark.

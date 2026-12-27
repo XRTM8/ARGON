@@ -205,7 +205,7 @@ export function TaskCardDetails({
         {(completed || task.status === 'error') && onRestart && (
           <button className="action-button" onClick={() => onRestart(task.id)}>
             <RotateCcw size={14} />
-            {ar ? 'إعادة التنزيل' : 'Download again'}
+            {ar ? 'إعادة التنزيل' : 'Redownload'}
           </button>
         )}
         <button

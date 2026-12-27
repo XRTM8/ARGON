@@ -29,7 +29,7 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
 
     let mut builder = TrayIconBuilder::with_id("argon-tray")
         .menu(&menu)
-        .tooltip("ARGON — جاهز للتحميل والمشاركة")
+        .tooltip("ARGON")
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "tray_show" => show_main_window(app),

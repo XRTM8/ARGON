@@ -1,8 +1,19 @@
 package com.argon.mobile.ui.screens
 
+import android.graphics.BitmapFactory
+import android.util.LruCache
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.State
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import com.argon.mobile.MediaFormatItem
 import com.argon.mobile.MediaProbeResult
 import com.argon.mobile.ui.UiStrings
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import java.net.HttpURLConnection
+import java.net.URL
 import java.util.Locale
 
 internal fun extractBatchUrls(raw: String): List<String> {
@@ -54,6 +65,51 @@ internal fun localizedStatus(status: String, strings: UiStrings): String = when 
     "completed" -> strings.statusCompleted
     "error" -> strings.statusError
     else -> status
+}
+
+internal fun localizedCategory(category: String, strings: UiStrings): String = when (category.lowercase()) {
+    "programs" -> strings.catPrograms
+    "archives" -> strings.catArchives
+    "media" -> strings.catMedia
+    "documents" -> strings.catDocuments
+    "torrents" -> strings.catTorrents
+    else -> strings.catOther
+}
+
+internal val sharedThumbnailCache = object : LruCache<String, ImageBitmap>(24) {}
+
+@Composable
+internal fun rememberMediaThumbnail(thumbnailUrl: String?): State<ImageBitmap?> {
+    return produceState<ImageBitmap?>(
+        initialValue = thumbnailUrl?.let { sharedThumbnailCache.get(it) },
+        key1 = thumbnailUrl
+    ) {
+        val url = thumbnailUrl ?: return@produceState
+        sharedThumbnailCache.get(url)?.let {
+            value = it
+            return@produceState
+        }
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
+                    connectTimeout = 5000
+                    readTimeout = 5000
+                    setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/133.0.0.0 Mobile Safari/537.36")
+                }
+                val bytes = conn.inputStream.use { it.readBytes() }
+                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                var sample = 1
+                while (bounds.outWidth / sample > 480 || bounds.outHeight / sample > 480) {
+                    sample *= 2
+                }
+                val opts = BitmapFactory.Options().apply { inSampleSize = sample }
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.asImageBitmap()?.also { bmp ->
+                    sharedThumbnailCache.put(url, bmp)
+                }
+            }.getOrNull()
+        }
+    }
 }
 
 fun formatEta(seconds: Long): String {

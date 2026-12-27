@@ -197,7 +197,7 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
                                 Text(clip.peerName, style = MaterialTheme.typography.labelMedium, color = ArgonTextSecondary)
                                 TextButton(onClick = {
                                     val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    cm.setPrimaryClip(ClipData.newPlainText("ARGON Flow", clip.text))
+                                    cm.setPrimaryClip(ClipData.newPlainText("ARGON", clip.text))
                                     EngineHolder.showInfo(strings.copied)
                                 }) {
                                     Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp), tint = ArgonPrimary)
@@ -314,67 +314,27 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
 
         if (!state.flowEnabled && state.flowPairings.isEmpty() && state.flowIncoming.isEmpty()) {
             item {
-                Surface(
-                    color = Color.Transparent,
-                    shape = RoundedCornerShape(18.dp),
-                    border = ArgonObsidianBorder,
-                    modifier = Modifier.fillMaxWidth()
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 48.dp, horizontal = 20.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(argonTintedCardBrush(ArgonAccent, 0.06f))
-                            .padding(18.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    Text(
+                        text = strings.flowGuideSteps,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = ArgonTextSecondary
+                    )
+                    Button(
+                        onClick = { EngineHolder.toggleFlow(true) },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = ArgonAccent,
+                            contentColor = ArgonOnAccent
+                        ),
+                        shape = RoundedCornerShape(10.dp)
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            Surface(
-                                color = ArgonAccentSoft,
-                                shape = RoundedCornerShape(10.dp),
-                                border = BorderStroke(1.dp, ArgonAccent.copy(alpha = 0.3f)),
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
-                                    Icon(
-                                        imageVector = Icons.Default.Share,
-                                        contentDescription = null,
-                                        tint = ArgonAccent,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                            Column {
-                                Text(
-                                    text = strings.flowGuideTitle,
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = ArgonTextPrimary
-                                )
-                                Text(
-                                    text = state.deviceName,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = ArgonTextSecondary
-                                )
-                            }
-                        }
-                        Text(
-                            text = strings.flowGuideSteps,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ArgonTextSecondary
-                        )
-                        Button(
-                            onClick = { EngineHolder.toggleFlow(true) },
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = ArgonAccent,
-                                contentColor = ArgonOnAccent
-                            ),
-                            shape = RoundedCornerShape(12.dp),
-                            modifier = Modifier.fillMaxWidth()
-                        ) {
-                            Text(strings.enableFlowNow, fontWeight = FontWeight.SemiBold)
-                        }
+                        Text(strings.enableFlowNow, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }

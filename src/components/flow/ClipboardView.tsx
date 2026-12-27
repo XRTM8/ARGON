@@ -32,6 +32,9 @@ export function ClipboardView({
 
   const peer = snapshot?.peers.find((p) => p.id === selectedPeerId);
   const size = new TextEncoder().encode(text).length;
+  const MAX_CLIP_BYTES = 16 * 1024;
+  const nearLimit = size >= MAX_CLIP_BYTES * 0.8 && size <= MAX_CLIP_BYTES;
+  const overLimit = size > MAX_CLIP_BYTES;
 
   const read = async () => {
     const value = await readClipboardText();
@@ -69,7 +72,11 @@ export function ClipboardView({
       <div className="view-header">
         <div className="view-header-title">
           <h1>{ar ? 'الحافظة المشفرة' : 'Secure Clipboard'}</h1>
-          <span className="count-badge" dir="ltr">
+          <span
+            className="count-badge"
+            dir="ltr"
+            style={overLimit ? { color: 'var(--argon-rose)', borderColor: 'var(--argon-danger-border)' } : nearLimit ? { color: 'var(--argon-amber-text)' } : undefined}
+          >
             {formatBytes(size)} / 16 KB
           </span>
         </div>
@@ -149,6 +156,12 @@ export function ClipboardView({
               <span>{ar ? 'تطبيق النص المنظف' : 'Apply Cleaned Text'}</span>
             </button>
           </div>
+        )}
+
+        {overLimit && (
+          <p className="inline-error" role="alert" style={{ marginTop: 8 }}>
+            {ar ? 'النص يتجاوز الحد الأقصى للحافظة (16 KB). اختصر النص أو أرسله كملف.' : 'Text exceeds the 16 KB clipboard limit. Shorten it or send as a file.'}
+          </p>
         )}
 
         <p className="privacy-caption">

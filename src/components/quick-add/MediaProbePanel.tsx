@@ -1,4 +1,4 @@
-import { Film, Music, Image as ImageIcon, Sparkles } from 'lucide-react';
+import { Film, Music, Image as ImageIcon } from 'lucide-react';
 import { formatBytes } from '../../core/segmentation';
 import type { MediaFormatInfo, MediaMetadataInfo } from '../../types/downloader';
 
@@ -56,7 +56,7 @@ export function MediaProbePanel({
             </span>
           )}
         </div>
-        {mediaMeta.hasFfmpeg && <span className="queue-pill">FFmpeg HD</span>}
+        {mediaMeta.hasFfmpeg && <span className="queue-pill">FFmpeg</span>}
       </div>
 
       {[videoFormats.length > 0, audioFormats.length > 0, imageFormats.length > 0].filter(Boolean).length > 1 && (
@@ -140,7 +140,6 @@ export function MediaProbePanel({
                 <span className="format-ext-badge">{fmt.ext.toUpperCase()}</span>
                 {isBest && (
                   <span className="format-best-badge">
-                    <Sparkles size={11} />
                     <span>{ar ? 'الأفضل' : 'Best'}</span>
                   </span>
                 )}

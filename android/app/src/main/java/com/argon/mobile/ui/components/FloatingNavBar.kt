@@ -29,7 +29,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -40,7 +39,6 @@ import com.argon.mobile.ui.UiStrings
 import com.argon.mobile.ui.theme.ArgonAccent
 import com.argon.mobile.ui.theme.ArgonBackground
 import com.argon.mobile.ui.theme.ArgonBorder
-import com.argon.mobile.ui.theme.ArgonBorderTop
 import com.argon.mobile.ui.theme.ArgonSurface
 import com.argon.mobile.ui.theme.ArgonTextPrimary
 import com.argon.mobile.ui.theme.ArgonTextSecondary
@@ -60,26 +58,15 @@ fun BoxScope.FloatingNavBar(
         modifier = Modifier
             .align(Alignment.BottomCenter)
             .fillMaxWidth()
-            .background(
-                Brush.verticalGradient(
-                    colors = listOf(
-                        Color.Transparent,
-                        ArgonBackground.copy(alpha = 0.85f),
-                        ArgonBackground
-                    )
-                )
-            )
+            .background(ArgonBackground)
             .navigationBarsPadding()
             .padding(horizontal = 20.dp, vertical = 10.dp)
     ) {
         Surface(
-            color = ArgonSurface.copy(alpha = 0.94f),
-            shape = RoundedCornerShape(24.dp),
-            border = BorderStroke(
-                1.dp,
-                Brush.verticalGradient(listOf(ArgonBorderTop, ArgonBorder))
-            ),
-            shadowElevation = 10.dp,
+            color = ArgonSurface,
+            shape = RoundedCornerShape(22.dp),
+            border = BorderStroke(1.dp, ArgonBorder),
+            shadowElevation = 2.dp,
             modifier = Modifier.fillMaxWidth()
         ) {
             Row(

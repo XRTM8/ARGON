@@ -48,7 +48,7 @@
 .segment-bar > i {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, var(--argon-telemetry) 0%, #34D399 100%);
+  background: var(--argon-telemetry);
 }
 .inspector-field { display: grid; gap: 6px; }
 .inspector-field label { font-size: 11px; font-weight: 600; color: var(--argon-muted); }

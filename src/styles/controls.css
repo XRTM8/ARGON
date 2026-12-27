@@ -187,7 +187,7 @@
 }
 .transfer-overview > div:first-child {
   border-color: var(--argon-border-active);
-  background: linear-gradient(180deg, rgba(92, 157, 255, 0.12) 0%, var(--argon-panel) 100%);
+  background: var(--argon-accent-soft);
 }
 .transfer-overview > div:first-child strong { color: var(--argon-accent-hover); }
 :root[data-theme="light"] .transfer-overview > div:first-child strong { color: var(--argon-accent); }

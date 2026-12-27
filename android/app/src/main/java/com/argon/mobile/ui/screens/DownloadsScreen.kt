@@ -237,20 +237,14 @@ fun DownloadsScreen(
     ) {
         item {
             Surface(
-                color = Color.Transparent,
-                shape = RoundedCornerShape(18.dp),
-                border = BorderStroke(
-                    1.dp,
-                    Brush.verticalGradient(
-                        listOf(ArgonAccent.copy(alpha = 0.28f), ArgonBorder)
-                    )
-                ),
+                color = ArgonSurface,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, ArgonBorder),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(argonTintedCardBrush(ArgonAccent, 0.08f))
                         .padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -606,7 +600,7 @@ fun DownloadsScreen(
                             FilterChip(
                                 selected = selected,
                                 onClick = { categoryFilter = if (selected) null else cat },
-                                label = { Text(cat.replaceFirstChar { it.uppercase() }, style = MaterialTheme.typography.labelSmall) },
+                                label = { Text(localizedCategory(cat, strings), style = MaterialTheme.typography.labelSmall) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = ArgonPrimary.copy(alpha = 0.2f),
                                     selectedLabelColor = ArgonPrimary
@@ -647,47 +641,20 @@ fun DownloadsScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                            .padding(vertical = 56.dp, horizontal = 28.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            EmptyQuickActionCard(
-                                icon = Icons.Default.ContentPaste,
-                                title = strings.paste,
-                                onClick = {
-                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    val clip = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()?.trim()
-                                    if (!clip.isNullOrBlank()) {
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        onUrlChange(clip)
-                                    }
-                                },
-                                modifier = Modifier.weight(1f)
-                            )
-                            EmptyQuickActionCard(
-                                icon = Icons.Default.Public,
-                                title = strings.inAppBrowserTitle,
-                                onClick = { showInAppBrowser = true },
-                                modifier = Modifier.weight(1f)
-                            )
-                            EmptyQuickActionCard(
-                                icon = Icons.Default.Share,
-                                title = strings.receiveViaFlow,
-                                onClick = onOpenFlow,
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
+                        Icon(
+                            Icons.Default.Download,
+                            contentDescription = null,
+                            tint = ArgonTextMuted,
+                            modifier = Modifier.size(28.dp)
+                        )
                         Text(
-                            text = strings.emptyDownloadsHint,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = ArgonTextSecondary,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                            text = strings.noDownloads,
+                            style = MaterialTheme.typography.titleSmall,
+                            color = ArgonTextSecondary
                         )
                     }
                 } else {

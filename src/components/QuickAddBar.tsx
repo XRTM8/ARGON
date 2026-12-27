@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import { HuggingFaceModal } from './HuggingFaceModal';
 import { MediaProbePanel } from './quick-add/MediaProbePanel';
+import { LinkGrabberPanel } from './quick-add/LinkGrabberPanel';
 import { QuickAddOptions } from './quick-add/QuickAddOptions';
 import { PLATFORM_NAMES } from './quick-add/platformNames';
 import { downloadManager } from '../core/downloadManager';
@@ -231,6 +232,20 @@ export const QuickAddBar = memo(function QuickAddBar({ lang, onAdd, detectedClip
   };
 
   const countToSubmit = looksLikeWildcard ? wildcard?.urls.length || 0 : parsed.urls.length;
+  const grabberUrls = looksLikeWildcard
+    ? (wildcard && !wildcard.error ? wildcard.urls : [])
+    : parsed.urls.length > 1
+      ? parsed.urls.slice(0, 100)
+      : [];
+
+  const queueGrabbed = (selectedUrls: string[]) => {
+    selectedUrls.forEach((url) => onAdd(url, undefined, segments, undefined, undefined, queueId));
+    const msg = ar ? `تمت إضافة ${selectedUrls.length} روابط.` : `Added ${selectedUrls.length} links.`;
+    setNotice(msg);
+    setTimeout(() => setNotice((curr) => (curr === msg ? '' : curr)), 3500);
+    setValue(''); setError(''); onClearClipboardUrl?.();
+    input.current?.focus();
+  };
 
   return (
     <section
@@ -350,6 +365,19 @@ export const QuickAddBar = memo(function QuickAddBar({ lang, onAdd, detectedClip
             <span>{looksLikeWildcard ? (wildcard?.urls.length ? (ar ? `${wildcard.urls.length} رابط متسلسل` : `${wildcard.urls.length} pattern links`) : (ar ? 'نمط غير مكتمل' : 'Incomplete pattern')) : (ar ? `${parsed.urls.length} روابط` : `${parsed.urls.length} links`)}</span>
           )}
         </div>
+
+        {grabberUrls.length > 1 && (
+          <LinkGrabberPanel
+            lang={lang}
+            urls={grabberUrls}
+            onDownloadSelected={queueGrabbed}
+            onClear={() => {
+              setValue('');
+              setError('');
+              input.current?.focus();
+            }}
+          />
+        )}
 
         {mediaMeta && mediaMeta.formats.length > 0 && (
           <MediaProbePanel

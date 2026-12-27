@@ -24,7 +24,7 @@ export function FlowDialogs({ lang }: { lang: FlowLang }) {
         </div>
 
         <h2 id="flow-dialog-title">
-          {pair ? (ar ? 'تأكيد اقتران الجهاز' : 'Device Pairing Verification') : ar ? 'طلب استقبال وارد' : 'Incoming Transfer Request'}
+          {pair ? (ar ? 'اقتران جهاز' : 'Pair device') : ar ? 'طلب استقبال وارد' : 'Incoming transfer'}
         </h2>
 
         <p className="dialog-peer" dir="auto">
@@ -46,7 +46,7 @@ export function FlowDialogs({ lang }: { lang: FlowLang }) {
         ) : (
           <div style={{ padding: '12px 0' }}>
             <strong dir="auto" style={{ fontSize: 13.5, display: 'block' }}>
-              {incoming!.kind === 'text' ? (ar ? 'نص حافظة' : 'Clipboard payload') : incoming!.name}
+              {incoming!.kind === 'text' ? (ar ? 'نص الحافظة' : 'Clipboard text') : incoming!.name}
             </strong>
             <span dir="ltr" style={{ fontFamily: 'monospace', color: 'var(--argon-accent)', fontSize: 12 }}>
               {formatBytes(incoming!.size)}
@@ -60,7 +60,7 @@ export function FlowDialogs({ lang }: { lang: FlowLang }) {
           </button>
           <button className="action-button primary" disabled={busy} onClick={() => respond(true)}>
             {busy ? <Loader2 size={15} className="animate-spin" /> : <Check size={15} />}
-            <span>{pair ? (ar ? 'الرمز متطابق (موافقة)' : 'Code Matches') : ar ? 'قبول الاستقبال' : 'Accept'}</span>
+            <span>{pair ? (ar ? 'تأكيد' : 'Confirm') : ar ? 'قبول' : 'Accept'}</span>
           </button>
         </div>
       </section>

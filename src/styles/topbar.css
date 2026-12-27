@@ -102,7 +102,6 @@
 }
 .hud-dot.is-active {
   background: var(--argon-telemetry);
-  box-shadow: 0 0 8px rgba(16, 185, 129, 0.65);
 }
 .hud-count {
   font-size: 10.5px;

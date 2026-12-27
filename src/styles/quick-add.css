@@ -12,9 +12,8 @@
   box-shadow: var(--argon-shadow);
 }
 .quick-add.drag-active {
-  border-color: var(--argon-accent-hover);
-  background: linear-gradient(180deg, rgba(92, 157, 255, 0.20) 0%, rgba(92, 157, 255, 0.05) 100%);
-  box-shadow: 0 0 26px rgba(92, 157, 255, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+  border-color: var(--argon-accent);
+  background: var(--argon-accent-soft);
 }
 .quick-add-heading {
   display: flex;
@@ -243,7 +242,6 @@
   border-color: var(--argon-accent);
   background: var(--argon-accent-soft);
   color: var(--argon-accent);
-  box-shadow: 0 0 0 1px var(--argon-accent);
 }
 .format-card-left {
   display: flex;
@@ -276,9 +274,9 @@
   font-weight: 700;
   padding: 2px 7px;
   border-radius: 10px;
-  background: linear-gradient(135deg, rgba(245, 158, 11, 0.15), rgba(234, 179, 8, 0.2));
-  color: #F59E0B;
-  border: 1px solid rgba(245, 158, 11, 0.35);
+  background: rgba(245, 158, 11, 0.14);
+  color: var(--argon-amber-text);
+  border: 1px solid rgba(245, 158, 11, 0.30);
 }
 .format-video-only-badge {
   font-size: 10px;

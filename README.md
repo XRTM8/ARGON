@@ -2,7 +2,7 @@
 
 ## العربية
 
-تطبيق لتنزيل الملفات ومشاركتها بين الأجهزة على الشبكة المحلية (v3.4.1). واجهة الحاسبة React وTypeScript ضمن Tauri، ومحرك التنزيل والنقل مكتوب بـ Rust. يضم المستودع أيضًا تطبيق أندرويد أصلي (Kotlin + Jetpack Compose + UniFFI) وإضافة للمتصفح.
+تطبيق لتنزيل الملفات ومشاركتها بين الأجهزة على الشبكة المحلية (v3.4.2). واجهة الحاسبة React وTypeScript ضمن Tauri، ومحرك التنزيل والنقل مكتوب بـ Rust. يضم المستودع أيضًا تطبيق أندرويد أصلي (Kotlin + Jetpack Compose + UniFFI) وإضافة للمتصفح.
 
 ### الموجود في المستودع
 
@@ -28,9 +28,9 @@ npm run tauri:dev
 
 ```powershell
 npm test
-cargo test -p otium_downloader
-cargo test -p argon-flow-core -- --test-threads=1
-cargo test -p argon-downloader-core -- --test-threads=1
+cargo +stable-x86_64-pc-windows-msvc test -p otium_downloader
+cargo +stable-x86_64-pc-windows-msvc test -p argon-flow-core -- --test-threads=1
+cargo +stable-x86_64-pc-windows-msvc test -p argon-downloader-core -- --test-threads=1
 npm run tauri:build -- --bundles nsis
 ```
 
@@ -40,7 +40,7 @@ npm run tauri:build -- --bundles nsis
 
 ## English
 
-ARGON is a file downloader and local device-to-device sharing application (v3.4.1). Desktop uses React and TypeScript inside Tauri with Rust cores for downloads and transfers. The repository also includes a native Android app (Kotlin + Jetpack Compose + UniFFI) and a browser extension.
+ARGON is a file downloader and local device-to-device sharing application (v3.4.2). Desktop uses React and TypeScript inside Tauri with Rust cores for downloads and transfers. The repository also includes a native Android app (Kotlin + Jetpack Compose + UniFFI) and a browser extension.
 
 ### Repository contents
 
@@ -66,9 +66,9 @@ Tests and Windows installer build:
 
 ```powershell
 npm test
-cargo test -p otium_downloader
-cargo test -p argon-flow-core -- --test-threads=1
-cargo test -p argon-downloader-core -- --test-threads=1
+cargo +stable-x86_64-pc-windows-msvc test -p otium_downloader
+cargo +stable-x86_64-pc-windows-msvc test -p argon-flow-core -- --test-threads=1
+cargo +stable-x86_64-pc-windows-msvc test -p argon-downloader-core -- --test-threads=1
 npm run tauri:build -- --bundles nsis
 ```
 

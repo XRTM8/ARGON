@@ -107,9 +107,9 @@ internal fun TaskInspectorSheet(
             Text(strings.taskDetails, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
             Text(item.filename, style = MaterialTheme.typography.titleSmall, color = ArgonPrimary)
 
-            DetailRow(strings.statusReady, localizedStatus(item.status, strings))
+            DetailRow(strings.statusLabel, localizedStatus(item.status, strings))
             if (item.totalBytes > 0) {
-                DetailRow("Size", "${formatBytes(item.downloadedBytes)} / ${formatBytes(item.totalBytes)}")
+                DetailRow(strings.sizeLabel, "${formatBytes(item.downloadedBytes)} / ${formatBytes(item.totalBytes)}")
             }
             if (item.chunksCount > 1) {
                 DetailRow(strings.segmentsProgress, "${item.completedChunks} / ${item.chunksCount}")
@@ -118,7 +118,7 @@ internal fun TaskInspectorSheet(
                 DetailRow(strings.etaLabel, formatEta(item.etaSeconds))
             }
             if (!item.mediaQuality.isNullOrBlank()) {
-                DetailRow("Quality", item.mediaQuality)
+                DetailRow(strings.qualityLabel, item.mediaQuality)
             }
             if (!item.errorMessage.isNullOrBlank()) {
                 Text(

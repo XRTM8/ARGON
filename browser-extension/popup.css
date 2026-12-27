@@ -1,11 +1,11 @@
 :root {
   color-scheme: dark;
-  --bg: #000000;
-  --panel: #10141C;
-  --surface: #171C28;
+  --bg: #090B10;
+  --panel: #10141E;
+  --surface: #171D29;
   --surface-hover: #1E2534;
-  --line: rgba(255, 255, 255, 0.08);
-  --line-hover: rgba(255, 255, 255, 0.15);
+  --line: rgba(255, 255, 255, 0.065);
+  --line-hover: rgba(255, 255, 255, 0.13);
   --text: #F3F4F6;
   --bright: #FFFFFF;
   --muted: #9CA3AF;
@@ -15,10 +15,10 @@
   --accent-soft: rgba(92, 157, 255, 0.12);
   --ok: #10B981;
   --danger: #EF4444;
-  --panel-shadow: 0 2px 8px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.04);
-  --input-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.3);
-  --radius: 14px;
-  --radius-sm: 10px;
+  --panel-shadow: 0 1px 2px rgba(0, 0, 0, 0.24);
+  --input-shadow: none;
+  --radius: 12px;
+  --radius-sm: 8px;
 }
 :root[data-theme="light"] {
   color-scheme: light;
@@ -48,7 +48,6 @@ body {
   margin: 0;
   padding: 14px 16px;
   background: var(--bg);
-  background-image: radial-gradient(circle at 50% -10%, rgba(92, 157, 255, 0.14), transparent 60%);
   color: var(--text);
   font: 12.5px/1.5 'Tajawal', 'Segoe UI', Tahoma, system-ui, -apple-system, sans-serif;
   overflow-x: hidden;
@@ -78,17 +77,14 @@ header, .section-heading, footer, .toggle-row, .preference { justify-content: sp
 .brand img {
   border-radius: 8px;
   padding: 2px;
-  background: linear-gradient(135deg, rgba(92, 157, 255, 0.22) 0%, rgba(37, 99, 235, 0.06) 100%);
-  border: 1px solid rgba(92, 157, 255, 0.42);
-  box-shadow: 0 0 12px rgba(92, 157, 255, 0.24);
+  background: var(--accent-soft);
+  border: 1px solid rgba(92, 157, 255, 0.36);
 }
 :root[data-theme="light"] .brand img {
   background: var(--accent-soft);
   border-color: rgba(37, 99, 235, 0.28);
-  box-shadow: none;
 }
-.brand strong { font-size: 14.5px; font-weight: 900; letter-spacing: 1.8px; color: var(--bright); text-shadow: 0 0 14px rgba(92, 157, 255, 0.35); }
-:root[data-theme="light"] .brand strong { text-shadow: none; }
+.brand strong { font-size: 14.5px; font-weight: 800; letter-spacing: 1.4px; color: var(--bright); }
 .quiet {
   padding: 4px 8px;
   border-radius: 6px;
@@ -135,18 +131,16 @@ header, .section-heading, footer, .toggle-row, .preference { justify-content: sp
 }
 .dot.online {
   background: var(--ok);
-  box-shadow: 0 0 8px rgba(16, 185, 129, 0.7);
 }
 .section-heading { padding: 12px 0 8px; }
 h1 { margin: 0; font-size: 13px; font-weight: 700; color: var(--bright); letter-spacing: -0.2px; }
 .section-heading button { font-size: 15px; line-height: 1; }
 .empty, .muted { font-size: 11.5px; line-height: 1.6; color: var(--muted); margin: 8px 0 12px; }
 .empty {
-  padding: 16px 12px;
+  padding: 20px 12px;
   text-align: center;
-  background: var(--panel);
-  border: 1px dashed var(--line);
-  border-radius: var(--radius);
+  background: transparent;
+  border: 0;
   color: var(--muted);
 }
 .file-item {
@@ -170,20 +164,22 @@ h1 { margin: 0; font-size: 13px; font-weight: 700; color: var(--bright); letter-
 .file-title { display: block; font-size: 12px; font-weight: 600; color: var(--bright); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .file-type { display: block; font-size: 10.5px; font-family: monospace; color: var(--muted); margin-top: 2px; }
 .primary {
-  background: linear-gradient(135deg, #5C9DFF 0%, #3B82F6 100%);
-  border: 1px solid #2563EB;
+  background: var(--accent);
+  border: 1px solid var(--accent);
   color: #060A12;
   padding: 6px 12px;
   font-size: 11.5px;
   font-weight: 700;
   border-radius: 8px;
   white-space: nowrap;
-  box-shadow: 0 2px 8px rgba(92, 157, 255, 0.32);
-  transition: all .12s ease;
+  transition: background-color .12s ease, transform .12s ease;
 }
 .primary:hover:not(:disabled) {
-  background: linear-gradient(135deg, #7BB1FF 0%, #5C9DFF 100%);
-  box-shadow: 0 4px 12px rgba(92, 157, 255, 0.42);
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+:root[data-theme="light"] .primary {
+  color: #FFFFFF;
 }
 .primary:active:not(:disabled) {
   transform: scale(0.97);
@@ -246,7 +242,6 @@ form label { font-size: 11.5px; font-weight: 600; color: var(--muted); display: 
 .manual-row input:focus {
   border-color: var(--accent);
   outline: none;
-  box-shadow: var(--input-shadow), 0 0 0 2px rgba(92, 157, 255, 0.24);
 }
 #feedback { font-size: 11.5px; color: var(--accent-hover); margin: 8px 0; overflow-wrap: anywhere; }
 #feedback:empty { display: none; }

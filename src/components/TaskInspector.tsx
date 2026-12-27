@@ -197,7 +197,26 @@ export function TaskInspector({ task: taskProp, lang, onClose }: Props) {
               <div style={{ display: 'grid', gridTemplateColumns: '76px minmax(0, 1fr)', gap: 8 }}>
                 <dt style={{ color: 'var(--argon-subtle)' }}>{ar ? 'المحتوى' : 'Contents'}</dt>
                 <dd style={{ margin: 0 }} dir="auto">
-                  {task.torrentInfo.files.length} {ar ? 'ملف' : 'files'} ({formatBytes(task.torrentInfo.totalLength)})
+                  <details>
+                    <summary style={{ cursor: 'pointer', userSelect: 'none' }}>
+                      {task.torrentInfo.files.length} {ar ? 'ملف' : 'files'} ({formatBytes(task.torrentInfo.totalLength)})
+                    </summary>
+                    <div style={{ display: 'grid', gap: 4, marginTop: 6, maxHeight: 160, overflowY: 'auto' }}>
+                      {task.torrentInfo.files.map((file, idx) => (
+                        <div
+                          key={`${file.path}-${idx}`}
+                          style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 11, color: 'var(--argon-muted)' }}
+                        >
+                          <span dir="ltr" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {file.path}
+                          </span>
+                          <span dir="ltr" style={{ flexShrink: 0, fontFamily: 'var(--font-mono)' }}>
+                            {formatBytes(file.length)}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  </details>
                 </dd>
               </div>
             )}

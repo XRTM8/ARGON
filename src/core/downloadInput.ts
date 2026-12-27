@@ -100,3 +100,35 @@ export function downloadHost(url: string) {
   try { return new URL(url).hostname.replace(/^www\./, ''); }
   catch { return ''; }
 }
+
+export type GrabCategory = 'programs' | 'archives' | 'media' | 'documents' | 'torrents' | 'other';
+
+export function guessLinkFilename(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (/^magnet:\?/i.test(trimmed)) {
+    try {
+      const dn = new URL(trimmed).searchParams.get('dn');
+      if (dn) return dn;
+    } catch {}
+    return 'Magnet link';
+  }
+  try {
+    const parsed = new URL(trimmed);
+    const segment = parsed.pathname.split('/').filter(Boolean).pop();
+    if (!segment) return parsed.hostname.replace(/^www\./, '');
+    return decodeURIComponent(segment);
+  } catch {
+    return trimmed;
+  }
+}
+
+export function guessLinkCategory(rawUrl: string): GrabCategory {
+  if (/^magnet:\?/i.test(rawUrl.trim())) return 'torrents';
+  const name = guessLinkFilename(rawUrl).toLowerCase();
+  if (/\.torrent$/.test(name)) return 'torrents';
+  if (/\.(exe|msi|msix|appx|dmg|pkg|deb|rpm|appimage|apk|aab|bat|cmd|ps1)$/.test(name)) return 'programs';
+  if (/\.(zip|rar|7z|tar|gz|bz2|xz|zst|iso|cab)$/.test(name)) return 'archives';
+  if (/\.(mp4|mkv|webm|avi|mov|flv|wmv|m4v|mp3|m4a|flac|wav|ogg|opus|aac|m3u8|mpd|png|jpe?g|webp|gif|svg)$/.test(name)) return 'media';
+  if (/\.(pdf|docx?|xlsx?|pptx?|txt|md|csv|epub|rtf|odt)$/.test(name)) return 'documents';
+  return 'other';
+}

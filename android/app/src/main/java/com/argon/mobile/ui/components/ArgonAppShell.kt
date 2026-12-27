@@ -6,10 +6,6 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -21,9 +17,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
@@ -100,20 +94,6 @@ fun ArgonAppShell(state: EngineUiState, shortcutEvent: Pair<Long, String>? = nul
         modifier = Modifier.fillMaxSize()
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            // Subtle top ambient sheen over true AMOLED black
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(190.dp)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                ArgonAccent.copy(alpha = 0.06f),
-                                Color.Transparent
-                            )
-                        )
-                    )
-            )
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -125,8 +105,6 @@ fun ArgonAppShell(state: EngineUiState, shortcutEvent: Pair<Long, String>? = nul
                     initialized = state.initialized,
                     activeDownloads = activeItems.size,
                     totalSpeedBps = activeItems.sumOf { it.speedBytesPerSec },
-                    flowEnabled = state.flowEnabled,
-                    tab = currentTab,
                     strings = strings
                 )
 
@@ -195,30 +173,17 @@ private fun CompactHeader(
     initialized: Boolean,
     activeDownloads: Int,
     totalSpeedBps: Double,
-    flowEnabled: Boolean,
-    tab: ArgonTab,
     strings: UiStrings,
 ) {
-    val subtitle = when (tab) {
-        ArgonTab.DOWNLOADS -> strings.subtitleDownloads
-        ArgonTab.FLOW -> strings.subtitleFlow
-        ArgonTab.SETTINGS -> strings.subtitleSettings
-    }
-    val dotColor = when {
-        !initialized -> ArgonWarning
-        activeDownloads > 0 -> ArgonTelemetry
-        flowEnabled -> ArgonSuccess
-        else -> ArgonSuccess.copy(alpha = 0.75f)
-    }
+    val showStatus = !initialized || activeDownloads > 0
+    val dotColor = if (!initialized) ArgonWarning else ArgonTelemetry
     val statusText = when {
         !initialized -> strings.startingEngine
-        activeDownloads > 0 && totalSpeedBps > 0 -> {
+        totalSpeedBps > 0 -> {
             val rate = com.argon.mobile.ui.screens.formatBytes(totalSpeedBps.toLong()) + "/s"
             "$activeDownloads • $rate"
         }
-        activeDownloads > 0 -> "$activeDownloads ${strings.filterActive}"
-        flowEnabled -> "Flow"
-        else -> strings.statusReady
+        else -> "$activeDownloads ${strings.filterActive}"
     }
     val speedHistory = remember { mutableStateListOf<Float>() }
     LaunchedEffect(activeDownloads, totalSpeedBps) {
@@ -242,88 +207,66 @@ private fun CompactHeader(
             horizontalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Surface(
-                color = ArgonAccent.copy(alpha = 0.14f),
+                color = ArgonAccentSoft,
                 shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, ArgonAccent.copy(alpha = 0.32f)),
-                modifier = Modifier.size(34.dp)
+                border = BorderStroke(1.dp, ArgonAccent.copy(alpha = 0.28f)),
+                modifier = Modifier.size(32.dp)
             ) {
                 Box(contentAlignment = Alignment.Center) {
-                    ArgonMark(size = 20.dp)
+                    ArgonMark(size = 19.dp)
                 }
             }
-            Column {
-                Text(
-                    text = "ARGON",
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = ArgonTextPrimary
-                )
-                Text(
-                    text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = ArgonTextSecondary
-                )
-            }
+            Text(
+                text = "ARGON",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = ArgonTextPrimary
+            )
         }
 
-        Surface(
-            color = if (activeDownloads > 0) ArgonTelemetry.copy(alpha = 0.12f) else ArgonSurfaceVariant,
-            shape = RoundedCornerShape(20.dp),
-            border = BorderStroke(
-                1.dp,
-                if (activeDownloads > 0) ArgonTelemetry.copy(alpha = 0.32f) else ArgonBorder
-            )
-        ) {
-            val isLive = activeDownloads > 0 || flowEnabled
-            val pulseAlpha = if (isLive) {
-                val transition = rememberInfiniteTransition(label = "statusPulse")
-                val animated by transition.animateFloat(
-                    initialValue = 0.45f,
-                    targetValue = 1f,
-                    animationSpec = infiniteRepeatable(
-                        animation = tween(1200),
-                        repeatMode = RepeatMode.Reverse
-                    ),
-                    label = "statusDotAlpha"
+        if (showStatus) {
+            Surface(
+                color = if (activeDownloads > 0) ArgonTelemetry.copy(alpha = 0.12f) else ArgonSurfaceVariant,
+                shape = RoundedCornerShape(20.dp),
+                border = BorderStroke(
+                    1.dp,
+                    if (activeDownloads > 0) ArgonTelemetry.copy(alpha = 0.28f) else ArgonBorder
                 )
-                animated
-            } else {
-                1f
-            }
-            Row(
-                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(7.dp)
-                        .alpha(pulseAlpha)
-                        .clip(CircleShape)
-                        .background(dotColor)
-                )
-                if (activeDownloads > 0 && speedHistory.size >= 2) {
-                    Canvas(modifier = Modifier.size(width = 32.dp, height = 12.dp)) {
-                        val maxVal = (speedHistory.maxOrNull() ?: 1f).coerceAtLeast(1f)
-                        val stepX = size.width / (speedHistory.size - 1).coerceAtLeast(1)
-                        val path = Path()
-                        speedHistory.forEachIndexed { idx, v ->
-                            val x = idx * stepX
-                            val y = size.height - (v / maxVal) * size.height
-                            if (idx == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(7.dp)
+                            .clip(CircleShape)
+                            .background(dotColor)
+                    )
+                    if (activeDownloads > 0 && speedHistory.size >= 2) {
+                        Canvas(modifier = Modifier.size(width = 32.dp, height = 12.dp)) {
+                            val maxVal = (speedHistory.maxOrNull() ?: 1f).coerceAtLeast(1f)
+                            val stepX = size.width / (speedHistory.size - 1).coerceAtLeast(1)
+                            val path = Path()
+                            speedHistory.forEachIndexed { idx, v ->
+                                val x = idx * stepX
+                                val y = size.height - (v / maxVal) * size.height
+                                if (idx == 0) path.moveTo(x, y) else path.lineTo(x, y)
+                            }
+                            drawPath(
+                                path = path,
+                                color = ArgonTelemetry,
+                                style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                            )
                         }
-                        drawPath(
-                            path = path,
-                            color = ArgonTelemetry,
-                            style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                        )
                     }
+                    Text(
+                        text = statusText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ArgonTextPrimary
+                    )
                 }
-                Text(
-                    text = statusText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = ArgonTextPrimary
-                )
             }
         }
     }

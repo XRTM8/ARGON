@@ -1,35 +1,38 @@
 # ARGON browser extension
 
-Manifest V3 integration for Chrome, Brave and Edge, versioned with the desktop app. Extract the extension ZIP into a permanent folder, then use **Load unpacked** in `chrome://extensions`, `brave://extensions` or `edge://extensions`. ARGON also includes this folder in desktop bundles. After replacing an existing extension's files, click its reload button in the extension manager and reload open media pages. Run ARGON to receive downloads.
+Manifest V3 integration for Chrome, Brave, and Edge (plus a separate `manifest.firefox.json` for manual Firefox testing), versioned with the desktop app.
+
+Extract the extension ZIP into a permanent folder, then load it via **Load unpacked** in `chrome://extensions`, `brave://extensions`, or `edge://extensions`. ARGON also ships this folder in desktop bundles. After updating files, reload the extension and any open media tabs.
+
+## Pairing
+
+The extension communicates with the local desktop app over loopback HTTP (`http://127.0.0.1:41523`) authenticated with a **Bridge Key**. Copy the Bridge Key from ARGON's **Extension** page and paste it once into the extension popup. `nativeMessaging` (`com.otium.downloader`) is used only to wake the desktop app if it is closed when you send a download (on Windows, manually loaded unpacked extensions must register their 32-character extension ID in ARGON → Extension → Advanced).
 
 ## Features
 
-- Compact 320px Arabic/English popup with connection status and per-file download buttons. Advanced controls stay collapsed.
-- Automatically scan the current page when opening the popup. Paste a URL or send a link/media item from its context menu.
-- Detect direct audio/video from response MIME types as well as file extensions. Media survives Manifest V3 worker suspension in `storage.session`, with a 40-item tab limit and a 30-minute expiry.
-- Observe media while a page loads and plays. A small download button appears over supported video on hover or playback; disable it in Options or exclude the website. Supported social-video pages are sent to the desktop extractor instead of downloading isolated audio/video fragments.
-- Scan up to 100 page links and show up to 40 combined supported results; refresh the list after starting playback if necessary.
-- Automatic capture is **off on fresh installs**. Existing saved preferences are preserved. Exclude a website (including its subdomains) or set a minimum file size. Source-page exclusions also apply to CDN downloads.
-- Incognito, flagged, already paused, completed, extension-created, non-HTTP and unsupported playlist downloads remain in the browser.
+- **340px Arabic/English popup** with dark/light theme toggle, connection status, page file scanning, category filters (`All`, `Media`, `Archives`, `Files`), and `Grab all`.
+- **Automatic download capture** (`autoIntercept: true` by default) with a confirmation dialog (`askBeforeDownload: true`) letting you edit the filename, send to ARGON, keep in the browser, cancel, or exclude the site.
+- **Partial browser entry cleanup** (`autoCancelBrowserDownload: true`): after a confirmed handoff, the browser download is cancelled and removed from browser download history. Toggle this off in Options if you prefer keeping browser entries.
+- **Media detection**: detects direct audio/video by MIME type and extension, keeps entries in `storage.session` (40 items per tab, 30-minute expiry), and shows an inline download button over videos (disable in Options or exclude the site).
+- **Per-site controls**: exclude domains/subdomains (source-page exclusions also apply to CDN URLs) and configure a minimum file size threshold.
+- **Confirmed handoff (`staged-handoff`)**: generates a request ID before pausing the browser download; ARGON saves the prepared task before the browser cancels its copy. A recovery journal handles interrupted handoffs.
+- Incognito, flagged, paused, completed, extension-created, non-HTTP, and unsupported playlist downloads stay in the browser unless explicitly forwarded.
 
-## Confirmed handoff
+## Permissions
 
-The extension connects to `http://127.0.0.1:41523`. `/ping` identifies ARGON and advertises the supported handoff and media capabilities. Run the test download on the **Browser extension** page after enabling capture.
+- `downloads`: intercept, pause, and cancel handed-off browser downloads.
+- `contextMenus`: add explicit send actions to links and media.
+- `storage`: persist preferences, transient tab media, and recovery records.
+- `alarms`: retry interrupted local handoffs in Manifest V3.
+- `notifications`: show handoff errors or results.
+- `webRequest`: observe HTTP response headers for media detection.
+- `activeTab` & `scripting`: scan links on the active tab when opening the popup and show the confirmation dialog / video button.
+- `nativeMessaging`: wake the local ARGON desktop app when offline.
+- `cookies` *(optional)*: forward cookies to the local bridge when enabled for authenticated sites.
+- `<all_urls>`: required because downloads and media come from arbitrary sites.
 
-With `staged-handoff`, automatic capture records a request ID before pausing the browser download. ARGON saves a prepared task under that ID, then starts it after the extension confirms the handoff. The browser cancels its own download after confirmation. A rejected preparation restores the browser download. If confirmation is uncertain, the extension keeps the browser paused and checks ARGON again when the worker restarts or its recovery alarm fires. The recovery journal stores identifiers and state. Browser history is retained.
-
-Older ARGON versions that advertise `persisted-handoff` use a single acknowledged request. If the response is lost in that mode, a second copy can result from browser recovery.
-
-## Permissions and storage
-
-`downloads` controls browser handoffs; `contextMenus` adds explicit send actions; `storage` stores preferences, transient media and recovery records; `alarms` retries interrupted handoffs; `notifications` reports handoff results; `webRequest` observes media response headers; `activeTab` and `scripting` scan the selected page when opening the popup. The optional `cookies` permission forwards cookies for the download URL when the user enables it. The extension sends data directly to the local bridge.
-
-`<all_urls>` is declared for media discovery. The extension forwards Referer when available. Downloads that depend on original POST bodies or one-time tokens can require a fresh direct link. Unprotected HLS/DASH streams are available when the bridge advertises FFmpeg support. Firefox has a separate manifest for manual testing.
+Unprotected HLS/DASH streams require FFmpeg installed inside ARGON's Settings.
 
 ## Validation
 
-Run `npm test`. The tests cover capture rules, MIME detection, exact signed-URL preservation, worker storage persistence, saved-task acknowledgement, failed handoff recovery and older-protocol rejection. Frontend lifecycle tests verify persistence failure and acknowledgement expiry.
-
-For visual review, run Vite and open `/scripts/extension-preview.html`. This loads the actual popup with clearly marked simulated browser APIs; it does not test a real installed extension or native bridge.
-
-Before shipping, load the real extension in Chrome and Edge and test against a newly built ARGON app: bridge offline, write/storage failure, normal file, large resumable file, redirect, excluded CDN source, worker restart, private/incognito transfer, unsupported playlist and interrupted handoff. Unit tests and the visual fixture do not replace those integration checks.
+Run `npm test` for rule, MIME, signed-URL preservation, session persistence, acknowledgement, and recovery tests. Before shipping, load the unpacked extension in Chrome/Edge and verify offline wake, Bridge Key pairing, storage failures, redirects, large resumable files, excluded CDN sources, worker restarts, and unsupported playlists against a built desktop binary.

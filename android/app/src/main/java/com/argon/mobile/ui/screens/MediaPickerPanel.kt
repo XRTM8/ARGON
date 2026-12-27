@@ -96,33 +96,7 @@ internal fun MediaPickerPanel(
     val audios = remember(probe) { probe.formats.filter { !it.hasVideo && it.hasAudio } }
     val images = remember(probe) { probe.formats.filter { !it.hasVideo && !it.hasAudio } }
 
-    val thumbBitmap by produceState<ImageBitmap?>(initialValue = probe.thumbnail?.let { thumbnailCache.get(it) }, key1 = probe.thumbnail) {
-        val url = probe.thumbnail ?: return@produceState
-        thumbnailCache.get(url)?.let {
-            value = it
-            return@produceState
-        }
-        value = withContext(Dispatchers.IO) {
-            runCatching {
-                val conn = (URL(url).openConnection() as HttpURLConnection).apply {
-                    connectTimeout = 5000
-                    readTimeout = 5000
-                    setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/133.0.0.0 Mobile Safari/537.36")
-                }
-                val bytes = conn.inputStream.use { it.readBytes() }
-                val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-                var sample = 1
-                while (bounds.outWidth / sample > 480 || bounds.outHeight / sample > 480) {
-                    sample *= 2
-                }
-                val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, opts)?.asImageBitmap()?.also { bmp ->
-                    thumbnailCache.put(url, bmp)
-                }
-            }.getOrNull()
-        }
-    }
+    val thumbBitmap by rememberMediaThumbnail(probe.thumbnail)
 
     Surface(
         color = ArgonSurfaceVariant,

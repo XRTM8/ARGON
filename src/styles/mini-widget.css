@@ -51,7 +51,7 @@
   font-size: 11px;
   font-weight: 600;
   color: var(--argon-accent);
-  background: var(--argon-accent-glow);
+  background: var(--argon-accent-soft);
   padding: 2px 7px;
   border-radius: 999px;
   border: 1px solid var(--argon-border);

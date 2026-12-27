@@ -1,5 +1,7 @@
 # ARGON — UI/UX and browser integration review
 
+> **Historical note (2026-11-08):** Kept for history only. Current cross-platform design and copy rules live in [docs/UI-GUIDELINES.md](UI-GUIDELINES.md).
+
 Date: 2026-11-08. Scope: React interface, TypeScript download orchestration, Manifest V3 extension and Rust loopback bridge. Local sharing remains the existing `argon-flow/2` implementation.
 
 ## Architecture

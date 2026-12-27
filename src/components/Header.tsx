@@ -13,7 +13,7 @@ import { downloadManager } from '../core/downloadManager';
 import type { DownloadStats } from '../types/downloader';
 
 export type MainViewTab = 'downloads' | 'sharing' | 'clipboard' | 'history' | 'browser' | 'settings';
-export const CURRENT_VERSION = '3.4.1';
+export const CURRENT_VERSION = '3.4.2';
 
 const SPEED_PRESETS = [0, 5 * 1024 * 1024, 2 * 1024 * 1024, 1024 * 1024, 512 * 1024];
 

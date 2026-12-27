@@ -65,13 +65,13 @@
         }
         .card {
           width: min(440px, 100%);
-          border-radius: 16px;
-          background: linear-gradient(180deg, #151A25 0%, #0A0D13 100%);
-          border: 1px solid rgba(255, 255, 255, 0.14);
-          box-shadow: 0 24px 64px rgba(0, 0, 0, 0.78), 0 0 0 1px rgba(92, 157, 255, 0.14), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+          border-radius: 14px;
+          background: #10141E;
+          border: 1px solid rgba(255, 255, 255, 0.10);
+          box-shadow: 0 20px 52px rgba(0, 0, 0, 0.56);
           color: #F3F4F6;
           padding: 18px 20px;
-          animation: argonPopIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+          animation: argonPopIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
         }
         .head {
           display: flex; align-items: center; justify-content: space-between; gap: 10px;
@@ -98,17 +98,16 @@
         label { display: block; font-size: 11.5px; font-weight: 600; color: #9CA3AF; margin-bottom: 6px; }
         input {
           width: 100%; padding: 9px 11px;
-          border-radius: 9px;
-          background: #000000;
-          border: 1px solid rgba(255, 255, 255, 0.12);
+          border-radius: 8px;
+          background: #0B0E14;
+          border: 1px solid rgba(255, 255, 255, 0.10);
           color: #FFFFFF;
           font-size: 13px;
           outline: none;
-          transition: border-color .15s ease, box-shadow .15s ease;
+          transition: border-color .15s ease;
         }
         input:focus {
           border-color: #5C9DFF;
-          box-shadow: 0 0 0 3px rgba(92, 157, 255, 0.22);
         }
         .meta {
           margin-top: 10px;
@@ -141,15 +140,14 @@
         button:active { transform: scale(0.96); }
         .btn-primary {
           flex: 1;
-          background: linear-gradient(135deg, #5C9DFF 0%, #3B82F6 100%);
-          border-color: #2563EB;
+          background: #5C9DFF;
+          border-color: #5C9DFF;
           color: #060A12;
           font-weight: 700;
-          box-shadow: 0 4px 16px rgba(92, 157, 255, 0.34);
         }
         .btn-primary:hover {
-          background: linear-gradient(135deg, #7BB1FF 0%, #5C9DFF 100%);
-          box-shadow: 0 6px 20px rgba(92, 157, 255, 0.45);
+          background: #7BB1FF;
+          border-color: #7BB1FF;
         }
         .btn-secondary {
           background: #171C28;
@@ -186,7 +184,7 @@
       title.textContent = ar ? 'التقط ARGON رابط تنزيل' : 'ARGON captured a download';
       const subtitle = document.createElement('p');
       subtitle.className = 'subtitle';
-      subtitle.textContent = ar ? 'تم إيقاف تنزيل المتصفح مؤقتاً بانتظار اختيارك' : 'Browser download is paused awaiting your choice';
+      subtitle.textContent = ar ? 'متوقف مؤقتاً بانتظار اختيارك' : 'Paused awaiting your choice';
       titleWrap.append(title, subtitle);
       brand.append(badge, titleWrap);
 
