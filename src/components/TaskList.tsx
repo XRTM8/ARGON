@@ -20,7 +20,6 @@ interface Props {
   onRestart?: (id: string) => void;
   onPauseAll?: () => void;
   onResumeAll?: () => void;
-  onSwitchToDownloads?: () => void;
   onShare?: (task: DownloadTask) => void;
 }
 
