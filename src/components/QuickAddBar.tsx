@@ -17,7 +17,7 @@ import { LinkGrabberPanel } from './quick-add/LinkGrabberPanel';
 import { QuickAddOptions } from './quick-add/QuickAddOptions';
 import { PLATFORM_NAMES } from './quick-add/platformNames';
 import { downloadManager } from '../core/downloadManager';
-import { expandWildcardPattern, extractSharedUrl, parseDownloadInput } from '../core/downloadInput';
+import { expandWildcardPattern, extractAllLinks, extractSharedUrl, parseDownloadInput } from '../core/downloadInput';
 import { readClipboardText } from '../core/clipboard';
 import { detectPlatform, listMediaFormats } from '../core/mediaResolver';
 import { isMagnetUri, parseTorrentFile, type TorrentMetadata } from '../core/torrent';
@@ -232,11 +232,17 @@ export const QuickAddBar = memo(function QuickAddBar({ lang, onAdd, detectedClip
   };
 
   const countToSubmit = looksLikeWildcard ? wildcard?.urls.length || 0 : parsed.urls.length;
+  const embeddedLinks = useMemo(
+    () => (trimmed && !looksLikeWildcard && parsed.urls.length <= 1 ? extractAllLinks(trimmed) : []),
+    [trimmed, looksLikeWildcard, parsed.urls.length]
+  );
   const grabberUrls = looksLikeWildcard
     ? (wildcard && !wildcard.error ? wildcard.urls : [])
     : parsed.urls.length > 1
       ? parsed.urls.slice(0, 100)
-      : [];
+      : embeddedLinks.length > 1
+        ? embeddedLinks
+        : [];
 
   const queueGrabbed = (selectedUrls: string[]) => {
     selectedUrls.forEach((url) => onAdd(url, undefined, segments, undefined, undefined, queueId));

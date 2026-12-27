@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { expandWildcardPattern, extractSharedUrl, guessLinkCategory, guessLinkFilename, parseDownloadInput } from './downloadInput';
+import { expandWildcardPattern, extractAllLinks, extractSharedUrl, guessLinkCategory, guessLinkFilename, parseDownloadInput } from './downloadInput';
 
 describe('batch download input', () => {
   it('preserves signed query strings and removes exact duplicates', () => {
@@ -49,6 +49,11 @@ describe('batch download input', () => {
       duplicates: 0
     });
     expect(extractSharedUrl(`Check this torrent: ${magnet}`)).toBe(magnet);
+  });
+
+  it('extracts multiple unique links from arbitrary pasted text or HTML', () => {
+    const sample = '<a href="https://example.com/a.zip">A</a> and see https://example.com/b.mp4, plus https://example.com/a.zip';
+    expect(extractAllLinks(sample)).toEqual(['https://example.com/a.zip', 'https://example.com/b.mp4']);
   });
 
   it('infers filenames and categories for Link Grabber filtering', () => {

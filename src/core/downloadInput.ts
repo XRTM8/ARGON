@@ -95,6 +95,32 @@ export function extractSharedUrl(raw: string): string {
   return match[0].replace(/[.,!?;:)'"]+$/, '');
 }
 
+/** Extract unique HTTP/HTTPS and Magnet links embedded inside arbitrary pasted text or HTML. */
+export function extractAllLinks(raw: string, maxUrls = 100): string[] {
+  const found: string[] = [];
+  const seen = new Set<string>();
+  const pattern = /(magnet:\?[^\s<>"{}|\\^`\[\]]+|https?:\/\/[^\s<>"{}|\\^`\[\]]+)/gi;
+  let match: RegExpExecArray | null;
+  while ((match = pattern.exec(raw)) !== null && found.length < maxUrls) {
+    const cleaned = match[1].replace(/[.,!?;:)'"]+$/, '');
+    if (/^magnet:\?/i.test(cleaned)) {
+      if (/xt=urn:btih:/i.test(cleaned) && !seen.has(cleaned)) {
+        seen.add(cleaned);
+        found.push(cleaned);
+      }
+      continue;
+    }
+    try {
+      const parsed = new URL(cleaned);
+      if (['http:', 'https:'].includes(parsed.protocol) && parsed.hostname && !seen.has(cleaned)) {
+        seen.add(cleaned);
+        found.push(cleaned);
+      }
+    } catch {}
+  }
+  return found;
+}
+
 export function downloadHost(url: string) {
   if (/^magnet:\?[\s\S]*xt=urn:btih:/i.test(url)) return 'BitTorrent Magnet';
   try { return new URL(url).hostname.replace(/^www\./, ''); }
