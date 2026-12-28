@@ -8,6 +8,9 @@ ignore = [
     # Remove once ARGON upgrades librqbit to v9.
     "RUSTSEC-2026-0194",
     "RUSTSEC-2026-0195",
+    # Transitive via tauri-plugin-opener 2.7.3 & tauri-plugin-single-instance 2.5.5 (zbus = '^5.9').
+    # Cannot be upgraded until those Tauri plugins migrate to zbus v6.
+    "RUSTSEC-2026-0724",
 ]
 
 [licenses]
