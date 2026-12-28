@@ -47,6 +47,11 @@ export const TaskList = memo(function TaskList({
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [exported, setExported] = useState(false);
+  const exportedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (exportedTimerRef.current) clearTimeout(exportedTimerRef.current);
+  }, []);
 
   const inMode = useMemo(
     () =>
@@ -351,7 +356,8 @@ export const TaskList = memo(function TaskList({
                   void writeClipboardText(text)
                     .then(() => {
                       setExported(true);
-                      setTimeout(() => setExported(false), 1600);
+                      if (exportedTimerRef.current) clearTimeout(exportedTimerRef.current);
+                      exportedTimerRef.current = setTimeout(() => setExported(false), 1600);
                     })
                     .catch(() => {});
                 }}

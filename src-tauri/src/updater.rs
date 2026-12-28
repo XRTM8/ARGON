@@ -192,7 +192,10 @@ async fn save_package(
             .await
             .map_err(|e| e.to_string())?;
         let destination = root.join(name);
-        replace_cached_file(&temporary, &destination).await?;
+        if let Err(err) = replace_cached_file(&temporary, &destination).await {
+            let _ = tokio::fs::remove_file(&temporary).await;
+            return Err(err);
+        }
     }
     Ok(())
 }
@@ -344,14 +347,21 @@ pub async fn update_download(
             update
         };
         let mut downloaded = 0u64;
+        let mut last_emit = std::time::Instant::now()
+            .checked_sub(Duration::from_millis(200))
+            .unwrap_or_else(std::time::Instant::now);
         let result = update
             .download(
                 |chunk, total| {
                     downloaded += chunk as u64;
-                    let _ = app.emit(
-                        "update-progress",
-                        serde_json::json!({ "downloaded": downloaded, "total": total }),
-                    );
+                    let is_done = total.is_some_and(|t| downloaded >= t);
+                    if is_done || last_emit.elapsed() >= Duration::from_millis(100) {
+                        last_emit = std::time::Instant::now();
+                        let _ = app.emit(
+                            "update-progress",
+                            serde_json::json!({ "downloaded": downloaded, "total": total }),
+                        );
+                    }
                 },
                 || {},
             )

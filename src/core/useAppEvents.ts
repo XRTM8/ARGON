@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { extractSharedUrl } from './downloadInput';
 import { consumeInitialAndroidSharedUrl } from './safeArea';
 import { parseTorrentFile } from './torrent';
@@ -19,17 +19,20 @@ export function useAppEvents({
   onTogglePalette,
   onSetDragging
 }: Options) {
+  const callbacksRef = useRef({ onSetClipboardUrl, onSetActiveView, onTogglePalette, onSetDragging });
+  callbacksRef.current = { onSetClipboardUrl, onSetActiveView, onTogglePalette, onSetDragging };
+
   useEffect(() => {
     const initial = consumeInitialAndroidSharedUrl();
     if (initial) {
-      onSetClipboardUrl({ text: extractSharedUrl(initial), key: performance.now() });
-      onSetActiveView('downloads');
+      callbacksRef.current.onSetClipboardUrl({ text: extractSharedUrl(initial), key: performance.now() });
+      callbacksRef.current.onSetActiveView('downloads');
     }
     const onShared = (event: Event) => {
       const text = (event as CustomEvent<string>).detail?.trim();
       if (text) {
-        onSetClipboardUrl({ text: extractSharedUrl(text), key: performance.now() });
-        onSetActiveView('downloads');
+        callbacksRef.current.onSetClipboardUrl({ text: extractSharedUrl(text), key: performance.now() });
+        callbacksRef.current.onSetActiveView('downloads');
       }
     };
     window.addEventListener('argon-share-url', onShared);
@@ -40,7 +43,7 @@ export function useAppEvents({
     const onKey = (event: KeyboardEvent) => {
       if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
         event.preventDefault();
-        onTogglePalette();
+        callbacksRef.current.onTogglePalette();
       } else if (activeView === 'downloads' && (event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f') {
         event.preventDefault();
         document.getElementById('download-search')?.focus();
@@ -57,8 +60,8 @@ export function useAppEvents({
       const text = raw ? extractSharedUrl(raw) : '';
       if (text && (/^https?:\/\//i.test(text) || /^magnet:\?/i.test(text))) {
         event.preventDefault();
-        onSetClipboardUrl({ text, key: performance.now() });
-        onSetActiveView('downloads');
+        callbacksRef.current.onSetClipboardUrl({ text, key: performance.now() });
+        callbacksRef.current.onSetActiveView('downloads');
       }
     };
 
@@ -66,17 +69,19 @@ export function useAppEvents({
       const types = event.dataTransfer?.types;
       if (types?.includes('text/plain') || types?.includes('text/uri-list') || types?.includes('Files')) {
         event.preventDefault();
-        onSetDragging(true);
+        callbacksRef.current.onSetDragging(true);
       }
     };
 
+    const resetDragging = () => callbacksRef.current.onSetDragging(false);
+
     const handleDragLeave = (event: DragEvent) => {
-      if (!event.relatedTarget) onSetDragging(false);
+      if (!event.relatedTarget) resetDragging();
     };
 
     const handleDrop = async (event: DragEvent) => {
       event.preventDefault();
-      onSetDragging(false);
+      resetDragging();
       const files = event.dataTransfer?.files;
       if (files && files.length > 0) {
         const file = files[0];
@@ -85,8 +90,8 @@ export function useAppEvents({
             const buffer = await file.arrayBuffer();
             const meta = await parseTorrentFile(new Uint8Array(buffer));
             const magnet = `magnet:?xt=urn:btih:${meta.infoHash}&dn=${encodeURIComponent(meta.name)}`;
-            onSetClipboardUrl({ text: magnet, key: performance.now() });
-            onSetActiveView('downloads');
+            callbacksRef.current.onSetClipboardUrl({ text: magnet, key: performance.now() });
+            callbacksRef.current.onSetActiveView('downloads');
             return;
           } catch {
             // fallback to text extraction
@@ -95,8 +100,8 @@ export function useAppEvents({
       }
       const rawText = (event.dataTransfer?.getData('text/uri-list') || event.dataTransfer?.getData('text/plain') || '').trim();
       if (/^magnet:\?[\s\S]*xt=urn:btih:/i.test(rawText)) {
-        onSetClipboardUrl({ text: rawText, key: performance.now() });
-        onSetActiveView('downloads');
+        callbacksRef.current.onSetClipboardUrl({ text: rawText, key: performance.now() });
+        callbacksRef.current.onSetActiveView('downloads');
         return;
       }
       const urls = rawText
@@ -104,20 +109,24 @@ export function useAppEvents({
         .filter((line) => /^https?:\/\//i.test(line))
         .join('\n');
       if (urls) {
-        onSetClipboardUrl({ text: urls, key: performance.now() });
-        onSetActiveView('downloads');
+        callbacksRef.current.onSetClipboardUrl({ text: urls, key: performance.now() });
+        callbacksRef.current.onSetActiveView('downloads');
       }
     };
 
     window.addEventListener('paste', handlePaste);
     window.addEventListener('dragover', handleDragOver);
     window.addEventListener('dragleave', handleDragLeave);
+    window.addEventListener('dragend', resetDragging);
+    window.addEventListener('blur', resetDragging);
     window.addEventListener('drop', handleDrop);
 
     return () => {
       window.removeEventListener('paste', handlePaste);
       window.removeEventListener('dragover', handleDragOver);
       window.removeEventListener('dragleave', handleDragLeave);
+      window.removeEventListener('dragend', resetDragging);
+      window.removeEventListener('blur', resetDragging);
       window.removeEventListener('drop', handleDrop);
     };
   }, []);

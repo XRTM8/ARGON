@@ -130,6 +130,15 @@ pub async fn unrestrict_magnet(
         .await
         .map_err(|e| format!("استجابة غير متوقعة من Real-Debrid: {e}"))?;
 
+    if add_data.id.is_empty()
+        || !add_data
+            .id
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_')
+    {
+        return Err("معرف التورنت العائد من Real-Debrid غير صالح".into());
+    }
+
     // Select all files in torrent
     let select_url = format!(
         "https://api.real-debrid.com/rest/1.0/torrents/selectFiles/{}",
@@ -173,13 +182,16 @@ pub async fn unrestrict_magnet(
             tokio::time::sleep(Duration::from_millis(600)).await;
         }
 
-        let info_resp = client
-            .get(&info_url)
-            .header("Authorization", format!("Bearer {}", api_key.trim()))
-            .send()
-            .await;
+        let info_resp = tokio::time::timeout(
+            Duration::from_secs(15),
+            client
+                .get(&info_url)
+                .header("Authorization", format!("Bearer {}", api_key.trim()))
+                .send(),
+        )
+        .await;
 
-        if let Ok(resp) = info_resp {
+        if let Ok(Ok(resp)) = info_resp {
             if let Ok(info_data) = resp.json::<TorrentInfoResp>().await {
                 if let Some(s) = info_data.status {
                     last_status = s;

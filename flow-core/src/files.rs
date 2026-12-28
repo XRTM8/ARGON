@@ -26,7 +26,7 @@ pub fn sanitize_filename(raw: &str) -> String {
     if clean.is_empty() {
         return "received-file".into();
     }
-    let stem = clean.split('.').next().unwrap_or("").to_ascii_uppercase();
+    let stem = clean.split('.').next().unwrap_or("").trim().to_ascii_uppercase();
     if [
         "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8",
         "COM9", "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
@@ -261,6 +261,7 @@ mod tests {
     fn untrusted_names_never_become_paths_or_windows_devices() {
         assert_eq!(sanitize_filename("../../secret.txt"), "secret.txt");
         assert_eq!(sanitize_filename("..\\Windows\\CON.txt"), "_CON.txt");
+        assert_eq!(sanitize_filename("CON   .txt"), "_CON   .txt");
         assert_eq!(sanitize_filename("report:*?.txt"), "report___.txt");
         assert_eq!(sanitize_filename("..."), "received-file");
         assert_eq!(sanitize_filename("ملف تجريبي.pdf"), "ملف تجريبي.pdf");

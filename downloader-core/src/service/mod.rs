@@ -793,11 +793,16 @@ impl DownloaderService {
         let canonical = tokio::fs::canonicalize(p)
             .await
             .map_err(|e| format!("تعذر الوصول إلى الملف: {e}"))?;
-        if !allowed_roots.iter().any(|root| {
-            std::fs::canonicalize(root)
-                .map(|cr| canonical.starts_with(cr))
-                .unwrap_or(false)
-        }) {
+        let mut in_allowed = false;
+        for root in &allowed_roots {
+            if let Ok(cr) = tokio::fs::canonicalize(root).await {
+                if canonical.starts_with(cr) {
+                    in_allowed = true;
+                    break;
+                }
+            }
+        }
+        if !in_allowed {
             return Err("المسار خارج مجلدات التنزيل المسموح بها".into());
         }
         let hash = disk::verify_file_sha256(&canonical).await?;

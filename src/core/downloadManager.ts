@@ -504,7 +504,9 @@ export class DownloadManager {
         mirrors
       };
       this.tasks.set(tempId, errTask);
-      saveTasksToStorage(Array.from(this.tasks.values()));
+      if (!isTauri()) {
+        saveTasksToStorage(Array.from(this.tasks.values()));
+      }
       this.recomputePreviewStats();
       this.notify(true);
       return tempId;
@@ -573,8 +575,7 @@ export class DownloadManager {
         if (this.destroyed) return;
         const current = this.tasks.get(tempId);
         if (current) {
-          current.status = 'error';
-          current.errorMessage = String(err);
+          this.tasks.set(tempId, { ...current, status: 'error', errorMessage: String(err) });
           this.notify(true);
         }
       });
@@ -767,7 +768,7 @@ export class DownloadManager {
     this.fireNativeCommand('dl_set_task_priority', { id, priority });
     const found = this.tasks.get(id);
     if (found) {
-      found.queuePriority = priority;
+      this.tasks.set(id, { ...found, queuePriority: priority });
       this.notify(true);
     }
   }
@@ -779,7 +780,7 @@ export class DownloadManager {
       const queuedTasks = Array.from(this.tasks.values()).filter((t) => t.status === 'queued');
       const prios = queuedTasks.map((t) => t.queuePriority ?? 0);
       const target = top ? Math.max(0, ...prios) + 10 : Math.min(0, ...prios) - 10;
-      found.queuePriority = target;
+      this.tasks.set(id, { ...found, queuePriority: target });
       this.notify(true);
     }
   }

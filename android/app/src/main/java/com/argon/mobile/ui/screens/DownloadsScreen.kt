@@ -4,7 +4,6 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -19,7 +18,6 @@ import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Search
@@ -52,7 +50,6 @@ import com.argon.mobile.ui.UiStrings
 import com.argon.mobile.ui.components.InAppBrowserDialog
 import com.argon.mobile.ui.theme.*
 import kotlinx.coroutines.delay
-import java.net.URL
 
 private enum class DownloadFilter { ALL, ACTIVE, COMPLETED, ERROR }
 internal enum class MediaTab { VIDEO, AUDIO, IMAGE }
@@ -68,7 +65,6 @@ fun DownloadsScreen(
     mediaProbeError: String?,
     onUrlChange: (String) -> Unit,
     onStartDownload: (String, String?) -> Unit,
-    onOpenFlow: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current

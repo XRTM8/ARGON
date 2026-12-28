@@ -8,6 +8,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.OpenableColumns
+import android.util.Log
 import android.webkit.MimeTypeMap
 import androidx.core.content.FileProvider
 import androidx.documentfile.provider.DocumentFile
@@ -30,7 +31,7 @@ object MediaStoreExporter {
         if (!sourceFile.exists() || !sourceFile.isFile) {
             return Result.failure(IllegalArgumentException("Source file missing: ${sourceFile.name}"))
         }
-        val safeName = displayName.ifBlank { sourceFile.name }
+        val safeName = sanitizeFilename(displayName.ifBlank { sourceFile.name })
         val ext = safeName.substringAfterLast('.', "")
         val mime = MimeTypeMap.getSingleton()
             .getMimeTypeFromExtension(ext.lowercase())
@@ -39,6 +40,7 @@ object MediaStoreExporter {
         if (customTreeUri != null) {
             val safResult = exportToSafTree(context, sourceFile, safeName, mime, customTreeUri)
             if (safResult.isSuccess) return safResult
+            Log.w("MediaStoreExporter", "SAF export failed, falling back to Downloads: ${safResult.exceptionOrNull()?.message}")
         }
 
         return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -137,10 +139,19 @@ object MediaStoreExporter {
     }
 
     fun copyUriToStaging(context: Context, uri: Uri, stagingDir: File): File? {
+        if (uri.scheme.equals("file", ignoreCase = true)) {
+            val path = uri.path ?: return null
+            val targetCanonical = runCatching { File(path).canonicalPath }.getOrNull() ?: return null
+            val appDataCanonical = runCatching { File(context.applicationInfo.dataDir).canonicalPath }.getOrNull()
+            if (appDataCanonical != null &&
+                (targetCanonical == appDataCanonical || targetCanonical.startsWith(appDataCanonical + File.separator))
+            ) {
+                Log.w("MediaStoreExporter", "Refusing file URI inside app private data dir")
+                return null
+            }
+        }
         stagingDir.mkdirs()
-        val name = resolveDisplayName(context, uri)
-            ?.replace(Regex("""[\\/:*?"<>|]"""), "_")
-            ?: "shared_${System.currentTimeMillis()}"
+        val name = sanitizeFilename(resolveDisplayName(context, uri) ?: "shared_${System.currentTimeMillis()}")
         val dest = deduplicateFile(stagingDir, name)
         return runCatching {
             val stream = context.contentResolver.openInputStream(uri) ?: return null
@@ -153,6 +164,16 @@ object MediaStoreExporter {
         }.onFailure {
             runCatching { dest.delete() }
         }.getOrNull()
+    }
+
+    internal fun sanitizeFilename(raw: String): String {
+        val base = raw.replace('\\', '/').substringAfterLast('/')
+        val cleaned = base
+            .replace(Regex("""[\\/:*?"<>|\u0000-\u001F]"""), "_")
+            .trim()
+            .trim('.')
+            .take(180)
+        return if (cleaned.isBlank() || cleaned == "." || cleaned == "..") "download" else cleaned
     }
 
     private fun resolveDisplayName(context: Context, uri: Uri): String? {

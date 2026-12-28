@@ -246,14 +246,19 @@ impl DownloaderService {
                             if total > 0 {
                                 task.total_bytes = total;
                             }
-                            task.speed_bytes_per_sec = speed;
-                            task.eta_seconds = if task.total_bytes > 0 && speed > 0.0 {
-                                ((task.total_bytes.saturating_sub(dl)) as f64 / speed).ceil()
-                                    as u64
+                            let clean_speed = if speed.is_finite() && speed > 0.0 { speed } else { 0.0 };
+                            task.speed_bytes_per_sec = clean_speed;
+                            task.eta_seconds = if task.total_bytes > 0 && clean_speed > 0.0 {
+                                let raw_eta = (task.total_bytes.saturating_sub(dl)) as f64 / clean_speed;
+                                if raw_eta.is_finite() && raw_eta >= 0.0 {
+                                    raw_eta.ceil().min(u64::MAX as f64) as u64
+                                } else {
+                                    0
+                                }
                             } else {
                                 0
                             };
-                            total_speed += speed;
+                            total_speed += clean_speed;
                             active_changed = true;
                         }
                     }
@@ -318,7 +323,9 @@ pub(crate) fn compute_stats(tasks: &[DownloadTask], speed_limit: u64) -> Downloa
         match t.status {
             TaskStatus::Downloading => {
                 active_count += 1;
-                current_total_speed += t.speed_bytes_per_sec;
+                if t.speed_bytes_per_sec.is_finite() && t.speed_bytes_per_sec > 0.0 {
+                    current_total_speed += t.speed_bytes_per_sec;
+                }
             }
             TaskStatus::Queued => queued_count += 1,
             TaskStatus::Completed => completed_count += 1,

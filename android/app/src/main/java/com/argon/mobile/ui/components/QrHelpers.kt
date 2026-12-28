@@ -23,9 +23,7 @@ object QrHelpers {
     fun parseQrEndpoint(raw: String): String? {
         val trimmed = raw.trim()
         val cleaned = trimmed
-            .removePrefix("argon-flow://")
-            .removePrefix("http://")
-            .removePrefix("https://")
+            .replace(Regex("""^(argon-flow|https?)://""", RegexOption.IGNORE_CASE), "")
             .substringBefore("/")
             .trim()
         return cleaned.takeIf { it.contains(":") && it.length >= 9 }

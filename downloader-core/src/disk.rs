@@ -291,7 +291,7 @@ impl CoalescedDiskWriter {
             return Ok(());
         }
         let permit = if let Some(ref budget) = self.memory_budget {
-            let cost = (buf.len() as u32).clamp(1, (64 * 1024 * 1024) as u32);
+            let cost = buf.len().min(64 * 1024 * 1024).max(1) as u32;
             Some(
                 budget
                     .clone()
@@ -505,7 +505,10 @@ pub fn is_forbidden_system_path(canonical: &Path) -> bool {
     if forbidden_win.iter().any(|p| norm == *p || norm.starts_with(&format!("{p}\\"))) {
         return true;
     }
-    let forbidden_unix = ["/etc", "/usr", "/bin", "/sbin", "/lib", "/system", "/library"];
+    let forbidden_unix = [
+        "/etc", "/usr", "/bin", "/sbin", "/lib", "/system", "/library", "/boot", "/dev", "/proc",
+        "/sys",
+    ];
     forbidden_unix
         .iter()
         .any(|p| unix_norm == *p || unix_norm.starts_with(&format!("{p}/")))
@@ -602,6 +605,10 @@ pub async fn prepare_destination_file(
         file.set_len(total_bytes)
             .await
             .map_err(|e| format!("Cannot allocate download file: {e}"))?;
+    } else if reset && total_bytes == 0 {
+        file.set_len(0)
+            .await
+            .map_err(|e| format!("Cannot reset download file: {e}"))?;
     } else if total_bytes > 0 && file.metadata().await.map_err(|e| e.to_string())?.len() != total_bytes {
         return Err("Local file size changed; restart the download".into());
     }

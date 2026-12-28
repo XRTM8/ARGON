@@ -55,7 +55,8 @@ export function parseContentRange(header: string): { start: number; end: number;
   const end = parseInt(match[2], 10);
   const total = match[3] === '*' ? -1 : parseInt(match[3], 10);
 
-  if (isNaN(start) || isNaN(end) || (match[3] !== '*' && isNaN(total))) return null;
+  if (isNaN(start) || isNaN(end) || end < start || (match[3] !== '*' && isNaN(total))) return null;
+  if (total >= 0 && end >= total) return null;
   return { start, end, total };
 }
 
@@ -98,6 +99,14 @@ export function formatEta(seconds: number): string {
   return `${hrs}h ${remMin}m`;
 }
 
+function safeDecodeURIComponent(value: string): string {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
 /**
  * Extracts a sane filename from a URL or Content-Disposition.
  */
@@ -105,7 +114,7 @@ export function extractFilename(rawUrl: string, contentDisposition?: string): st
   if (contentDisposition) {
     const filenameMatch = contentDisposition.match(/filename\*?=(?:UTF-8'')?["']?([^"';]+)["']?/i);
     if (filenameMatch && filenameMatch[1]) {
-      const decoded = decodeURIComponent(filenameMatch[1].trim());
+      const decoded = safeDecodeURIComponent(filenameMatch[1].trim());
       if (decoded.length > 0) return sanitizeFilename(decoded);
     }
   }
@@ -115,7 +124,7 @@ export function extractFilename(rawUrl: string, contentDisposition?: string): st
     const pathname = url.pathname;
     const base = pathname.split('/').filter(Boolean).pop();
     if (base && base.trim().length > 0) {
-      return sanitizeFilename(decodeURIComponent(base));
+      return sanitizeFilename(safeDecodeURIComponent(base));
     }
   } catch {
     // URL parsing fallback

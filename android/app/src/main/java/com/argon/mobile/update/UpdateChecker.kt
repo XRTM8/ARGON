@@ -44,7 +44,12 @@ object UpdateChecker {
             if (code in 300..399) {
                 val loc = conn.getHeaderField("Location")?.takeIf { it.isNotBlank() }
                     ?: error("Redirect without Location ($code)")
-                current = URL(URL(current), loc).toString()
+                val resolved = URL(URL(current), loc).toString()
+                if (!resolved.startsWith("https://", ignoreCase = true)) {
+                    conn.disconnect()
+                    error("Refusing insecure redirect to non-HTTPS URL")
+                }
+                current = resolved
                 conn.disconnect()
                 return@repeat
             }
@@ -52,7 +57,11 @@ object UpdateChecker {
                 conn.disconnect()
                 error("HTTP $code")
             }
-            return conn.inputStream.bufferedReader().use { it.readText() }
+            return try {
+                conn.inputStream.bufferedReader().use { it.readText() }
+            } finally {
+                conn.disconnect()
+            }
         }
         error("Too many redirects")
     }
@@ -201,40 +210,44 @@ object UpdateChecker {
             readTimeout = 30000
             instanceFollowRedirects = true
         }
-        val code = conn.responseCode
-        if (code !in 200..299) error("Download failed: HTTP $code")
-        val total = conn.contentLengthLong.takeIf { it > 0 } ?: info.sizeBytes
+        try {
+            val code = conn.responseCode
+            if (code !in 200..299) error("Download failed: HTTP $code")
+            val total = conn.contentLengthLong.takeIf { it > 0 } ?: info.sizeBytes
 
-        val digest = MessageDigest.getInstance("SHA-256")
-        var downloaded = 0L
-        var lastPct = -1
+            val digest = MessageDigest.getInstance("SHA-256")
+            var downloaded = 0L
+            var lastPct = -1
 
-        conn.inputStream.use { input ->
-            destFile.outputStream().use { out ->
-                val buf = ByteArray(32 * 1024)
-                while (true) {
-                    val read = input.read(buf)
-                    if (read <= 0) break
-                    out.write(buf, 0, read)
-                    digest.update(buf, 0, read)
-                    downloaded += read
-                    if (total > 0) {
-                        val pct = ((downloaded * 100) / total).toInt().coerceIn(0, 100)
-                        if (pct != lastPct) {
-                            lastPct = pct
-                            onProgress(pct)
+            conn.inputStream.use { input ->
+                destFile.outputStream().use { out ->
+                    val buf = ByteArray(32 * 1024)
+                    while (true) {
+                        val read = input.read(buf)
+                        if (read <= 0) break
+                        out.write(buf, 0, read)
+                        digest.update(buf, 0, read)
+                        downloaded += read
+                        if (total > 0) {
+                            val pct = ((downloaded * 100) / total).toInt().coerceIn(0, 100)
+                            if (pct != lastPct) {
+                                lastPct = pct
+                                onProgress(pct)
+                            }
                         }
                     }
                 }
             }
-        }
 
-        info.expectedSha256?.let { expected ->
-            val actual = digest.digest().joinToString("") { "%02x".format(it) }
-            if (!actual.equals(expected, ignoreCase = true)) {
-                destFile.delete()
-                error("SHA-256 verification failed")
+            info.expectedSha256?.let { expected ->
+                val actual = digest.digest().joinToString("") { "%02x".format(it) }
+                if (!actual.equals(expected, ignoreCase = true)) {
+                    destFile.delete()
+                    error("SHA-256 verification failed")
+                }
             }
+        } finally {
+            conn.disconnect()
         }
 
         val pm = context.packageManager

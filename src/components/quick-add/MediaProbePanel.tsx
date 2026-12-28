@@ -37,15 +37,26 @@ export function MediaProbePanel({
         ? (audioFormats.length ? audioFormats : (videoFormats.length ? videoFormats : imageFormats))
         : (imageFormats.length ? imageFormats : (videoFormats.length ? videoFormats : audioFormats));
 
+  const safeThumbnail = (() => {
+    if (!mediaMeta.thumbnail) return '';
+    try {
+      const parsed = new URL(mediaMeta.thumbnail);
+      return parsed.protocol === 'https:' || parsed.protocol === 'http:' ? parsed.toString() : '';
+    } catch {
+      return '';
+    }
+  })();
+
   return (
     <div className="media-probe-box">
       <div className="media-probe-head">
-        {mediaMeta.thumbnail && (
+        {safeThumbnail && (
           <img
-            src={mediaMeta.thumbnail}
+            src={safeThumbnail}
             alt=""
             className="media-probe-thumb"
             loading="lazy"
+            referrerPolicy="no-referrer"
           />
         )}
         <div style={{ minWidth: 0, flex: 1 }}>

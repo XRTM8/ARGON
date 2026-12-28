@@ -11,14 +11,18 @@ use tokio::io::AsyncWriteExt;
 
 fn resolve_url(base: &str, candidate: &str) -> Result<String, String> {
     let trimmed = candidate.trim();
-    if trimmed.starts_with("http://") || trimmed.starts_with("https://") {
-        return Ok(trimmed.to_owned());
+    let parsed = if trimmed.starts_with("http://") || trimmed.starts_with("https://") {
+        Url::parse(trimmed).map_err(|e| format!("Invalid HLS segment URL: {e}"))?
+    } else {
+        let base_url = Url::parse(base).map_err(|e| format!("Invalid HLS base URL: {e}"))?;
+        base_url
+            .join(trimmed)
+            .map_err(|e| format!("Cannot resolve HLS segment URL: {e}"))?
+    };
+    if !matches!(parsed.scheme(), "http" | "https") {
+        return Err("Only HTTP and HTTPS HLS URLs are allowed".into());
     }
-    let base_url = Url::parse(base).map_err(|e| format!("Invalid HLS base URL: {e}"))?;
-    base_url
-        .join(trimmed)
-        .map(|u| u.to_string())
-        .map_err(|e| format!("Cannot resolve HLS segment URL: {e}"))
+    Ok(parsed.to_string())
 }
 
 pub fn parse_master_playlist(base_url: &str, body: &str) -> Option<String> {
@@ -96,31 +100,34 @@ pub async fn download_hls_stream(
 ) -> Result<u64, String> {
     let header_map = crate::transfer::build_headers(Some(headers))?;
     let mut current_url = url.to_owned();
-    let mut body = client
-        .get(&current_url)
-        .headers(header_map.clone())
-        .send()
-        .await
-        .map_err(|e| format!("فشل جلب قائمة البث: {e}"))?
-        .error_for_status()
-        .map_err(|e| format!("خطأ في رابط البث: {e}"))?
-        .text()
-        .await
-        .map_err(|e| format!("تعذر قراءة قائمة البث: {e}"))?;
+    let req_timeout = std::time::Duration::from_secs(30);
+    let mut body = tokio::time::timeout(
+        req_timeout,
+        client.get(&current_url).headers(header_map.clone()).send(),
+    )
+    .await
+    .map_err(|_| "انتهت مهلة جلب قائمة البث".to_owned())?
+    .map_err(|e| format!("فشل جلب قائمة البث: {e}"))?
+    .error_for_status()
+    .map_err(|e| format!("خطأ في رابط البث: {e}"))?
+    .text()
+    .await
+    .map_err(|e| format!("تعذر قراءة قائمة البث: {e}"))?;
 
     if let Some(variant_url) = parse_master_playlist(&current_url, &body) {
         current_url = variant_url;
-        body = client
-            .get(&current_url)
-            .headers(header_map.clone())
-            .send()
-            .await
-            .map_err(|e| format!("فشل جلب جودة البث: {e}"))?
-            .error_for_status()
-            .map_err(|e| format!("خطأ في جودة البث: {e}"))?
-            .text()
-            .await
-            .map_err(|e| format!("تعذر قراءة مقاطع البث: {e}"))?;
+        body = tokio::time::timeout(
+            req_timeout,
+            client.get(&current_url).headers(header_map.clone()).send(),
+        )
+        .await
+        .map_err(|_| "انتهت مهلة جلب جودة البث".to_owned())?
+        .map_err(|e| format!("فشل جلب جودة البث: {e}"))?
+        .error_for_status()
+        .map_err(|e| format!("خطأ في جودة البث: {e}"))?
+        .text()
+        .await
+        .map_err(|e| format!("تعذر قراءة مقاطع البث: {e}"))?;
     }
 
     let segments = parse_media_playlist(&current_url, &body)?;
@@ -144,18 +151,28 @@ pub async fn download_hls_stream(
             let mut last_err = None;
             let mut seg_bytes = None;
             for attempt in 0..2 {
-                match client.get(seg_url).headers(header_map.clone()).send().await {
-                    Ok(resp) => match resp.error_for_status() {
-                        Ok(ok_resp) => match ok_resp.bytes().await {
-                            Ok(b) => {
+                if cancel_flag.load(Ordering::Acquire) {
+                    return Err("CANCELLED".into());
+                }
+                match tokio::time::timeout(
+                    req_timeout,
+                    client.get(seg_url).headers(header_map.clone()).send(),
+                )
+                .await
+                {
+                    Ok(Ok(resp)) => match resp.error_for_status() {
+                        Ok(ok_resp) => match tokio::time::timeout(req_timeout, ok_resp.bytes()).await {
+                            Ok(Ok(b)) => {
                                 seg_bytes = Some(b);
                                 break;
                             }
-                            Err(e) => last_err = Some(format!("تعذر قراءة مقطع البث #{}: {e}", idx + 1)),
+                            Ok(Err(e)) => last_err = Some(format!("تعذر قراءة مقطع البث #{}: {e}", idx + 1)),
+                            Err(_) => last_err = Some(format!("انتهت مهلة قراءة مقطع البث #{}", idx + 1)),
                         },
                         Err(e) => last_err = Some(format!("خطأ في مقطع البث #{}: {e}", idx + 1)),
                     },
-                    Err(e) => last_err = Some(format!("فشل تنزيل مقطع البث #{}: {e}", idx + 1)),
+                    Ok(Err(e)) => last_err = Some(format!("فشل تنزيل مقطع البث #{}: {e}", idx + 1)),
+                    Err(_) => last_err = Some(format!("انتهت مهلة تنزيل مقطع البث #{}", idx + 1)),
                 }
                 if attempt == 0 && !cancel_flag.load(Ordering::Acquire) {
                     tokio::time::sleep(std::time::Duration::from_millis(250)).await;

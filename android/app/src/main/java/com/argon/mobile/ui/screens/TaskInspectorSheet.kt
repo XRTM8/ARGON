@@ -10,15 +10,15 @@ import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.argon.mobile.DownloadItem
 import com.argon.mobile.EngineHolder
 import com.argon.mobile.ui.UiStrings
 import com.argon.mobile.ui.theme.*
-import java.net.URL
 
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -65,13 +65,15 @@ internal fun TaskInspectorSheet(
                     color = ArgonError
                 )
             }
-            Text(
-                text = item.originalUrl.ifBlank { item.url },
-                style = MaterialTheme.typography.labelSmall,
-                color = ArgonTextSecondary,
-                maxLines = 3,
-                overflow = TextOverflow.Ellipsis
-            )
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Text(
+                    text = item.originalUrl.ifBlank { item.url },
+                    style = MaterialTheme.typography.labelSmall,
+                    color = ArgonTextSecondary,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
 
             if (item.checksumVerified == true) {
                 Text(strings.hashVerified, style = MaterialTheme.typography.labelMedium, color = ArgonSuccess)
@@ -79,11 +81,13 @@ internal fun TaskInspectorSheet(
                 Text(strings.hashMismatch, style = MaterialTheme.typography.labelMedium, color = ArgonError)
             }
             if (!item.checksumActual.isNullOrBlank()) {
-                Text(
-                    text = "SHA-256: ${item.checksumActual}",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = ArgonTextSecondary
-                )
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Text(
+                        text = "SHA-256: ${item.checksumActual}",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = ArgonTextSecondary
+                    )
+                }
             }
 
             Row(
@@ -134,7 +138,9 @@ internal fun DetailRow(label: String, value: String) {
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Text(label, style = MaterialTheme.typography.bodySmall, color = ArgonTextSecondary)
-        Text(value, style = MaterialTheme.typography.bodySmall, color = ArgonTextPrimary, fontWeight = FontWeight.Medium)
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+            Text(value, style = MaterialTheme.typography.bodySmall, color = ArgonTextPrimary, fontWeight = FontWeight.Medium)
+        }
     }
 }
 
@@ -153,13 +159,15 @@ internal fun RefreshUrlDialog(
         textContentColor = ArgonTextPrimary,
         title = { Text(strings.refreshUrl) },
         text = {
-            OutlinedTextField(
-                value = newUrl,
-                onValueChange = { newUrl = it },
-                label = { Text(strings.newUrlLabel) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                OutlinedTextField(
+                    value = newUrl,
+                    onValueChange = { newUrl = it },
+                    label = { Text(strings.newUrlLabel) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
         },
         confirmButton = {
             Button(

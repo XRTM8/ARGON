@@ -263,6 +263,9 @@ pub async fn flow_open_received(
     let path = transfer
         .path
         .ok_or("This transfer does not contain a file")?;
+    if !PathBuf::from(&path).exists() {
+        return Err("Received file no longer exists on disk".into());
+    }
     use tauri_plugin_opener::OpenerExt;
     app.opener()
         .reveal_item_in_dir(path)
@@ -281,6 +284,9 @@ pub async fn flow_read_clipboard(_app: AppHandle) -> Result<String, String> {
 }
 #[tauri::command]
 pub async fn flow_write_clipboard(_app: AppHandle, text: String) -> Result<(), String> {
+    if text.len() > 1024 * 1024 {
+        return Err("Clipboard text exceeds 1 MiB limit".into());
+    }
     tokio::task::spawn_blocking(move || {
         arboard::Clipboard::new()
             .map_err(|e| e.to_string())?

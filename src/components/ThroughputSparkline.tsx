@@ -19,25 +19,20 @@ export const ThroughputSparkline: React.FC<ThroughputSparklineProps> = memo(({
 
   let max = 1;
   for (let i = 0; i < len; i++) {
-    if (history[i] > max) max = history[i];
+    const v = Number.isFinite(history[i]) && history[i] > 0 ? history[i] : 0;
+    if (v > max) max = v;
   }
   const usableHeight = height - 4;
   const invSpan = width / (len - 1);
   let pathD = '';
-  let firstPoint = '';
   for (let i = 0; i < len; i++) {
+    const v = Number.isFinite(history[i]) && history[i] > 0 ? history[i] : 0;
     const x = (i * invSpan).toFixed(1);
-    const y = (height - (history[i] / max) * usableHeight - 2).toFixed(1);
+    const y = (height - (v / max) * usableHeight - 2).toFixed(1);
     const pt = `${x},${y}`;
-    if (i === 0) {
-      firstPoint = pt;
-      pathD = `M ${pt}`;
-    } else {
-      pathD += ` L ${pt}`;
-    }
+    pathD = i === 0 ? `M ${pt}` : `${pathD} L ${pt}`;
   }
   const areaD = `${pathD} L ${width},${height} L 0,${height} Z`;
-  void firstPoint;
 
   return (
     <svg

@@ -90,13 +90,32 @@ internal fun rememberMediaThumbnail(thumbnailUrl: String?): State<ImageBitmap?> 
             return@produceState
         }
         value = withContext(Dispatchers.IO) {
+            val lower = url.trim().lowercase(Locale.US)
+            if (!lower.startsWith("http://") && !lower.startsWith("https://")) return@withContext null
             runCatching {
                 val conn = (URL(url).openConnection() as HttpURLConnection).apply {
                     connectTimeout = 5000
                     readTimeout = 5000
                     setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/133.0.0.0 Mobile Safari/537.36")
                 }
-                val bytes = conn.inputStream.use { it.readBytes() }
+                val bytes = try {
+                    conn.inputStream.use { input ->
+                        val maxBytes = 5 * 1024 * 1024
+                        val out = java.io.ByteArrayOutputStream()
+                        val buf = ByteArray(16 * 1024)
+                        var total = 0
+                        while (true) {
+                            val read = input.read(buf)
+                            if (read <= 0) break
+                            total += read
+                            if (total > maxBytes) return@withContext null
+                            out.write(buf, 0, read)
+                        }
+                        out.toByteArray()
+                    }
+                } finally {
+                    conn.disconnect()
+                }
                 val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                 BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
                 var sample = 1

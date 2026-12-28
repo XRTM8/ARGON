@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   X,
   FolderOpen,
@@ -38,6 +38,11 @@ export function TaskInspector({ task: taskProp, lang, onClose }: Props) {
   const [zipEntries, setZipEntries] = useState<RemoteZipEntry[] | null>(null);
   const [zipLoading, setZipLoading] = useState(false);
   const [zipStatus, setZipStatus] = useState('');
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+  }, []);
 
   useEffect(() => {
     setLiveTask(taskProp);
@@ -91,7 +96,8 @@ export function TaskInspector({ task: taskProp, lang, onClose }: Props) {
         <div className="segment-matrix">
           {task.chunks.map((chunk) => {
             const span = Math.max(1, chunk.endByte - chunk.startByte + 1);
-            const segPct = chunk.status === 'completed' ? 100 : Math.min(100, Math.round((chunk.downloaded / span) * 100));
+            const rawPct = Number.isFinite(chunk.downloaded) ? (chunk.downloaded / span) * 100 : 0;
+            const segPct = chunk.status === 'completed' ? 100 : Math.max(0, Math.min(100, Math.round(rawPct)));
             return (
               <div key={chunk.index} className="segment-row" dir="ltr">
                 <span>#{chunk.index + 1}</span>
@@ -160,9 +166,18 @@ export function TaskInspector({ task: taskProp, lang, onClose }: Props) {
             <input
               type="number"
               min={0}
+              aria-label={ar ? 'حد السرعة المخصص بالكيلوبايت' : 'Custom speed limit in KB/s'}
               placeholder={ar ? 'مخصص KB/s' : 'Custom KB/s'}
               value={customSpeedKbps}
               onChange={(e) => setCustomSpeedKbps(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter') {
+                  e.preventDefault();
+                  const kbps = Math.max(0, Math.floor(Number(customSpeedKbps) || 0));
+                  void downloadManager.setTaskSpeedLimit(task.id, kbps * 1024);
+                  setCustomSpeedKbps('');
+                }
+              }}
               style={{ width: '100%', fontSize: 11.5 }}
             />
             <button
@@ -292,7 +307,8 @@ export function TaskInspector({ task: taskProp, lang, onClose }: Props) {
             void writeClipboardText(task.originalUrl || task.url)
               .then(() => {
                 setCopied(true);
-                setTimeout(() => setCopied(false), 1600);
+                if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+                copyTimerRef.current = setTimeout(() => setCopied(false), 1600);
               })
               .catch((e) => setActionError(String(e)));
           }}

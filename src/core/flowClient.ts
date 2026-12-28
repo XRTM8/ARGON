@@ -14,6 +14,7 @@ export class FlowClient {
   private polling:ReturnType<typeof setInterval>|null=null;
   private unlisten:(()=>void)|null=null;
   private refreshing=false;
+  private refreshQueued=false;
   private trailing:ReturnType<typeof setTimeout>|null=null;
   private dismissedError:string|null=null;
   private lastEventAt=0;
@@ -72,7 +73,8 @@ export class FlowClient {
     this.trailing=setTimeout(()=>{this.trailing=null;void this.refresh();},100);
   }
   public async refresh():Promise<void> {
-    if(!nativeRuntime() || this.refreshing) return;
+    if(!nativeRuntime()) return;
+    if(this.refreshing) { this.refreshQueued=true; return; }
     this.refreshing=true;const revision=this.revision;const generation=this.generation;
     try {
       const {invoke}=await import('@tauri-apps/api/core');const snapshot=await invoke<FlowSnapshot>('flow_snapshot');
@@ -84,7 +86,15 @@ export class FlowClient {
         this.updatePolling(hasActive);
       }
     }catch(error){if(generation===this.generation)this.set({error:String(error)});}
-    finally {this.refreshing=false;}
+    finally {
+      this.refreshing=false;
+      if(this.refreshQueued && generation===this.generation && this.references>0) {
+        this.refreshQueued=false;
+        this.scheduleRefresh();
+      } else {
+        this.refreshQueued=false;
+      }
+    }
   }
   public async execute<T=void>(command:string,args?:Record<string,unknown>):Promise<T> {
     if(!nativeRuntime()){const error='المشاركة تتطلب تطبيق ARGON المثبّت.';this.set({error});throw new Error(error);}

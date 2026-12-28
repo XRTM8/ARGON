@@ -88,7 +88,8 @@ async function check(){
 }
 async function ensureBridgeReady(){
  try{return await connection();}
- catch{
+ catch(err){
+  if(err?.message==='update_required'||err?.message==='invalid_bridge'||err?.message==='forbidden_origin'||err?.message==='unauthorized_client')throw err;
   message(t('جارٍ تشغيل ARGON…','Starting ARGON…'));
   const woke=await chrome.runtime.sendMessage({type:'WAKE_APP'}).catch(()=>({ok:false}));
   if(!woke?.ok)throw new Error('offline');
@@ -96,16 +97,18 @@ async function ensureBridgeReady(){
  }
 }
 async function sendOne(item,ping){
+ if(ping.authRequired&&!ping.authenticated)throw new Error('unauthorized_client');
  const allowPlaylists=!!ping.capabilities?.includes('ffmpeg-hls');
  const headers=await buildAuthHeaders(item.url,tab?.url,settings,!!tab?.incognito);
  await sendDownload(item.url,item.platform?undefined:item.filename,tab?.url,headers,undefined,undefined,allowPlaylists,{streamKind:item.playlist?item.type:undefined});
  sent.add(item.url);
 }
-async function send(item){
+async function send(item,onSuccess){
  if(busy)return;busy=true;render();
  try{
   const ping=await ensureBridgeReady();
   await sendOne(item,ping);
+  if(onSuccess)onSuccess();
   message(t('أُضيف إلى ARGON.','Added to ARGON.'));
  }
  catch(err){
@@ -147,15 +150,19 @@ $('grabAllBtn').addEventListener('click',async()=>{
 });
 $('saveTokenBtn').addEventListener('click',async()=>{
  const token=$('bridgeTokenInput').value.trim();
- settings.bridgeToken=token;setBridgeToken(token);
- await chrome.storage.local.set({bridgeToken:token});
- message('');await check();
- if(!needsPairing&&online){
-  $('bridgeTokenInput').value='';
-  if(!settings.autoIntercept){settings.autoIntercept=true;$('interceptToggle').checked=true;await chrome.storage.local.set({autoIntercept:true});}
-  message(t('تم ربط الإضافة وتفعيل الالتقاط التلقائي بنجاح.','Extension paired and auto-capture enabled.'));
- }
- else if(online){message(t('مفتاح الربط غير صحيح.','Invalid Bridge Key.'),true);}
+ if(!token){message(t('أدخل مفتاح الربط أولاً.','Enter a Bridge Key first.'),true);return;}
+ $('saveTokenBtn').disabled=true;
+ try{
+  settings.bridgeToken=token;setBridgeToken(token);
+  await chrome.storage.local.set({bridgeToken:token});
+  message('');await check();
+  if(!needsPairing&&online){
+   $('bridgeTokenInput').value='';
+   if(!settings.autoIntercept){settings.autoIntercept=true;$('interceptToggle').checked=true;await chrome.storage.local.set({autoIntercept:true});}
+   message(t('تم ربط الإضافة وتفعيل الالتقاط التلقائي بنجاح.','Extension paired and auto-capture enabled.'));
+  }
+  else if(online){message(t('مفتاح الربط غير صحيح.','Invalid Bridge Key.'),true);}
+ }finally{$('saveTokenBtn').disabled=false;}
 });
 $('themeToggle').addEventListener('click',async()=>{theme=theme==='dark'?'light':'dark';await chrome.storage.local.set({theme});applyTheme();});
 $('language').addEventListener('click',async()=>{language=language==='ar'?'en':'ar';await chrome.storage.local.set({language});labels();void check();});
@@ -172,7 +179,7 @@ $('cookiesToggle').addEventListener('change',async()=>{
 });
 $('minSize').value=String(settings.minSizeBytes);$('minSize').addEventListener('change',async()=>{settings.minSizeBytes=Number($('minSize').value);await chrome.storage.local.set({minSizeBytes:settings.minSizeBytes});});
 $('excludeSite').addEventListener('click',async()=>{const host=httpUrl(tab?.url)?.hostname;if(!host)return;settings.excludedHosts=excludedHost(tab.url,settings.excludedHosts)?settings.excludedHosts.filter(rule=>!excludedHost(tab.url,[rule])):[...settings.excludedHosts,host];await chrome.storage.local.set({excludedHosts:settings.excludedHosts});labels();});
-$('manualForm').addEventListener('submit',event=>{event.preventDefault();const url=$('manualUrl').value.trim();if(httpUrl(url)||isMagnetUrl(url)){void send({url});}else if(url){message(t('أدخل رابط HTTP/HTTPS أو Magnet صالحاً.','Enter a valid HTTP/HTTPS or Magnet URL.'),true);}});
+$('manualForm').addEventListener('submit',event=>{event.preventDefault();const url=$('manualUrl').value.trim();if(httpUrl(url)||isMagnetUrl(url)){void send({url},()=>{$('manualUrl').value='';});}else if(url){message(t('أدخل رابط HTTP/HTTPS أو Magnet صالحاً.','Enter a valid HTTP/HTTPS or Magnet URL.'),true);}});
 try{[tab]=await chrome.tabs.query({active:true,currentWindow:true});}catch{/* No web tab is available. */}
 labels();void check();void scan();
 if(tab?.id!==undefined){

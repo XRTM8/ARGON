@@ -63,6 +63,20 @@ export const QuickAddBar = memo(function QuickAddBar({ lang, onAdd, detectedClip
   const input = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const inspectSeqRef = useRef(0);
+  const noticeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showNotice = (msg: string, ms = 3500) => {
+    setNotice(msg);
+    if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+    noticeTimerRef.current = setTimeout(() => {
+      noticeTimerRef.current = null;
+      setNotice((curr) => (curr === msg ? '' : curr));
+    }, ms);
+  };
+
+  useEffect(() => () => {
+    if (noticeTimerRef.current) clearTimeout(noticeTimerRef.current);
+  }, []);
 
   const { videoFormats, audioFormats, imageFormats, bestVideoId, bestAudioId } = useMemo(() => {
     if (!mediaMeta || !mediaMeta.formats.length) {
@@ -93,8 +107,7 @@ export const QuickAddBar = memo(function QuickAddBar({ lang, onAdd, detectedClip
       setValue(`magnet:?xt=urn:btih:${meta.infoHash}&dn=${encodeURIComponent(meta.name)}`);
       setFilename(meta.name);
       setTorrentMeta(meta);
-      setNotice(ar ? `تم استيراد ملف تورنت: ${meta.name} (${formatBytes(meta.totalLength)})` : `Loaded .torrent: ${meta.name} (${formatBytes(meta.totalLength)})`);
-      setTimeout(() => setNotice((curr) => (curr.includes(meta.name) ? '' : curr)), 4500);
+      showNotice(ar ? `تم استيراد ملف تورنت: ${meta.name} (${formatBytes(meta.totalLength)})` : `Loaded .torrent: ${meta.name} (${formatBytes(meta.totalLength)})`, 4500);
     } catch (err) {
       setError(ar ? `ملف تورنت غير صالح: ${String(err)}` : `Invalid .torrent file: ${String(err)}`);
     }
@@ -224,8 +237,7 @@ export const QuickAddBar = memo(function QuickAddBar({ lang, onAdd, detectedClip
     }
 
     const msg = ar ? `تمت الإضافة (${candidateList.urls.length}).` : `Added (${candidateList.urls.length}).`;
-    setNotice(msg);
-    setTimeout(() => setNotice((curr) => (curr === msg ? '' : curr)), 3500);
+    showNotice(msg, 3500);
     setValue(''); setFilename(''); setExpectedHash(''); setMirrorsText('');
     setMediaMeta(null); setSelectedFormatId(''); setTorrentMeta(null); setError('');
     onClearClipboardUrl?.(); input.current?.focus();
@@ -247,8 +259,7 @@ export const QuickAddBar = memo(function QuickAddBar({ lang, onAdd, detectedClip
   const queueGrabbed = (selectedUrls: string[]) => {
     selectedUrls.forEach((url) => onAdd(url, undefined, segments, undefined, undefined, queueId));
     const msg = ar ? `تمت إضافة ${selectedUrls.length} روابط.` : `Added ${selectedUrls.length} links.`;
-    setNotice(msg);
-    setTimeout(() => setNotice((curr) => (curr === msg ? '' : curr)), 3500);
+    showNotice(msg, 3500);
     setValue(''); setError(''); onClearClipboardUrl?.();
     input.current?.focus();
   };
@@ -259,7 +270,13 @@ export const QuickAddBar = memo(function QuickAddBar({ lang, onAdd, detectedClip
       aria-label={ar ? 'إضافة تنزيل' : 'Add download'}
       onDragOver={(e) => { e.preventDefault(); e.stopPropagation(); setIsDragOver(true); }}
       onDragEnter={(e) => { e.preventDefault(); e.stopPropagation(); setIsDragOver(true); }}
-      onDragLeave={(e) => { e.preventDefault(); e.stopPropagation(); setIsDragOver(false); }}
+      onDragLeave={(e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+          setIsDragOver(false);
+        }
+      }}
       onDrop={async (e) => {
         e.preventDefault(); e.stopPropagation(); setIsDragOver(false);
         const file = e.dataTransfer.files?.[0];

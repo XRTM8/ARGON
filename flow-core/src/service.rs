@@ -1400,10 +1400,13 @@ impl FlowService {
 }
 
 async fn cancelled(flag: &Arc<AtomicBool>, notify: &Arc<tokio::sync::Notify>) {
-    if flag.load(Ordering::Relaxed) {
+    let notified = notify.notified();
+    tokio::pin!(notified);
+    notified.as_mut().enable();
+    if flag.load(Ordering::Acquire) {
         return;
     }
-    notify.notified().await;
+    notified.await;
 }
 fn local_ip(ip: IpAddr) -> bool {
     matches!(ip,IpAddr::V4(ip) if ip.is_private() || ip.is_loopback() || ip.is_link_local())

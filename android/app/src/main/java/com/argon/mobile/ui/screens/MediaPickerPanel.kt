@@ -1,176 +1,19 @@
 package com.argon.mobile.ui.screens
 
-import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Audiotrack
-import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.argon.mobile.MediaFormatItem
 import com.argon.mobile.MediaProbeResult
-import com.argon.mobile.ui.UiStrings
 import com.argon.mobile.ui.theme.*
 import org.json.JSONObject
-
-
-@Composable
-internal fun MediaPickerPanel(
-    probe: MediaProbeResult,
-    strings: UiStrings,
-    selectedTab: MediaTab,
-    selectedFormatId: String?,
-    onSelectTab: (MediaTab) -> Unit,
-    onSelectFormat: (String?) -> Unit,
-) {
-    val videos = remember(probe) { probe.formats.filter { it.hasVideo } }
-    val audios = remember(probe) { probe.formats.filter { !it.hasVideo && it.hasAudio } }
-    val images = remember(probe) { probe.formats.filter { !it.hasVideo && !it.hasAudio } }
-
-    val thumbBitmap by rememberMediaThumbnail(probe.thumbnail)
-
-    Surface(
-        color = ArgonSurfaceVariant,
-        shape = RoundedCornerShape(14.dp),
-        border = BorderStroke(1.dp, ArgonBorder),
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                if (thumbBitmap != null) {
-                    Image(
-                        bitmap = thumbBitmap!!,
-                        contentDescription = null,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .size(width = 72.dp, height = 46.dp)
-                            .clip(RoundedCornerShape(8.dp))
-                    )
-                    Spacer(Modifier.width(10.dp))
-                }
-                Text(
-                    text = probe.title,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = ArgonTextPrimary,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
-                Spacer(Modifier.width(8.dp))
-                Surface(
-                    color = ArgonSurface,
-                    shape = RoundedCornerShape(8.dp),
-                    border = BorderStroke(1.dp, ArgonBorder)
-                ) {
-                    Text(
-                        text = probe.platform.uppercase(),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = ArgonPrimary,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-            }
-
-            val metaLine = listOfNotNull(
-                probe.uploader,
-                probe.duration?.takeIf { it > 0 }?.let { formatEta(it.toLong()) }
-            ).joinToString(" • ")
-            if (metaLine.isNotBlank()) {
-                Text(
-                    text = metaLine,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = ArgonTextSecondary
-                )
-            }
-
-            // Media Type Tabs: Video / Audio / Image
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (videos.isNotEmpty()) {
-                    MediaTabChip(
-                        label = "${strings.mediaTabVideo} (${videos.size})",
-                        icon = Icons.Default.Videocam,
-                        selected = selectedTab == MediaTab.VIDEO,
-                        onClick = { onSelectTab(MediaTab.VIDEO) }
-                    )
-                }
-                if (audios.isNotEmpty()) {
-                    MediaTabChip(
-                        label = "${strings.mediaTabAudio} (${audios.size})",
-                        icon = Icons.Default.Audiotrack,
-                        selected = selectedTab == MediaTab.AUDIO,
-                        onClick = { onSelectTab(MediaTab.AUDIO) }
-                    )
-                }
-                if (images.isNotEmpty()) {
-                    MediaTabChip(
-                        label = "${strings.mediaTabImage} (${images.size})",
-                        icon = Icons.Default.Image,
-                        selected = selectedTab == MediaTab.IMAGE,
-                        onClick = { onSelectTab(MediaTab.IMAGE) }
-                    )
-                }
-            }
-
-            val activeFormats = when (selectedTab) {
-                MediaTab.VIDEO -> videos
-                MediaTab.AUDIO -> audios
-                MediaTab.IMAGE -> images
-            }
-
-            if (activeFormats.isNotEmpty()) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState())
-                ) {
-                    if (selectedTab != MediaTab.IMAGE) {
-                        FormatChip(
-                            title = strings.bestQualityAuto,
-                            subtitle = if (selectedTab == MediaTab.VIDEO) strings.muxedTag else "M4A / MP3",
-                            selected = selectedFormatId == null,
-                            onClick = { onSelectFormat(null) }
-                        )
-                    }
-                    activeFormats.forEach { fmt ->
-                        val sizePart = fmt.filesize?.takeIf { it > 0 }?.let { " • ${formatBytes(it)}" } ?: ""
-                        val tag = when {
-                            fmt.hasVideo && fmt.hasAudio -> strings.muxedTag
-                            fmt.hasVideo -> strings.videoOnlyTag
-                            else -> fmt.ext.uppercase()
-                        }
-                        FormatChip(
-                            title = "${fmt.resolution} (${fmt.ext.uppercase()})$sizePart",
-                            subtitle = tag,
-                            selected = selectedFormatId == fmt.id,
-                            onClick = { onSelectFormat(fmt.id) }
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
 
 @Composable
 internal fun MediaTabChip(
@@ -204,39 +47,6 @@ internal fun MediaTabChip(
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (selected) ArgonTextPrimary else ArgonTextSecondary
-            )
-        }
-    }
-}
-
-@Composable
-internal fun FormatChip(
-    title: String,
-    subtitle: String,
-    selected: Boolean,
-    onClick: () -> Unit,
-) {
-    Surface(
-        color = if (selected) ArgonSurfaceElevated else ArgonSurface,
-        shape = RoundedCornerShape(12.dp),
-        border = if (selected) BorderStroke(1.dp, ArgonAccent.copy(alpha = 0.6f)) else BorderStroke(1.dp, ArgonBorder),
-        modifier = Modifier
-            .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
-    ) {
-        Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)) {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                Text(
-                    text = title,
-                    style = MaterialTheme.typography.labelMedium,
-                    fontWeight = FontWeight.SemiBold,
-                    color = ArgonTextPrimary
-                )
-            }
-            Text(
-                text = subtitle,
-                style = MaterialTheme.typography.labelSmall,
-                color = if (selected) ArgonAccent else ArgonTextSecondary
             )
         }
     }

@@ -244,8 +244,17 @@ async fn run_ytdlp_json(
             .unwrap_or(0);
         let prev_ms = LAST_YTDLP_AUTO_UPDATE_MS.load(std::sync::atomic::Ordering::Relaxed);
         let cooldown_elapsed = now_ms.saturating_sub(prev_ms) >= 12 * 60 * 60 * 1000;
-        if extractor_failure && cooldown_elapsed {
-            LAST_YTDLP_AUTO_UPDATE_MS.store(now_ms, std::sync::atomic::Ordering::Relaxed);
+        let claimed = extractor_failure
+            && cooldown_elapsed
+            && LAST_YTDLP_AUTO_UPDATE_MS
+                .compare_exchange(
+                    prev_ms,
+                    now_ms,
+                    std::sync::atomic::Ordering::AcqRel,
+                    std::sync::atomic::Ordering::Relaxed,
+                )
+                .is_ok();
+        if claimed {
             if update_ytdlp_tool(app.clone()).await.is_ok() {
             if let Ok((executable_retry, node_retry, _)) = resolve_tool_paths(app) {
                 let mut retry_cmd = tokio::process::Command::new(executable_retry);
@@ -528,6 +537,13 @@ pub async fn install_ffmpeg_tool(app: AppHandle) -> Result<MediaToolsStatus, Str
     }
     #[cfg(all(windows, target_arch = "x86_64"))]
     {
+        static FFMPEG_OP_LOCK: std::sync::OnceLock<tokio::sync::Mutex<()>> =
+            std::sync::OnceLock::new();
+        let _guard = FFMPEG_OP_LOCK
+            .get_or_init(|| tokio::sync::Mutex::new(()))
+            .try_lock()
+            .map_err(|_| "تثبيت ffmpeg قيد التنفيذ بالفعل".to_string())?;
+
         let dir = user_tools_dir(&app)?;
         tokio::fs::create_dir_all(&dir)
             .await
@@ -591,23 +607,38 @@ pub async fn install_ffmpeg_tool(app: AppHandle) -> Result<MediaToolsStatus, Str
             .await
             .map_err(|e| e.to_string())?;
         let mut stream = resp.bytes_stream();
+        let mut last_emit = std::time::Instant::now()
+            .checked_sub(Duration::from_millis(200))
+            .unwrap_or_else(std::time::Instant::now);
         while let Some(chunk) = stream.next().await {
-            let bytes = chunk.map_err(|e| format!("انقطع تنزيل ffmpeg: {e}"))?;
+            let bytes = match chunk {
+                Ok(b) => b,
+                Err(e) => {
+                    drop(out_file);
+                    let _ = tokio::fs::remove_file(&zip_tmp).await;
+                    return Err(format!("انقطع تنزيل ffmpeg: {e}"));
+                }
+            };
             hasher.update(&bytes);
-            out_file
-                .write_all(&bytes)
-                .await
-                .map_err(|e| e.to_string())?;
+            if let Err(e) = out_file.write_all(&bytes).await {
+                drop(out_file);
+                let _ = tokio::fs::remove_file(&zip_tmp).await;
+                return Err(e.to_string());
+            }
             downloaded += bytes.len() as u64;
-            let _ = app.emit(
-                "media-tool-progress",
-                ToolProgressEvent {
-                    tool: "ffmpeg".into(),
-                    phase: "downloading".into(),
-                    downloaded,
-                    total,
-                },
-            );
+            let is_done = total.is_some_and(|t| downloaded >= t);
+            if is_done || last_emit.elapsed() >= Duration::from_millis(100) {
+                last_emit = std::time::Instant::now();
+                let _ = app.emit(
+                    "media-tool-progress",
+                    ToolProgressEvent {
+                        tool: "ffmpeg".into(),
+                        phase: "downloading".into(),
+                        downloaded,
+                        total,
+                    },
+                );
+            }
         }
         out_file.sync_all().await.map_err(|e| e.to_string())?;
         drop(out_file);
@@ -679,6 +710,13 @@ pub async fn update_ytdlp_tool(app: AppHandle) -> Result<MediaToolsStatus, Strin
     }
     #[cfg(all(windows, target_arch = "x86_64"))]
     {
+        static YTDLP_OP_LOCK: std::sync::OnceLock<tokio::sync::Mutex<()>> =
+            std::sync::OnceLock::new();
+        let _guard = YTDLP_OP_LOCK
+            .get_or_init(|| tokio::sync::Mutex::new(()))
+            .try_lock()
+            .map_err(|_| "تحديث yt-dlp قيد التنفيذ بالفعل".to_string())?;
+
         let dir = user_tools_dir(&app)?;
         tokio::fs::create_dir_all(&dir)
             .await
@@ -687,16 +725,20 @@ pub async fn update_ytdlp_tool(app: AppHandle) -> Result<MediaToolsStatus, Strin
         let client = dl.http_client().clone();
         let base = "https://github.com/yt-dlp/yt-dlp/releases/latest/download";
 
-        let sums = tokio::time::timeout(
+        let sums_resp = tokio::time::timeout(
             Duration::from_secs(20),
             client.get(format!("{base}/SHA2-256SUMS")).send(),
         )
         .await
         .map_err(|_| "انتهت مهلة جلب بصمات yt-dlp".to_string())?
-        .map_err(|e| e.to_string())?
-        .text()
-        .await
         .map_err(|e| e.to_string())?;
+        if !sums_resp.status().is_success() {
+            return Err(format!(
+                "فشل جلب بصمات yt-dlp: HTTP {}",
+                sums_resp.status()
+            ));
+        }
+        let sums = sums_resp.text().await.map_err(|e| e.to_string())?;
 
         let expected = sums
             .lines()
@@ -726,23 +768,38 @@ pub async fn update_ytdlp_tool(app: AppHandle) -> Result<MediaToolsStatus, Strin
             .await
             .map_err(|e| e.to_string())?;
         let mut stream = resp.bytes_stream();
+        let mut last_emit = std::time::Instant::now()
+            .checked_sub(Duration::from_millis(200))
+            .unwrap_or_else(std::time::Instant::now);
         while let Some(chunk) = stream.next().await {
-            let bytes = chunk.map_err(|e| e.to_string())?;
+            let bytes = match chunk {
+                Ok(b) => b,
+                Err(e) => {
+                    drop(out_file);
+                    let _ = tokio::fs::remove_file(&tmp_exe).await;
+                    return Err(e.to_string());
+                }
+            };
             hasher.update(&bytes);
-            out_file
-                .write_all(&bytes)
-                .await
-                .map_err(|e| e.to_string())?;
+            if let Err(e) = out_file.write_all(&bytes).await {
+                drop(out_file);
+                let _ = tokio::fs::remove_file(&tmp_exe).await;
+                return Err(e.to_string());
+            }
             downloaded += bytes.len() as u64;
-            let _ = app.emit(
-                "media-tool-progress",
-                ToolProgressEvent {
-                    tool: "yt-dlp".into(),
-                    phase: "downloading".into(),
-                    downloaded,
-                    total,
-                },
-            );
+            let is_done = total.is_some_and(|t| downloaded >= t);
+            if is_done || last_emit.elapsed() >= Duration::from_millis(100) {
+                last_emit = std::time::Instant::now();
+                let _ = app.emit(
+                    "media-tool-progress",
+                    ToolProgressEvent {
+                        tool: "yt-dlp".into(),
+                        phase: "downloading".into(),
+                        downloaded,
+                        total,
+                    },
+                );
+            }
         }
         out_file.sync_all().await.map_err(|e| e.to_string())?;
         drop(out_file);
@@ -1033,7 +1090,11 @@ pub async fn resolve_media(
                             if let Some(map) = value["http_headers"].as_object() {
                                 for (key, value) in map {
                                     if let Some(value) = value.as_str() {
-                                        headers.insert(key.clone(), value.to_owned());
+                                        let safe_key = !key.contains(['\r', '\n', '\0']);
+                                        let safe_val = !value.contains(['\r', '\n', '\0']);
+                                        if safe_key && safe_val {
+                                            headers.insert(key.clone(), value.to_owned());
+                                        }
                                     }
                                 }
                             }
@@ -1086,13 +1147,18 @@ pub async fn resolve_media(
 pub async fn save_cookies_text(app: AppHandle, content: String) -> Result<String, String> {
     #[cfg(not(target_os = "android"))]
     {
+        if content.len() > 5 * 1024 * 1024 {
+            return Err("حجم ملف الكوكيز يتجاوز الحد المسموح (5 MiB)".into());
+        }
         let dir = user_tools_dir(&app)?;
-        std::fs::create_dir_all(&dir).map_err(|e| format!("تعذر إنشاء مجلد الأدوات: {e}"))?;
+        tokio::fs::create_dir_all(&dir)
+            .await
+            .map_err(|e| format!("تعذر إنشاء مجلد الأدوات: {e}"))?;
         let path = dir.join("cookies.txt");
         let trimmed = content.trim();
         if trimmed.is_empty() {
             if path.exists() {
-                let _ = std::fs::remove_file(&path);
+                let _ = tokio::fs::remove_file(&path).await;
             }
             return Ok("تم مسح ملف الكوكيز".into());
         }
@@ -1103,7 +1169,8 @@ pub async fn save_cookies_text(app: AppHandle, content: String) -> Result<String
         } else {
             trimmed.to_string()
         };
-        std::fs::write(&path, formatted).map_err(|e| format!("تعذر كتابة ملف الكوكيز: {e}"))?;
+        crate::write_file_atomic(&path, formatted.as_bytes())
+            .map_err(|e| format!("تعذر كتابة ملف الكوكيز: {e}"))?;
         Ok("تم حفظ ملف الكوكيز بنجاح".into())
     }
     #[cfg(target_os = "android")]
@@ -1118,7 +1185,9 @@ pub async fn load_cookies_text(app: AppHandle) -> Result<String, String> {
     #[cfg(not(target_os = "android"))]
     {
         if let Some(path) = find_cookies_file(&app) {
-            std::fs::read_to_string(path).map_err(|e| format!("تعذر قراءة الكوكيز: {e}"))
+            tokio::fs::read_to_string(path)
+                .await
+                .map_err(|e| format!("تعذر قراءة الكوكيز: {e}"))
         } else {
             Ok(String::new())
         }
@@ -1138,6 +1207,9 @@ fn parse_ytdlp_progress(line: &str) -> Option<(u64, u64)> {
     let pct_pos = line.find('%')?;
     let pct_str = line[..pct_pos].split_whitespace().last()?;
     let pct: f64 = pct_str.parse().ok()?;
+    if !pct.is_finite() || pct < 0.0 {
+        return None;
+    }
     let after_of = line.split(" of ").nth(1)?;
     let size_token = after_of
         .trim()
@@ -1163,7 +1235,10 @@ fn parse_human_size(token: &str) -> Option<u64> {
     for (suffix, mult) in units {
         if let Some(num) = token.strip_suffix(suffix) {
             if let Ok(val) = num.parse::<f64>() {
-                return Some((val * mult).round() as u64);
+                if val.is_finite() && val >= 0.0 {
+                    return Some((val * mult).round() as u64);
+                }
+                return None;
             }
         }
     }

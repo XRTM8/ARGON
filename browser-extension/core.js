@@ -8,7 +8,7 @@ export function platformVideo(value, title) {
   if ((host === 'youtube.com' && ((url.pathname === '/watch' && url.searchParams.has('v')) || url.pathname.startsWith('/shorts/') || url.pathname.startsWith('/live/'))) || (host === 'youtu.be' && url.pathname.length > 1)) platform = 'YouTube';
   else if ((host === 'tiktok.com' || host.endsWith('.tiktok.com')) && (url.pathname.includes('/video/') || url.pathname.startsWith('/@') || host.startsWith('vt.'))) platform = 'TikTok';
   else if ((host === 'instagram.com' || host.endsWith('.instagram.com') || host === 'instagr.am' || host === 'ig.me') && (/^\/(?:[^/]+\/)?(reel|reels|p|tv|stories)\//.test(url.pathname) || /^\/share\/(?:reel|p)\//.test(url.pathname))) platform = 'Instagram';
-  else if (['x.com', 'twitter.com', 't.co'].includes(host) && (url.pathname.includes('/status/') || host === 't.co')) platform = 'X';
+  else if (['x.com', 'twitter.com', 't.co'].includes(host) && (url.pathname.includes('/status/') || (host === 't.co' && url.pathname.length > 1))) platform = 'X';
   else if (['facebook.com', 'fb.watch', 'fb.com'].some(h => host === h || host.endsWith('.' + h)) && (url.pathname.includes('/watch') || url.pathname.includes('/reel') || url.pathname.includes('/videos') || url.pathname.includes('/story.php') || url.pathname.includes('/share/r/') || url.pathname.includes('/share/v/') || host === 'fb.watch')) platform = 'Facebook';
   else if (['reddit.com', 'redd.it', 'v.redd.it'].some(h => host === h || host.endsWith('.' + h)) && (url.pathname.includes('/comments/') || host === 'v.redd.it')) platform = 'Reddit';
   else if ((['pinterest.com', 'pin.it'].some(h => host === h || host.endsWith('.' + h)) || /^pinterest\.[a-z.]+$/.test(host)) && (url.pathname.includes('/pin/') || host === 'pin.it')) platform = 'Pinterest';
@@ -16,8 +16,8 @@ export function platformVideo(value, title) {
   else if (host === 'linkedin.com' && (url.pathname.includes('/posts/') || url.pathname.includes('/feed/update/'))) platform = 'LinkedIn';
   else if (host === 'twitch.tv' && (url.pathname.includes('/videos/') || url.pathname.includes('/clip/'))) platform = 'Twitch';
   else if (host === 'kick.com' && (url.pathname.includes('/video/') || url.pathname.includes('/clip/'))) platform = 'Kick';
-  else if (['dailymotion.com', 'dai.ly'].some(h => host === h || host.endsWith('.' + h))) platform = 'Dailymotion';
-  else if (['bilibili.com', 'b23.tv'].some(h => host === h || host.endsWith('.' + h))) platform = 'Bilibili';
+  else if (((host === 'dailymotion.com' || host.endsWith('.dailymotion.com')) && url.pathname.includes('/video/')) || (host === 'dai.ly' && url.pathname.length > 1)) platform = 'Dailymotion';
+  else if (((host === 'bilibili.com' || host.endsWith('.bilibili.com')) && (url.pathname.includes('/video/') || url.pathname.includes('/bangumi/play/'))) || (host === 'b23.tv' && url.pathname.length > 1)) platform = 'Bilibili';
   else if (['threads.net', 'threads.com'].includes(host) && url.pathname.includes('/post/')) platform = 'Threads';
   else if (host === 'vimeo.com' && /^\/\d+/.test(url.pathname)) platform = 'Vimeo';
   else if (host === 'soundcloud.com' && /^\/[^/]+\/[^/]+/.test(url.pathname)) platform = 'SoundCloud';
@@ -26,6 +26,7 @@ export function platformVideo(value, title) {
 }
 
 export function httpUrl(value) {
+  if (typeof value !== 'string') return null;
   try { const url = new URL(value); return ['http:', 'https:'].includes(url.protocol) && !!url.hostname ? url : null; }
   catch { return null; }
 }
@@ -94,10 +95,13 @@ export function scanPageLinks() {
     const rawHref = typeof element.href === 'string' ? element.href : element.href?.baseVal;
     const value = rawHref || element.src;
     if (!value || !/^https?:\/\//i.test(value) || found.has(value)) continue;
+    let parsed;
+    try { parsed = new URL(value); } catch { continue; }
+    if (!parsed.hostname) continue;
     if (!extensions.test(value) && !element.hasAttribute('download') && element.tagName === 'A') continue;
     if (/\.(m3u8|mpd|m4s|ts|cmfv|cmfa)(?:$|[?#])/i.test(value)) continue;
-    let name = element.getAttribute('download') || element.textContent?.trim().slice(0, 100) || '';
-    if (!name) { try { name = decodeURIComponent(new URL(value).pathname.split('/').pop()) || 'File'; } catch { name = 'File'; } }
+    let name = element.getAttribute('download') || element.textContent?.replace(/\s+/g, ' ').trim().slice(0, 100) || '';
+    if (!name) { try { name = decodeURIComponent(parsed.pathname.split('/').pop()) || 'File'; } catch { name = 'File'; } }
     const media = element.tagName !== 'A' || /\.(mp4|webm|mkv|mov|mp3|m4a|ogg|wav|flac)(?:$|[?#])/i.test(value);
     found.set(value, { url: value, filename: name, supported: true, type: 'FILE', media });
     if (found.size >= 100) break;

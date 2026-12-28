@@ -147,9 +147,21 @@ pub fn save_json(path: &Path, value: &impl Serialize) -> Result<(), String> {
         options.mode(0o600);
     }
     let mut file = options.open(&temp).map_err(|e| e.to_string())?;
-    file.write_all(&serde_json::to_vec(value).map_err(|e| e.to_string())?)
-        .and_then(|_| file.sync_all())
-        .map_err(|e| e.to_string())?;
+    if let Err(e) = serde_json::to_vec(value)
+        .map_err(|e| e.to_string())
+        .and_then(|bytes| {
+            file.write_all(&bytes)
+                .and_then(|_| file.sync_all())
+                .map_err(|e| e.to_string())
+        })
+    {
+        drop(file);
+        let _ = fs::remove_file(&temp);
+        return Err(e);
+    }
     drop(file);
-    fs::rename(&temp, path).map_err(|e| e.to_string())
+    fs::rename(&temp, path).map_err(|e| {
+        let _ = fs::remove_file(&temp);
+        e.to_string()
+    })
 }

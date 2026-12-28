@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Check, Copy, RefreshCw, Globe, Compass, Key, RotateCcw } from 'lucide-react';
 import { nativeRuntime } from '../core/flowClient';
 import { writeClipboardText } from '../core/clipboard';
@@ -16,6 +16,18 @@ export function BrowserView({ lang }: { lang: 'ar' | 'en' }) {
   const [customExtId, setCustomExtId] = useState('');
   const [extIdSaved, setExtIdSaved] = useState(false);
   const [registeredExtCount, setRegisteredExtCount] = useState(0);
+  const mountedRef = useRef(true);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const extTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      if (extTimerRef.current) clearTimeout(extTimerRef.current);
+    };
+  }, []);
 
   const check = async () => {
     setStatus('checking');
@@ -31,13 +43,14 @@ export function BrowserView({ lang }: { lang: 'ar' | 'en' }) {
         token?: string;
         registeredExtensionCount?: number;
       }>('browser_bridge_status');
+      if (!mountedRef.current) return;
       setStatus(result.listening && result.ready ? 'ready' : 'offline');
       if (result.token) setBridgeToken(result.token);
       if (typeof result.registeredExtensionCount === 'number') {
         setRegisteredExtCount(result.registeredExtensionCount);
       }
     } catch {
-      setStatus('offline');
+      if (mountedRef.current) setStatus('offline');
     }
   };
 
@@ -49,7 +62,8 @@ export function BrowserView({ lang }: { lang: 'ar' | 'en' }) {
     try {
       await writeClipboardText(value);
       setCopied(value);
-      setTimeout(() => setCopied(''), 1600);
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = setTimeout(() => setCopied(''), 1600);
     } catch {
       setError(ar ? 'تعذّر النسخ. انسخ القيمة المعروضة يدوياً.' : 'Could not copy. Copy the value manually.');
     }
@@ -85,7 +99,8 @@ export function BrowserView({ lang }: { lang: 'ar' | 'en' }) {
       setExtIdSaved(true);
       setRegisteredExtCount((prev) => Math.max(prev, 1));
       setCustomExtId('');
-      setTimeout(() => setExtIdSaved(false), 3000);
+      if (extTimerRef.current) clearTimeout(extTimerRef.current);
+      extTimerRef.current = setTimeout(() => setExtIdSaved(false), 3000);
     } catch (err) {
       setError(String(err));
     }
@@ -106,6 +121,13 @@ export function BrowserView({ lang }: { lang: 'ar' | 'en' }) {
     const url = targetUrl || snifferUrl.trim();
     if (!url || url === 'https://') {
       setError(ar ? 'يرجى إدخال رابط صالح لفتحه.' : 'Please enter a valid URL.');
+      return;
+    }
+    try {
+      const parsed = new URL(url);
+      if (!['http:', 'https:'].includes(parsed.protocol)) throw new Error();
+    } catch {
+      setError(ar ? 'يُسمح فقط بروابط HTTP أو HTTPS.' : 'Only HTTP and HTTPS URLs are allowed.');
       return;
     }
     try {

@@ -1,5 +1,6 @@
 package com.argon.mobile
 
+import com.argon.mobile.storage.MediaStoreExporter
 import com.argon.mobile.ui.components.QrHelpers
 import com.argon.mobile.ui.screens.extractBatchUrls
 import com.argon.mobile.ui.screens.findHdMuxPair
@@ -175,5 +176,14 @@ class ArgonCoreTests {
             }
         """.trimIndent()
         assertNull(UpdateChecker.parseFeed(json, "3.3.3", null, true, listOf("arm64-v8a")))
+    }
+
+    @Test
+    fun sanitizeFilenameStripsTraversalAndIllegalChars() {
+        assertEquals("secret.txt", MediaStoreExporter.sanitizeFilename("../../secret.txt"))
+        assertEquals("secret.txt", MediaStoreExporter.sanitizeFilename("..\\..\\secret.txt"))
+        assertEquals("my_file_name.mp4", MediaStoreExporter.sanitizeFilename("my:file*name.mp4"))
+        assertEquals("download", MediaStoreExporter.sanitizeFilename("..."))
+        assertEquals("download", MediaStoreExporter.sanitizeFilename("   "))
     }
 }

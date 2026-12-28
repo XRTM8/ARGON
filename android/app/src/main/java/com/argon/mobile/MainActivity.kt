@@ -1,15 +1,19 @@
 package com.argon.mobile
 
+import android.content.ClipboardManager
 import android.content.Intent
+import android.graphics.Color
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.LayoutDirection
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.argon.mobile.ui.AppLang
 import com.argon.mobile.ui.components.ArgonAppShell
 import com.argon.mobile.ui.theme.ArgonTheme
@@ -22,7 +26,15 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         handleIncomingIntent(intent)
         setContent {
-            val state by EngineHolder.uiState.collectAsState()
+            val state by EngineHolder.uiState.collectAsStateWithLifecycle()
+            LaunchedEffect(state.isDarkTheme) {
+                val style = if (state.isDarkTheme) {
+                    SystemBarStyle.dark(Color.TRANSPARENT)
+                } else {
+                    SystemBarStyle.light(Color.TRANSPARENT, Color.TRANSPARENT)
+                }
+                enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
+            }
             val direction = if (state.lang == AppLang.AR) LayoutDirection.Rtl else LayoutDirection.Ltr
             CompositionLocalProvider(LocalLayoutDirection provides direction) {
                 ArgonTheme(isDark = state.isDarkTheme) {
@@ -41,10 +53,11 @@ class MainActivity : ComponentActivity() {
         intent ?: return
         when (intent.action) {
             ACTION_PASTE_DOWNLOAD -> {
-                val cm = getSystemService(CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                val clip = cm.primaryClip?.getItemAt(0)?.text?.toString()?.trim()
+                val cm = getSystemService(CLIPBOARD_SERVICE) as ClipboardManager
+                val clip = cm.primaryClip?.takeIf { it.itemCount > 0 }
+                    ?.getItemAt(0)?.text?.toString()?.trim()
                 if (!clip.isNullOrBlank()) {
-                    EngineHolder.setPendingSharedUrl(clip)
+                    extractAllowedUrl(clip)?.let { EngineHolder.setPendingSharedUrl(it) }
                 }
                 shortcutEvent = System.currentTimeMillis() to ACTION_PASTE_DOWNLOAD
             }
@@ -54,15 +67,8 @@ class MainActivity : ComponentActivity() {
             Intent.ACTION_SEND -> {
                 val text = intent.getStringExtra(Intent.EXTRA_TEXT)
                 if (!text.isNullOrBlank()) {
-                    val trimmed = text.trim()
-                    if (trimmed.contains("magnet:?", ignoreCase = true)) {
-                        val magnet = Regex("""magnet:\?\S+""", RegexOption.IGNORE_CASE).find(trimmed)?.value ?: trimmed
-                        EngineHolder.setPendingSharedUrl(magnet)
-                        return
-                    }
-                    if (trimmed.contains("http://") || trimmed.contains("https://")) {
-                        val url = Regex("""https?://\S+""").find(trimmed)?.value ?: trimmed
-                        EngineHolder.setPendingSharedUrl(url)
+                    extractAllowedUrl(text)?.let {
+                        EngineHolder.setPendingSharedUrl(it)
                         return
                     }
                 }
@@ -88,6 +94,17 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    private fun extractAllowedUrl(raw: String): String? {
+        val trimmed = raw.trim()
+        Regex("""magnet:\?\S+""", RegexOption.IGNORE_CASE).find(trimmed)?.let {
+            return it.value
+        }
+        Regex("""https?://\S+""", RegexOption.IGNORE_CASE).find(trimmed)?.let {
+            return it.value.trimEnd('.', ',', ';', ')', ']')
+        }
+        return null
     }
 
     companion object {

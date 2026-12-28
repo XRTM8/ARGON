@@ -7,14 +7,20 @@ const handoffKey = (id) => `handoff:${id}`;
 const handoffAlarm = 'argon-recover-handoffs';
 const activeHandoffs = new Set();
 let cachedSettings = null;
+const pendingSettingChanges = new Map();
 const settingsReady = chrome.storage.local.get(DEFAULTS).then((data) => {
-  cachedSettings = data;
-  return data;
+  cachedSettings = { ...DEFAULTS, ...data };
+  for (const [key, value] of pendingSettingChanges) cachedSettings[key] = value;
+  pendingSettingChanges.clear();
+  return cachedSettings;
 }).catch(() => ({ ...DEFAULTS }));
 chrome.storage.onChanged?.addListener((changes, area) => {
-  if (area !== 'local' || !cachedSettings) return;
+  if (area !== 'local') return;
   for (const [key, { newValue }] of Object.entries(changes)) {
-    if (key in DEFAULTS) cachedSettings[key] = newValue === undefined ? DEFAULTS[key] : newValue;
+    if (!(key in DEFAULTS)) continue;
+    const value = newValue === undefined ? DEFAULTS[key] : newValue;
+    if (cachedSettings) cachedSettings[key] = value;
+    else pendingSettingChanges.set(key, value);
   }
 });
 
@@ -179,7 +185,7 @@ async function capture(item) {
     }
     await recovered;
     const ping = await wakeAndConnect();
-    if (!ping || !ping.capabilities?.includes('persisted-handoff')) {
+    if (!ping || !ping.capabilities?.includes('persisted-handoff') || (ping.authRequired && !ping.authenticated)) {
       if (pausedEarly) await chrome.downloads.resume(item.id).catch(() => {});
       return;
     }
@@ -316,7 +322,7 @@ async function captureLegacy(key, current, settings, ping, alreadyPaused = false
 const IGNORED_REQUEST_TYPES = new Set(['stylesheet', 'script', 'image', 'font', 'websocket', 'ping', 'csp_report', 'object']);
 
 chrome.webRequest.onHeadersReceived.addListener((details) => {
-  if (details.tabId < 0 || details.incognito || details.statusCode < 200 || details.statusCode >= 400) return;
+  if (details.tabId < 0 || details.incognito || details.statusCode < 200 || details.statusCode >= 300) return;
   if (details.type && IGNORED_REQUEST_TYPES.has(details.type)) return;
   const mime = details.responseHeaders?.find((header) => header.name.toLowerCase() === 'content-type')?.value || '';
   const descriptor = mediaDescriptor(details.url, mime);
@@ -333,28 +339,31 @@ chrome.tabs.onUpdated.addListener((id, change) => {
 });
 
 chrome.runtime.onMessage.addListener((request, sender, respond) => {
-  if (sender.id === chrome.runtime.id && request.type === 'WAKE_APP') {
+  if (sender.id !== chrome.runtime.id || !request || typeof request !== 'object') return false;
+  if (request.type === 'WAKE_APP') {
     void wakeAndConnect().then(
       (ping) => respond({ ok: !!ping }),
       () => respond({ ok: false })
     );
     return true;
   }
-  if (sender.id === chrome.runtime.id && ['GET_VIDEO_TARGET', 'DOWNLOAD_VIDEO'].includes(request.type) && Number.isInteger(sender.tab?.id) && !sender.tab.incognito) {
+  if (['GET_VIDEO_TARGET', 'DOWNLOAD_VIDEO'].includes(request.type) && Number.isInteger(sender.tab?.id) && !sender.tab.incognito) {
     void (async () => {
       const settings = await chrome.storage.local.get(DEFAULTS);
       if (!settings.showVideoButton || excludedHost(sender.tab.url, settings.excludedHosts)) return respond({ ok: false });
       const data = await chrome.storage.session.get(keyFor(sender.tab.id));
       const media = (data[keyFor(sender.tab.id)] || []).filter(item => Date.now() - item.timestamp < 30 * 60 * 1000);
       const streams = media.filter(item => item.playlist && !excludedHost(item.url, settings.excludedHosts));
-      const direct = mediaDescriptor(request.source);
+      const source = typeof request.source === 'string' ? request.source : '';
+      const direct = mediaDescriptor(source);
       const target = platformVideo(sender.tab.url, sender.tab.title) || direct
-        || media.find(item => item.url === request.source)
-        || (request.source?.startsWith('blob:') ? (streams[0] || (media.length ? media[media.length - 1] : undefined)) : undefined);
+        || media.find(item => item.url === source)
+        || (source.startsWith('blob:') ? (streams[0] || (media.length ? media[media.length - 1] : undefined)) : undefined);
       if (!target || excludedHost(target.url, settings.excludedHosts)) return respond({ ok: false });
       if (request.type === 'GET_VIDEO_TARGET') return respond({ ok: true, target, language: settings.language });
       try {
         const ping = await connection();
+        if (ping.authRequired && !ping.authenticated) return respond({ ok: false, error: 'unauthorized_client' });
         const headers = await buildAuthHeaders(target.url, sender.tab.url, settings, false);
         if (target.playlist && !ping.capabilities?.includes('ffmpeg-hls')) return respond({ ok: false, error: 'media_tools_required' });
         await sendDownload(
@@ -376,7 +385,7 @@ chrome.runtime.onMessage.addListener((request, sender, respond) => {
     })().catch(() => respond({ ok: false }));
     return true;
   }
-  if (sender.id !== chrome.runtime.id || request.type !== 'GET_TAB_MEDIA' || !Number.isInteger(request.tabId)) return false;
+  if (sender.tab || request.type !== 'GET_TAB_MEDIA' || !Number.isInteger(request.tabId)) return false;
   const key = keyFor(request.tabId);
   void (writes.get(request.tabId) || Promise.resolve()).catch(() => {}).then(() => chrome.storage.session.get(key)).then((data) => respond({ media: (data[key] || []).filter((item) => Date.now() - item.timestamp < 30 * 60 * 1000) }), () => respond({ media: [] }));
   return true;

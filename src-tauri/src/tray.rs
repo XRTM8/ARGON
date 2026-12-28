@@ -37,7 +37,9 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 let handle = app.clone();
                 tauri::async_runtime::spawn(async move {
                     if let Ok(dl) = crate::ensure_downloader(&handle).await {
-                        let _ = dl.pause_all().await;
+                        if let Err(e) = dl.pause_all().await {
+                            log::warn!("Tray pause_all failed: {e}");
+                        }
                     }
                 });
             }
@@ -45,7 +47,9 @@ pub fn setup_tray(app: &AppHandle) -> tauri::Result<()> {
                 let handle = app.clone();
                 tauri::async_runtime::spawn(async move {
                     if let Ok(dl) = crate::ensure_downloader(&handle).await {
-                        let _ = dl.resume_all().await;
+                        if let Err(e) = dl.resume_all().await {
+                            log::warn!("Tray resume_all failed: {e}");
+                        }
                     }
                 });
             }

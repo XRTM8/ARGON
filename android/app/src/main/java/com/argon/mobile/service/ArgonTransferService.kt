@@ -26,6 +26,7 @@ class ArgonTransferService : Service() {
     private var wifiLock: WifiManager.WifiLock? = null
     private var connectivityManager: ConnectivityManager? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
+    @Volatile
     private var networkWasLost = false
 
     override fun onCreate() {
@@ -73,6 +74,7 @@ class ArgonTransferService : Service() {
 
     override fun onDestroy() {
         isServiceRunning = false
+        lastActiveTransfer = false
         unregisterNetworkCallback()
         releaseLocks()
         super.onDestroy()
@@ -101,18 +103,23 @@ class ArgonTransferService : Service() {
                         networkWasLost = false
                         android.util.Log.i("ArgonTransferService", "Network restored; notifying transfer engine")
                         runCatching { EngineHolder.onNetworkRestored() }
-                        val isAr = EngineHolder.uiState.value.lang == com.argon.mobile.ui.AppLang.AR
-                        runCatching {
-                            val mgr = getSystemService(NotificationManager::class.java)
-                            mgr.notify(
-                                NOTIFICATION_ID,
-                                createNotification(
-                                    this@ArgonTransferService,
-                                    if (isAr) "ARGON نشط" else "ARGON Active",
-                                    if (isAr) "عاد الاتصال بالشبكة" else "Network restored",
-                                    null
+                        val hasActive = EngineHolder.uiState.value.downloads.any {
+                            it.status.equals("Downloading", ignoreCase = true)
+                        }
+                        if (!hasActive) {
+                            val isAr = EngineHolder.uiState.value.lang == com.argon.mobile.ui.AppLang.AR
+                            runCatching {
+                                val mgr = getSystemService(NotificationManager::class.java)
+                                mgr.notify(
+                                    NOTIFICATION_ID,
+                                    createNotification(
+                                        this@ArgonTransferService,
+                                        if (isAr) "ARGON نشط" else "ARGON Active",
+                                        if (isAr) "عاد الاتصال بالشبكة" else "Network restored",
+                                        null
+                                    )
                                 )
-                            )
+                            }
                         }
                     }
                 }

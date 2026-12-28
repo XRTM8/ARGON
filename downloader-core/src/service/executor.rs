@@ -785,8 +785,9 @@ impl DownloaderService {
             .iter()
             .find(|e| e.contains("RANGE_UNSUPPORTED"))
             .or_else(|| errors.iter().find(|e| !e.contains("CANCELLED")))
-            .unwrap_or(&errors[0])
-            .clone();
+            .or_else(|| errors.first())
+            .cloned()
+            .unwrap_or_else(|| "Download failed".into());
         Err(cause)
     }
 

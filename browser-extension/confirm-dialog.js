@@ -284,9 +284,11 @@
       };
 
       activeCleanup = () => {
+        if (settled) return;
         settled = true;
         clearTimeout(timer);
         window.removeEventListener('keydown', onKey, true);
+        resolve({ action: 'browser' });
       };
 
       window.addEventListener('keydown', onKey, true);
@@ -310,8 +312,8 @@
     });
   }
 
-  chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
-    if (request?.type !== 'ARGON_CONFIRM_DOWNLOAD') return false;
+  chrome.runtime.onMessage.addListener((request, sender, sendResponse) => {
+    if (sender.id !== chrome.runtime.id || request?.type !== 'ARGON_CONFIRM_DOWNLOAD') return false;
     void showConfirmDialog(request.payload || {}).then(
       (result) => sendResponse(result),
       () => sendResponse({ action: 'download' })

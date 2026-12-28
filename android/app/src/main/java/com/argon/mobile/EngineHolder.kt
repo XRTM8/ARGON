@@ -22,6 +22,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
@@ -130,7 +131,7 @@ data class EngineSettingsUi(
 
 data class EngineUiState(
     val initialized: Boolean = false,
-    val appVersion: String = "3.4.3",
+    val appVersion: String = "3.4.4",
     val lang: AppLang = AppLang.AR,
     val isDarkTheme: Boolean = true,
     val error: String? = null,
@@ -194,6 +195,7 @@ object EngineHolder : MobileEventListener {
     private val seenDiscoveredAddrs = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val probeSeq = java.util.concurrent.atomic.AtomicLong(0L)
     private val activeMuxingIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val failedExportIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val activeFlowStagingFiles = java.util.concurrent.CopyOnWriteArrayList<String>()
 
     private data class PendingMuxJob(
@@ -229,13 +231,16 @@ object EngineHolder : MobileEventListener {
             ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName ?: "3.2.0"
         }.getOrDefault("3.2.0")
 
-        _uiState.value = _uiState.value.copy(
-            appVersion = currentVersion,
-            wifiOnly = wifiOnly,
-            lang = lang,
-            customFolderUri = customFolder,
-            deviceName = deviceName,
-        )
+        _uiState.update {
+            it.copy(
+                appVersion = currentVersion,
+                wifiOnly = wifiOnly,
+                lang = lang,
+                isDarkTheme = isDark,
+                customFolderUri = customFolder,
+                deviceName = deviceName,
+            )
+        }
 
         nsdHelper = NsdDiscoveryHelper(ctx, deviceName) { addr ->
             if (seenDiscoveredAddrs.add(addr)) {
@@ -377,6 +382,15 @@ object EngineHolder : MobileEventListener {
             return
         }
         val trimmedUrl = url.trim()
+        if (!isSupportedDownloadUrl(trimmedUrl)) {
+            val msg = if (_uiState.value.lang == AppLang.AR) {
+                "رابط غير مدعوم. يُسمح فقط بروابط http/https أو magnet."
+            } else {
+                "Unsupported URL scheme. Only http/https and magnet links are allowed."
+            }
+            _uiState.update { it.copy(error = msg) }
+            return
+        }
         if (trimmedUrl.startsWith("magnet:", ignoreCase = true) && _uiState.value.engineSettings.realDebridApiKey.isBlank()) {
             val msg = if (_uiState.value.lang == AppLang.AR) {
                 "روابط Magnet على Android تتطلب مفتاح Real-Debrid (الإعدادات ← إعدادات متقدمة)."
@@ -578,13 +592,32 @@ object EngineHolder : MobileEventListener {
     fun refreshDownloadUrl(id: String, newUrl: String) {
         val trimmed = newUrl.trim()
         if (trimmed.isBlank()) return
+        if (!isSupportedDownloadUrl(trimmed)) {
+            _uiState.update {
+                it.copy(
+                    error = if (it.lang == AppLang.AR) {
+                        "رابط غير مدعوم. يُسمح فقط بروابط http/https أو magnet."
+                    } else {
+                        "Unsupported URL scheme. Only http/https and magnet links are allowed."
+                    }
+                )
+            }
+            return
+        }
         val eng = engine ?: return
         scope.launch {
             runCatching { eng.refreshDownloadUrl(id, trimmed) }
-                .onFailure { _uiState.value = _uiState.value.copy(error = it.message) }
+                .onFailure { err -> _uiState.update { it.copy(error = err.message) } }
             refreshDownloaderSnapshot()
             syncForegroundService()
         }
+    }
+
+    private fun isSupportedDownloadUrl(url: String): Boolean {
+        val lower = url.trim().lowercase(Locale.US)
+        return lower.startsWith("http://") ||
+            lower.startsWith("https://") ||
+            lower.startsWith("magnet:?")
     }
 
     fun verifyDownloadHash(id: String) {
@@ -1035,10 +1068,19 @@ object EngineHolder : MobileEventListener {
                                         MediaStoreExporter.exportFile(ctx, stagingFile, filename, customTree)
                                             .onSuccess { exported ->
                                                 exportedSet.add(id)
+                                                failedExportIds.remove(id)
                                                 exportedDownloadMap[id] = exported
                                                 exportedAny = true
                                                 // Reclaim internal staging space now that the file is safely exported
                                                 runCatching { stagingFile.delete() }
+                                            }
+                                            .onFailure { exportErr ->
+                                                Log.e(TAG, "Export failed for download $id ($filename)", exportErr)
+                                                if (failedExportIds.add(id)) {
+                                                    _uiState.update {
+                                                        it.copy(error = exportErr.message ?: "Failed to save $filename")
+                                                    }
+                                                }
                                             }
                                     }
                                 }
@@ -1093,7 +1135,7 @@ object EngineHolder : MobileEventListener {
                 prefs?.edit()?.putStringSet(KEY_EXPORTED_IDS, exportedSet)?.apply()
                 prefs?.let { saveExportedMap(it, KEY_EXPORTED_DOWNLOAD_MAP, exportedDownloadMap) }
             }
-            _uiState.value = _uiState.value.copy(downloads = items)
+            _uiState.update { it.copy(downloads = items) }
         }.onFailure { Log.e(TAG, "refreshDownloaderSnapshot failed", it) }
     }
 
@@ -1184,9 +1226,18 @@ object EngineHolder : MobileEventListener {
                                     MediaStoreExporter.exportFile(ctx, srcFile, name, customTree)
                                         .onSuccess { exported ->
                                             exportedFlowSet.add(id)
+                                            failedExportIds.remove("flow:$id")
                                             exportedFlowMap[id] = exported
                                             exportedAny = true
                                             runCatching { srcFile.delete() }
+                                        }
+                                        .onFailure { exportErr ->
+                                            Log.e(TAG, "Flow export failed for $id ($name)", exportErr)
+                                            if (failedExportIds.add("flow:$id")) {
+                                                _uiState.update {
+                                                    it.copy(error = exportErr.message ?: "Failed to save $name")
+                                                }
+                                            }
                                         }
                                 }
                             }
@@ -1229,16 +1280,18 @@ object EngineHolder : MobileEventListener {
                 }
             }
 
-            _uiState.value = _uiState.value.copy(
-                flowEnabled = enabled,
-                flowPort = port,
-                flowAddresses = addrs,
-                flowPeers = peers,
-                flowPairings = pairings,
-                flowIncoming = incoming,
-                flowTransfers = transfers,
-                flowClipboard = clipboard,
-            )
+            _uiState.update {
+                it.copy(
+                    flowEnabled = enabled,
+                    flowPort = port,
+                    flowAddresses = addrs,
+                    flowPeers = peers,
+                    flowPairings = pairings,
+                    flowIncoming = incoming,
+                    flowTransfers = transfers,
+                    flowClipboard = clipboard,
+                )
+            }
         }
     }
 

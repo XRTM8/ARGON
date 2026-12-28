@@ -291,7 +291,9 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
             ) {
                 Column(modifier = Modifier.padding(14.dp)) {
                     Text("${strings.incomingFrom} ${inc.peerName}", fontWeight = FontWeight.SemiBold, color = ArgonTextPrimary)
-                    Text("${inc.name} (${formatBytes(inc.size)})", color = ArgonTextSecondary, style = MaterialTheme.typography.bodySmall)
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Text("${inc.name} (${formatBytes(inc.size)})", color = ArgonTextSecondary, style = MaterialTheme.typography.bodySmall)
+                    }
                     Spacer(Modifier.height(8.dp))
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(
@@ -449,11 +451,20 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(peer.name, style = MaterialTheme.typography.titleMedium, color = ArgonTextPrimary)
-                            Text(
-                                "${peer.address} • ${if (peer.trusted) strings.trusted else strings.untrusted} • ${if (peer.online) strings.online else strings.offline}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (peer.online) ArgonSuccess else ArgonTextSecondary
-                            )
+                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                    Text(
+                                        text = peer.address,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = if (peer.online) ArgonSuccess else ArgonTextSecondary
+                                    )
+                                }
+                                Text(
+                                    text = "• ${if (peer.trusted) strings.trusted else strings.untrusted} • ${if (peer.online) strings.online else strings.offline}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (peer.online) ArgonSuccess else ArgonTextSecondary
+                                )
+                            }
                         }
                         if (peer.trusted) {
                             TextButton(onClick = { EngineHolder.revokePeer(peer.id) }) {
@@ -542,7 +553,9 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
                                 color = ArgonTextSecondary
                             )
                             tr.exported?.let { exp ->
-                                Text(exp.displayPath, style = MaterialTheme.typography.labelSmall, color = ArgonSuccess)
+                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                    Text(exp.displayPath, style = MaterialTheme.typography.labelSmall, color = ArgonSuccess)
+                                }
                             }
                         }
                         if (tr.status == "active" || tr.status == "pending") {
@@ -609,7 +622,9 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
                             modifier = Modifier.size(200.dp)
                         )
                     }
-                    Text(primaryEndpoint, color = ArgonTextSecondary, style = MaterialTheme.typography.bodySmall)
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Text(primaryEndpoint, color = ArgonTextSecondary, style = MaterialTheme.typography.bodySmall)
+                    }
                 }
             },
             confirmButton = {

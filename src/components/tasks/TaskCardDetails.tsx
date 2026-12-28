@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Trash2,
   FolderOpen,
@@ -46,6 +46,13 @@ export function TaskCardDetails({
   const [verifying, setVerifying] = useState(false);
   const [showRefreshForm, setShowRefreshForm] = useState(false);
   const [replacementUrl, setReplacementUrl] = useState('');
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    if (hashTimerRef.current) clearTimeout(hashTimerRef.current);
+  }, []);
 
   return (
     <div className="task-details" id={`details-${task.id}`}>
@@ -195,7 +202,8 @@ export function TaskCardDetails({
             void onAction(async () => {
               await writeClipboardText(task.originalUrl || task.url);
               setCopied(true);
-              setTimeout(() => setCopied(false), 1800);
+              if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+              copyTimerRef.current = setTimeout(() => setCopied(false), 1800);
             })
           }
         >
@@ -227,11 +235,14 @@ export function TaskCardDetails({
               className="text-button"
               style={{ fontSize: 11, padding: '2px 6px', gap: 6 }}
               dir="ltr"
-              onClick={async () => {
-                await writeClipboardText(task.checksum!.actual!);
-                setHashCopied(true);
-                setTimeout(() => setHashCopied(false), 1800);
-              }}
+              onClick={() =>
+                void onAction(async () => {
+                  await writeClipboardText(task.checksum!.actual!);
+                  setHashCopied(true);
+                  if (hashTimerRef.current) clearTimeout(hashTimerRef.current);
+                  hashTimerRef.current = setTimeout(() => setHashCopied(false), 1800);
+                })
+              }
               title={ar ? 'اضغط لنسخ البصمة' : 'Click to copy full hash'}
             >
               <span className="hash-value">

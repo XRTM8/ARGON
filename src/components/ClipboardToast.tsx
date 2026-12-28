@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { ArrowDownToLine, Link2, X } from 'lucide-react';
 import { downloadHost } from '../core/downloadInput';
 
@@ -13,11 +13,13 @@ export function ClipboardToast({ url, lang, onDownload, onDismiss }: Props) {
   const ar = lang === 'ar';
   const isMagnet = /^magnet:\?/i.test(url.trim());
   const host = isMagnet ? 'Magnet' : downloadHost(url);
+  const dismissRef = useRef(onDismiss);
+  dismissRef.current = onDismiss;
 
   useEffect(() => {
-    const timer = setTimeout(onDismiss, 8000);
+    const timer = setTimeout(() => dismissRef.current(), 8000);
     return () => clearTimeout(timer);
-  }, [url, onDismiss]);
+  }, [url]);
 
   return (
     <div className="clipboard-toast" role="status" aria-live="polite">

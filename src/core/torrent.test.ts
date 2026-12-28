@@ -109,4 +109,12 @@ describe('Torrent & Magnet Protocol Engine', () => {
     const deepDecoder = new BencodeDecoder(encoder.encode(deepPayload));
     expect(() => deepDecoder.decode()).toThrow(/depth limit exceeded/i);
   });
+
+  it('survives malformed percent-encoded trackers and clamps negative xl', () => {
+    const uri = 'magnet:?xt=urn:btih:da39a3ee5e6b4b0d3255bfef95601890afd80709&dn=BadTr&tr=http%3A%2F%2Fbad%E0%A4%A.test&xl=-500';
+    const parsed = parseMagnetUri(uri);
+    expect(parsed).not.toBeNull();
+    expect(parsed?.totalLength).toBe(0);
+    expect(parsed?.trackers.length).toBe(1);
+  });
 });

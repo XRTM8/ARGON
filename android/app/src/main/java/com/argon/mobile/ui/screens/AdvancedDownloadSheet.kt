@@ -24,7 +24,6 @@ import androidx.compose.ui.unit.dp
 import com.argon.mobile.EngineHolder
 import com.argon.mobile.ui.UiStrings
 import com.argon.mobile.ui.theme.*
-import java.net.URL
 
 
 @OptIn(ExperimentalMaterial3Api::class)

@@ -571,20 +571,7 @@ pub fn parse_torrent_bytes(bytes: &[u8]) -> Result<TorrentMetadata, String> {
 }
 
 fn sanitize_torrent_filename(name: &str) -> String {
-    let mut out = String::with_capacity(name.len());
-    for c in name.chars() {
-        if matches!(c, '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' | '\0'..='\x1f') {
-            out.push('_');
-        } else {
-            out.push(c);
-        }
-    }
-    let trimmed = out.trim().trim_matches('.').trim();
-    if trimmed.is_empty() {
-        "torrent_file".to_string()
-    } else {
-        trimmed.to_string()
-    }
+    crate::resolver::sanitize_filename(name)
 }
 
 #[cfg(test)]

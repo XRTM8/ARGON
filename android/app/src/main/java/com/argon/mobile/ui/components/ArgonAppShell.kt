@@ -100,7 +100,9 @@ fun ArgonAppShell(state: EngineUiState, shortcutEvent: Pair<Long, String>? = nul
                     .statusBarsPadding()
                     .padding(horizontal = 16.dp)
             ) {
-                val activeItems = state.downloads.filter { it.status.equals("Downloading", ignoreCase = true) }
+                val activeItems = remember(state.downloads) {
+                    state.downloads.filter { it.status.equals("Downloading", ignoreCase = true) }
+                }
                 CompactHeader(
                     initialized = state.initialized,
                     activeDownloads = activeItems.size,
@@ -148,8 +150,7 @@ fun ArgonAppShell(state: EngineUiState, shortcutEvent: Pair<Long, String>? = nul
                             onStartDownload = { url, mediaInfoJson ->
                                 EngineHolder.addDownload(url = url, mediaInfoJson = mediaInfoJson)
                                 urlInput = ""
-                            },
-                            onOpenFlow = { currentTab = ArgonTab.FLOW }
+                            }
                         )
                         ArgonTab.FLOW -> FlowScreen(state = state, strings = strings)
                         ArgonTab.SETTINGS -> SettingsScreen(state = state, strings = strings)

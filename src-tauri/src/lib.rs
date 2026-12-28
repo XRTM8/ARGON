@@ -54,6 +54,69 @@ fn new_bridge_secret() -> String {
     .replace('_', "")
 }
 
+#[cfg(desktop)]
+pub fn write_file_atomic(path: &Path, content: &[u8]) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let tmp = path.with_file_name(format!(
+        "{}.tmp",
+        path.file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("argon")
+    ));
+    std::fs::write(&tmp, content).map_err(|e| e.to_string())?;
+    #[cfg(windows)]
+    {
+        use std::os::windows::ffi::OsStrExt;
+        use windows_sys::Win32::Storage::FileSystem::{
+            MoveFileExW, MOVEFILE_REPLACE_EXISTING, MOVEFILE_WRITE_THROUGH,
+        };
+        let s: Vec<u16> = tmp.as_os_str().encode_wide().chain(Some(0)).collect();
+        let d: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
+        let ok = unsafe {
+            MoveFileExW(
+                s.as_ptr(),
+                d.as_ptr(),
+                MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH,
+            )
+        };
+        if ok == 0 {
+            let err = std::io::Error::last_os_error().to_string();
+            let _ = std::fs::remove_file(&tmp);
+            return Err(err);
+        }
+        Ok(())
+    }
+    #[cfg(not(windows))]
+    {
+        if let Err(e) = std::fs::rename(&tmp, path) {
+            let _ = std::fs::remove_file(&tmp);
+            return Err(e.to_string());
+        }
+        Ok(())
+    }
+}
+
+#[cfg(not(desktop))]
+pub fn write_file_atomic(path: &Path, content: &[u8]) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| e.to_string())?;
+    }
+    let tmp = path.with_file_name(format!(
+        "{}.tmp",
+        path.file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("argon")
+    ));
+    std::fs::write(&tmp, content).map_err(|e| e.to_string())?;
+    if let Err(e) = std::fs::rename(&tmp, path) {
+        let _ = std::fs::remove_file(&tmp);
+        return Err(e.to_string());
+    }
+    Ok(())
+}
+
 fn load_or_create_bridge_token(app: &AppHandle) -> String {
     let Ok(dir) = app.path().app_local_data_dir() else {
         return new_bridge_secret();
@@ -67,8 +130,7 @@ fn load_or_create_bridge_token(app: &AppHandle) -> String {
         }
     }
     let fresh = new_bridge_secret();
-    let _ = std::fs::create_dir_all(&state_dir);
-    let _ = std::fs::write(&token_path, &fresh);
+    let _ = write_file_atomic(&token_path, fresh.as_bytes());
     fresh
 }
 
@@ -78,8 +140,7 @@ fn save_bridge_token(app: &AppHandle, token: &str) -> Result<(), String> {
         .app_local_data_dir()
         .map_err(|e| e.to_string())?
         .join("downloader-v2");
-    std::fs::create_dir_all(&state_dir).map_err(|e| e.to_string())?;
-    std::fs::write(state_dir.join("bridge.token"), token).map_err(|e| e.to_string())
+    write_file_atomic(&state_dir.join("bridge.token"), token.as_bytes())
 }
 
 pub async fn ensure_downloader(app: &AppHandle) -> Result<Arc<DownloaderService>, String> {
@@ -121,11 +182,9 @@ pub async fn ensure_downloader(app: &AppHandle) -> Result<Arc<DownloaderService>
                             let _ = trigger_os_completion_action(&action, false);
                         });
                     }
-                    DownloadEvent::TaskCompleted { save_path, .. } => {
-                        let _ = save_path;
-                        let _ = app_emit.emit("download-event", &event);
-                    }
-                    DownloadEvent::TaskFailed { .. } | DownloadEvent::MediaDownloadRequested { .. } => {
+                    DownloadEvent::TaskCompleted { .. }
+                    | DownloadEvent::TaskFailed { .. }
+                    | DownloadEvent::MediaDownloadRequested { .. } => {
                         let _ = app_emit.emit("download-event", &event);
                     }
                 },
@@ -696,8 +755,7 @@ fn start_clipboard_monitor(app_handle: AppHandle) {
             let Ok(dl) = ensure_downloader(&app_handle).await else {
                 continue;
             };
-            let snap = dl.snapshot().await;
-            if !snap.settings.clipboard_monitor_enabled {
+            if !dl.settings().await.clipboard_monitor_enabled {
                 continue;
             }
             let current = tokio::task::spawn_blocking(|| {
@@ -778,8 +836,7 @@ async fn set_extension_id(app: AppHandle, id: String) -> Result<Vec<String>, Str
     if !ids.contains(&clean) {
         ids.push(clean);
     }
-    std::fs::write(state_dir.join("extension-ids.txt"), ids.join("\n"))
-        .map_err(|e| e.to_string())?;
+    write_file_atomic(&state_dir.join("extension-ids.txt"), ids.join("\n").as_bytes())?;
     Ok(register_native_messaging_host(&app))
 }
 
@@ -806,8 +863,7 @@ fn register_native_messaging_host(app: &AppHandle) -> Vec<String> {
                 "allowed_origins": allowed_origins
             });
             if let Ok(content_str) = serde_json::to_string_pretty(&json_content) {
-                let _ = std::fs::create_dir_all(&local_data);
-                let _ = std::fs::write(&manifest_path, content_str);
+                let _ = write_file_atomic(&manifest_path, content_str.as_bytes());
             }
 
             let firefox_manifest_path = local_data.join("com.otium.downloader.firefox.json");
@@ -821,7 +877,7 @@ fn register_native_messaging_host(app: &AppHandle) -> Vec<String> {
                 ]
             });
             if let Ok(ff_str) = serde_json::to_string_pretty(&firefox_json) {
-                let _ = std::fs::write(&firefox_manifest_path, ff_str);
+                let _ = write_file_atomic(&firefox_manifest_path, ff_str.as_bytes());
             }
 
             use winreg::enums::HKEY_CURRENT_USER;
@@ -912,17 +968,30 @@ fn start_browser_bridge(app_handle: AppHandle) {
                 };
 
                 let request_head = request.split("\r\n\r\n").next().unwrap_or("");
+                let host_header = request_head
+                    .lines()
+                    .find(|line| line.to_ascii_lowercase().starts_with("host:"))
+                    .and_then(|line| line.split_once(':').map(|(_, v)| v.trim().to_ascii_lowercase()));
+                if let Some(ref host) = host_header {
+                    let allowed_host = matches!(
+                        host.as_str(),
+                        "127.0.0.1:41523" | "localhost:41523" | "[::1]:41523" | "127.0.0.1" | "localhost"
+                    );
+                    if !allowed_host {
+                        let body = r#"{"error":"forbidden_host","message":"Invalid Host header for loopback bridge"}"#;
+                        let response = format!(
+                            "HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
+                            body.len(),
+                            body
+                        );
+                        let _ = socket.write_all(response.as_bytes()).await;
+                        return;
+                    }
+                }
                 let origin_header = request_head
                     .lines()
                     .find(|line| line.to_ascii_lowercase().starts_with("origin:"))
                     .map(|line| line[7..].trim().to_string());
-                let _client_header = request_head
-                    .lines()
-                    .find(|line| line.to_ascii_lowercase().starts_with("x-otium-client:"))
-                    .and_then(|line| {
-                        line.split_once(':')
-                            .map(|(_, value)| value.trim().to_owned())
-                    });
                 let auth_token = request_head
                     .lines()
                     .find(|line| line.to_ascii_lowercase().starts_with("authorization:"))
@@ -952,9 +1021,13 @@ fn start_browser_bridge(app_handle: AppHandle) {
                         .is_some_and(|tok| constant_time_eq(tok.as_bytes(), expected_token.as_bytes()));
 
                 if let Some(ref orig) = origin_header {
-                    let lower = orig.to_ascii_lowercase();
-                    if lower == "null" || lower.starts_with("http://") || lower.starts_with("https://") {
-                        let body = r#"{"error":"forbidden_origin","message":"Web origins are blocked from communicating with ARGON loopback bridge"}"#;
+                    let is_extension_origin = !orig.contains('\r')
+                        && !orig.contains('\n')
+                        && (orig.starts_with("chrome-extension://")
+                            || orig.starts_with("moz-extension://")
+                            || orig.starts_with("safari-web-extension://"));
+                    if !is_extension_origin {
+                        let body = r#"{"error":"forbidden_origin","message":"Non-extension origins are blocked from communicating with ARGON loopback bridge"}"#;
                         let response = format!(
                             "HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Type: application/json\r\nContent-Length: {}\r\n\r\n{}",
                             body.len(),
@@ -1227,21 +1300,33 @@ fn trigger_os_completion_action(action: &str, cancel: bool) -> Result<(), String
     {
         use std::process::Command;
         if cancel {
-            let _ = Command::new("shutdown").args(["/a"]).status();
+            Command::new("shutdown")
+                .args(["/a"])
+                .status()
+                .map_err(|e| format!("Failed to cancel shutdown: {e}"))?;
         } else {
             match action {
+                "none" | "" => {}
                 "sleep" => {
-                    let _ = Command::new("rundll32.exe")
+                    Command::new("rundll32.exe")
                         .args(["powrprof.dll,SetSuspendState", "0,1,0"])
-                        .status();
+                        .status()
+                        .map_err(|e| format!("Failed to sleep system: {e}"))?;
                 }
                 "hibernate" => {
-                    let _ = Command::new("shutdown").args(["/h"]).status();
+                    Command::new("shutdown")
+                        .args(["/h"])
+                        .status()
+                        .map_err(|e| format!("Failed to hibernate system: {e}"))?;
                 }
-                _ => {
-                    let _ = Command::new("shutdown")
+                "shutdown" => {
+                    Command::new("shutdown")
                         .args(["/s", "/t", "60", "/c", "ARGON: Scheduled shutdown in 60s"])
-                        .status();
+                        .status()
+                        .map_err(|e| format!("Failed to schedule shutdown: {e}"))?;
+                }
+                other => {
+                    return Err(format!("Unsupported completion action: {other}"));
                 }
             }
         }
@@ -1249,11 +1334,6 @@ fn trigger_os_completion_action(action: &str, cancel: bool) -> Result<(), String
     #[cfg(not(windows))]
     let _ = (action, cancel);
     Ok(())
-}
-
-#[allow(dead_code)]
-fn trigger_os_shutdown(cancel: bool) -> Result<(), String> {
-    trigger_os_completion_action("shutdown", cancel)
 }
 
 #[tauri::command]

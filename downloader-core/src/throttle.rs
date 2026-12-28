@@ -19,12 +19,16 @@ pub async fn wait_cancelled(rx: &mut watch::Receiver<bool>, flag: &AtomicBool) {
     }
 }
 
+/// Max queued pacing debt (10 s) so many parallel segments cannot build runaway sleep debt.
+const MAX_GCRA_DEBT_NS: u64 = 10_000_000_000;
+
 /// Lock-free atomic GCRA pacing helper capped against runaway multi-segment debt.
 pub fn reserve_delay_ns(next_ns: &AtomicU64, now_ns: u64, cost_ns: u64) -> u64 {
+    let max_target = now_ns.saturating_add(MAX_GCRA_DEBT_NS);
     let mut cur = next_ns.load(Ordering::Relaxed);
     loop {
         let base = cur.max(now_ns);
-        let target = base.saturating_add(cost_ns);
+        let target = base.saturating_add(cost_ns).min(max_target);
         match next_ns.compare_exchange_weak(cur, target, Ordering::AcqRel, Ordering::Relaxed) {
             Ok(_) => return target.saturating_sub(now_ns),
             Err(actual) => cur = actual,
@@ -134,8 +138,11 @@ impl ThrottleController {
         }
 
         let mut max_delay_ns = 0u64;
+        let mut used_global = false;
+        let mut used_task = false;
         let global_limit = self.global_limit_bps.load(Ordering::Relaxed);
         if global_limit > 0 {
+            used_global = true;
             let cost = ((bytes as u128 * 1_000_000_000u128) / (global_limit as u128))
                 .min(u64::MAX as u128) as u64;
             max_delay_ns = max_delay_ns.max(reserve_delay_ns(&self.global_next_ns, self.now_ns(), cost));
@@ -143,6 +150,7 @@ impl ThrottleController {
         if let Some(pacer) = task_pacer {
             let task_limit = pacer.limit_bps.load(Ordering::Relaxed);
             if task_limit > 0 {
+                used_task = true;
                 let cost = ((bytes as u128 * 1_000_000_000u128) / (task_limit as u128))
                     .min(u64::MAX as u128) as u64;
                 max_delay_ns = max_delay_ns.max(reserve_delay_ns(&pacer.next_ns, self.now_ns(), cost));
@@ -166,8 +174,8 @@ impl ThrottleController {
             let step = (deadline - now).min(Duration::from_millis(200));
             tokio::select! {
                 _ = tokio::time::sleep(step) => {
-                    let g_off = self.global_limit_bps.load(Ordering::Relaxed) == 0;
-                    let t_off = task_pacer.is_none_or(|p| p.limit_bps.load(Ordering::Relaxed) == 0);
+                    let g_off = !used_global || self.global_limit_bps.load(Ordering::Relaxed) == 0;
+                    let t_off = !used_task || task_pacer.is_none_or(|p| p.limit_bps.load(Ordering::Relaxed) == 0);
                     if g_off && t_off {
                         return Ok(());
                     }
@@ -191,6 +199,9 @@ mod tests {
         let d2 = reserve_delay_ns(&next, 1_000, 500);
         assert_eq!(d1, 500);
         assert_eq!(d2, 1_000);
+        // Capped against runaway multi-segment debt
+        let d_huge = reserve_delay_ns(&next, 1_000, MAX_GCRA_DEBT_NS * 10);
+        assert_eq!(d_huge, MAX_GCRA_DEBT_NS);
     }
 
     #[tokio::test]

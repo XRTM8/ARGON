@@ -2,7 +2,6 @@ package com.argon.mobile.ui.screens
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.*
@@ -210,13 +209,15 @@ internal fun DownloadItemCard(
                     }
 
                     item.exported?.let { exp ->
-                        Text(
-                            text = exp.displayPath,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = ArgonSuccess,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
+                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                            Text(
+                                text = exp.displayPath,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = ArgonSuccess,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }

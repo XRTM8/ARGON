@@ -132,12 +132,15 @@ class ZeroGcTelemetryStore {
     const dom = this.bindings.get(taskId);
     if (!dom) return;
 
-    const known = total > 0;
-    const ratio = known ? Math.min(1, Math.max(0, downloaded / total)) : 0;
+    const safeDownloaded = Number.isFinite(downloaded) && downloaded > 0 ? downloaded : 0;
+    const safeTotal = Number.isFinite(total) && total > 0 ? total : 0;
+    const safeSpeed = Number.isFinite(speedBps) && speedBps > 0 ? speedBps : 0;
+    const known = safeTotal > 0;
+    const ratio = known ? Math.min(1, Math.max(0, safeDownloaded / safeTotal)) : 0;
     const pct = known ? Math.min(100, Math.floor(ratio * 100)) : 0;
     const roundedPct = known ? Math.min(100, Math.max(0, Math.round(ratio * 100))) : 0;
-    const eta = known && speedBps > 0 ? Math.ceil(Math.max(0, total - downloaded) / speedBps) : 0;
-    const speedLabel = speedBps > 0 ? formatSpeed(speedBps) : '';
+    const eta = known && safeSpeed > 0 ? Math.ceil(Math.max(0, safeTotal - safeDownloaded) / safeSpeed) : 0;
+    const speedLabel = safeSpeed > 0 ? formatSpeed(safeSpeed) : '';
     const etaLabel = eta > 0 ? formatEta(eta) : '';
 
     if (dom.progressBar) {
@@ -154,12 +157,12 @@ class ZeroGcTelemetryStore {
     }
     if (dom.bytesText) {
       const nextBytesText = known
-        ? `${formatBytes(downloaded)} / ${formatBytes(total)}`
-        : formatBytes(downloaded);
+        ? `${formatBytes(safeDownloaded)} / ${formatBytes(safeTotal)}`
+        : formatBytes(safeDownloaded);
       if (dom.bytesText.textContent !== nextBytesText) dom.bytesText.textContent = nextBytesText;
     }
     if (dom.speedText) {
-      const nextSpeedText = speedLabel || (known && downloaded > 0 ? `${pct}%` : '—');
+      const nextSpeedText = speedLabel || (known && safeDownloaded > 0 ? `${pct}%` : '—');
       if (dom.speedText.textContent !== nextSpeedText) dom.speedText.textContent = nextSpeedText;
     }
     if (dom.etaText && dom.etaText.textContent !== etaLabel) {

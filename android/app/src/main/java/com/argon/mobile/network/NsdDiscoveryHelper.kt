@@ -29,6 +29,7 @@ class NsdDiscoveryHelper(
     private var discoveryListener: NsdManager.DiscoveryListener? = null
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val resolveQueue = Channel<NsdServiceInfo>(Channel.UNLIMITED)
+    @Volatile
     private var active = false
 
     init {
@@ -150,7 +151,7 @@ class NsdDiscoveryHelper(
                             serviceInfo.host?.hostAddress
                         }
                         val port = serviceInfo.port
-                        if (host != null && port > 0) {
+                        if (active && host != null && port > 0) {
                             onPeerDiscovered("$host:$port")
                         }
                     } finally {

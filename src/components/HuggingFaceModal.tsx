@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Cpu, Download, Loader2, X } from 'lucide-react';
 import { downloadManager } from '../core/downloadManager';
 import { formatBytes } from '../core/segmentation';
@@ -27,6 +27,15 @@ export function HuggingFaceModal({ open, lang, onClose, onQueueFiles }: Props) {
     if (selectedQuant === 'ALL') return repo.files;
     return repo.files.filter((f) => f.isConfig || f.quant === selectedQuant);
   }, [repo, selectedQuant]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
 
   if (!open) return null;
 

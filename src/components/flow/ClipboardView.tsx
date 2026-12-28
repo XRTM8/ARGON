@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   Send,
   Clipboard,
@@ -29,6 +29,11 @@ export function ClipboardView({
   const [text, setText] = useState('');
   const [clean, setClean] = useState<string | null>(null);
   const [copied, setCopied] = useState('');
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => () => {
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+  }, []);
 
   const peer = snapshot?.peers.find((p) => p.id === selectedPeerId);
   const size = new TextEncoder().encode(text).length;
@@ -178,7 +183,9 @@ export function ClipboardView({
 
       {snapshot?.clipboard.length ? (
         <div className="received-clips">
-          {snapshot.clipboard.map((item) => (
+          {snapshot.clipboard.map((item) => {
+            const itemUrl = extractUrl(item.text);
+            return (
             <article className="received-clip glass-panel" key={item.id}>
               <div className="section-title">
                 <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -197,21 +204,30 @@ export function ClipboardView({
               <div className="clip-actions">
                 <button
                   className="action-button"
-                  onClick={() => runFlow(client.execute('flow_copy_received', { itemId: item.id }).then(() => setCopied(item.id)))}
+                  onClick={() =>
+                    runFlow(
+                      client.execute('flow_copy_received', { itemId: item.id }).then(() => {
+                        setCopied(item.id);
+                        if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+                        copyTimerRef.current = setTimeout(() => setCopied(''), 1600);
+                      })
+                    )
+                  }
                 >
                   {copied === item.id ? <ClipboardCheck size={14} className="status-ok" /> : <Copy size={14} />}
                   <span>{copied === item.id ? (ar ? 'تم النسخ' : 'Copied') : ar ? 'نسخ للحافظة' : 'Copy'}</span>
                 </button>
 
-                {extractUrl(item.text) && (
-                  <button className="action-button primary" onClick={() => onDownload(extractUrl(item.text)!)}>
+                {itemUrl && (
+                  <button className="action-button primary" onClick={() => onDownload(itemUrl)}>
                     <ArrowDownToLine size={14} />
                     <span>{ar ? 'تنزيل الرابط' : 'Download Link'}</span>
                   </button>
                 )}
               </div>
             </article>
-          ))}
+            );
+          })}
         </div>
       ) : (
         <div className="quiet-empty glass-panel">

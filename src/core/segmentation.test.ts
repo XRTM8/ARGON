@@ -135,4 +135,13 @@ describe('segmentation utility', () => {
     expect(recommendSegmentCount(100 * 1024 * 1024, 4)).toBe(4);
     expect(recommendSegmentCount(500 * 1024 * 1024, 32)).toBe(32);
   });
+
+  it('rejects malformed Content-Range bounds and survives bad percent-encoding in filenames', () => {
+    expect(parseContentRange('bytes 100-50/200')).toBeNull();
+    expect(parseContentRange('bytes 0-200/200')).toBeNull();
+    expect(
+      extractFilename('https://example.com/100%_raw.zip', 'attachment; filename="bad%E0%A4%A.zip"')
+    ).toBe('bad%E0%A4%A.zip');
+    expect(extractFilename('https://example.com/100%_raw.zip')).toBe('100%_raw.zip');
+  });
 });

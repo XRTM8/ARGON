@@ -685,6 +685,8 @@ pub async fn download_segment(
                         break Err("Unexpected partial offset for full download".into());
                     }
                     known_total = total;
+                } else {
+                    break Err("Invalid Content-Range for partial full download".into());
                 }
             } else if let Some(length) = response.content_length() {
                 if spec.expected_total.is_some_and(|n| n != length) {
@@ -732,7 +734,7 @@ pub async fn download_segment(
                                 break;
                             }
                         };
-                        let max_allowed = (guard.limit_end + 1).saturating_sub(current_offset);
+                        let max_allowed = guard.limit_end.saturating_add(1).saturating_sub(current_offset);
                         if (bytes.len() as u64) > max_allowed {
                             if guard.limit_end == initial_end {
                                 (0usize, true, true)

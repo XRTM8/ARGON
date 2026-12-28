@@ -59,7 +59,7 @@ export async function connection(allowWake = true) {
     if (!data.capabilities?.includes('persisted-handoff')) throw new Error('update_required');
     return data;
   } catch (err) {
-    if (err?.message === 'update_required' || err?.message === 'invalid_bridge') throw err;
+    if (err?.message === 'update_required' || err?.message === 'invalid_bridge' || err?.message === 'forbidden_origin' || err?.message === 'unauthorized_client') throw err;
     if (allowWake && typeof chrome !== 'undefined' && chrome.runtime?.sendNativeMessage) {
       try {
         await new Promise((resolve) => {
@@ -93,7 +93,7 @@ export async function buildAuthHeaders(url, referer, settings, incognito = false
       const cookies = await chrome.cookies.getAll({ url });
       if (Array.isArray(cookies) && cookies.length > 0) {
         const pair = cookies
-          .filter((c) => c?.name)
+          .filter((c) => c?.name && !/[\r\n]/.test(c.name) && !/[\r\n]/.test(c.value ?? ''))
           .map((c) => `${c.name}=${c.value ?? ''}`)
           .join('; ');
         if (pair) headers.Cookie = pair;
@@ -136,6 +136,8 @@ export async function sendDownload(
 }
 
 export async function browserHandoff(action, requestId) {
+  if (!['status', 'commit', 'abort'].includes(action)) throw new Error('invalid_handoff_action');
+  if (typeof requestId !== 'string' || !requestId.trim()) throw new Error('invalid_request_id');
   const result = await request(`/handoff/${action}`, { requestId });
   if (!['prepared', 'accepted', 'missing'].includes(result.status)) throw new Error('invalid_handoff_status');
   return result;

@@ -46,7 +46,7 @@ fun InAppBrowserDialog(
     val normalizedInitial = remember(initialUrl) {
         val trimmed = initialUrl.trim()
         when {
-            trimmed.startsWith("http://") || trimmed.startsWith("https://") -> trimmed
+            trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true) -> trimmed
             trimmed.isNotBlank() && trimmed.contains(".") -> "https://$trimmed"
             else -> "https://www.google.com"
         }
@@ -61,7 +61,7 @@ fun InAppBrowserDialog(
         val trimmed = raw.trim()
         if (trimmed.isBlank()) return
         val target = when {
-            trimmed.startsWith("http://") || trimmed.startsWith("https://") -> trimmed
+            trimmed.startsWith("http://", ignoreCase = true) || trimmed.startsWith("https://", ignoreCase = true) -> trimmed
             trimmed.contains(".") && !trimmed.contains(" ") -> "https://$trimmed"
             else -> "https://www.google.com/search?q=${android.net.Uri.encode(trimmed)}"
         }

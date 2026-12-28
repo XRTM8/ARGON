@@ -1,5 +1,6 @@
 (() => {
-  if (window.top !== window) return;
+  if (window.top !== window || window.__argonVideoButtonReady) return;
+  window.__argonVideoButtonReady = true;
   const host = document.createElement('span');
   host.style.cssText = 'all:initial;position:fixed;z-index:2147483646;display:none;pointer-events:none;';
   const shadow = host.attachShadow({ mode: 'closed' });
@@ -60,7 +61,7 @@
     if (active) show(active);
   };
   window.addEventListener('popstate', () => setTimeout(checkPlaying, 400));
-  if (/youtube\.com$/i.test(location.hostname)) {
+  if (/(^|\.)youtube\.com$/i.test(location.hostname)) {
     window.addEventListener('yt-navigate-finish', () => setTimeout(checkPlaying, 400));
   }
   for (const event of ['scroll', 'resize']) window.addEventListener(event, () => { if (!frame) frame = requestAnimationFrame(() => { frame = null; position(); }); }, { passive: true, capture: true });
@@ -75,11 +76,12 @@
       kindBadge.hidden = true;
       labelSpan.textContent = result?.ok ? (language === 'ar' ? '✓ أُضيف إلى ARGON' : '✓ Added to ARGON')
         : result?.error === 'media_tools_required' ? (language === 'ar' ? 'ثبّت FFmpeg من الإعدادات' : 'Install FFmpeg in Settings')
+        : result?.error === 'unauthorized_client' ? (language === 'ar' ? 'اربط الإضافة أولاً' : 'Pair extension first')
         : (language === 'ar' ? 'شغّل ARGON أولاً' : 'Open ARGON first');
     } catch { button.className = 'is-err'; kindBadge.hidden = true; labelSpan.textContent = language === 'ar' ? 'أعد تحميل الصفحة' : 'Reload this page'; }
     finally { setTimeout(() => { button.disabled = false; button.className = ''; host.style.display = 'none'; }, 2500); }
   });
-  chrome.runtime.onMessage.addListener(request => { if (request.type === 'ARGON_MEDIA_CHANGED' && video) { clearTimeout(refreshTimer); refreshTimer = setTimeout(() => void refresh(), 250); } });
+  chrome.runtime.onMessage.addListener((request, sender) => { if (sender.id === chrome.runtime.id && request?.type === 'ARGON_MEDIA_CHANGED' && video) { clearTimeout(refreshTimer); refreshTimer = setTimeout(() => void refresh(), 250); } });
   chrome.storage.onChanged.addListener((changes, area) => { if (area === 'local' && (changes.showVideoButton || changes.excludedHosts)) void refresh(); });
   const playing = [...document.querySelectorAll('video')].find(element => !element.paused);
   if (playing) show(playing);

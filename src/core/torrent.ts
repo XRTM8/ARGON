@@ -92,7 +92,12 @@ export function parseMagnetUri(uri: string): TorrentMetadata | null {
     // Trackers (tr)
     const trackers: string[] = [];
     for (const tr of params.getAll('tr')) {
-      const cleanTr = decodeURIComponent(tr).trim();
+      let cleanTr = tr.trim();
+      try {
+        cleanTr = decodeURIComponent(cleanTr).trim();
+      } catch {
+        // Keep raw tracker URL if percent-encoding is malformed
+      }
       if (cleanTr && !trackers.includes(cleanTr)) {
         trackers.push(cleanTr);
       }
@@ -100,7 +105,8 @@ export function parseMagnetUri(uri: string): TorrentMetadata | null {
 
     // Exact Length (xl)
     const xl = params.get('xl');
-    const totalLength = xl ? parseInt(xl, 10) : 0;
+    const parsedLength = xl ? parseInt(xl, 10) : 0;
+    const totalLength = Number.isFinite(parsedLength) && parsedLength > 0 ? parsedLength : 0;
 
     return {
       infoHash,

@@ -147,7 +147,7 @@ export function CommandPalette({
         run: onToggleLang
       }
     ],
-    [ar, theme, onNavigate, onFocusIntake, onPauseAll, onResumeAll, onSetSpeedLimit, onToggleTheme, onToggleLang]
+    [ar, theme, onNavigate, onFocusIntake, onPauseAll, onResumeAll, onSetSpeedLimit, onToggleTheme, onToggleLang, onEnterMiniMode]
   );
 
   const filtered = items.filter((item) =>
@@ -155,12 +155,22 @@ export function CommandPalette({
   );
 
   useEffect(() => {
-    if (open) {
-      setQuery('');
-      setActiveIndex(0);
-      setTimeout(() => inputRef.current?.focus(), 20);
-    }
-  }, [open]);
+    if (!open) return;
+    setQuery('');
+    setActiveIndex(0);
+    const timer = setTimeout(() => inputRef.current?.focus(), 20);
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, onClose]);
 
   if (!open) return null;
 

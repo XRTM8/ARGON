@@ -76,10 +76,12 @@ pub fn sanitize_filename(raw: &str) -> String {
     let mut sanitized: String = clean_name
         .chars()
         .map(|c| {
-            if matches!(
-                c,
-                '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|' | '\0'..='\x1f'
-            ) {
+            if c.is_control()
+                || matches!(
+                    c,
+                    '/' | '\\' | ':' | '*' | '?' | '"' | '<' | '>' | '|'
+                )
+            {
                 '_'
             } else {
                 c
@@ -98,6 +100,7 @@ pub fn sanitize_filename(raw: &str) -> String {
         .split('.')
         .next()
         .unwrap_or("")
+        .trim()
         .to_ascii_uppercase();
     let is_reserved = matches!(
         stem.as_str(),
@@ -585,6 +588,8 @@ mod tests {
     fn sanitizes_and_deduplicates_filenames_with_compound_extensions() {
         assert_eq!(sanitize_filename("../../etc/passwd"), "passwd");
         assert_eq!(sanitize_filename("CON.txt"), "_CON.txt");
+        assert_eq!(sanitize_filename("CON   .txt"), "_CON   .txt");
+        assert_eq!(sanitize_filename("file\x7fname.bin"), "file_name.bin");
         let existing = vec!["backup.tar.gz".to_owned(), "backup (1).tar.gz".to_owned()];
         assert_eq!(
             deduplicate_filename("backup.tar.gz", &existing),

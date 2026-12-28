@@ -17,17 +17,32 @@ export function CookieModal({ open, lang, onClose }: Props) {
 
   useEffect(() => {
     if (!open) return;
+    let cancelled = false;
     setLoading(true);
     setStatus(null);
     void downloadManager
       .loadCookiesText()
-      .then((existing) => setCookieText(existing))
-      .catch((err) => {
-        setStatusOk(false);
-        setStatus(String(err));
+      .then((existing) => {
+        if (!cancelled) setCookieText(existing);
       })
-      .finally(() => setLoading(false));
-  }, [open]);
+      .catch((err) => {
+        if (!cancelled) {
+          setStatusOk(false);
+          setStatus(String(err));
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [open, onClose]);
 
   if (!open) return null;
 
