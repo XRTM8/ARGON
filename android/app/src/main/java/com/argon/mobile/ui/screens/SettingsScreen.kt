@@ -12,6 +12,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -41,13 +43,18 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.argon.mobile.EngineHolder
 import com.argon.mobile.EngineUiState
 import com.argon.mobile.ui.UiStrings
+import com.argon.mobile.ui.components.ArgonBidi
 import com.argon.mobile.ui.theme.*
 import java.util.Locale
 import kotlin.math.abs
 
 @SuppressLint("BatteryLife")
 @Composable
-fun SettingsScreen(state: EngineUiState, strings: UiStrings) {
+fun SettingsScreen(
+    state: EngineUiState,
+    strings: UiStrings,
+    listState: LazyListState = rememberLazyListState(),
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val pm = remember { context.getSystemService(Context.POWER_SERVICE) as PowerManager }
@@ -106,6 +113,7 @@ fun SettingsScreen(state: EngineUiState, strings: UiStrings) {
     }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 4.dp, bottom = 108.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
@@ -247,7 +255,7 @@ fun SettingsScreen(state: EngineUiState, strings: UiStrings) {
                     Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
                         Text(strings.storageFolderTitle, style = MaterialTheme.typography.titleSmall, color = ArgonTextPrimary)
                         Text(
-                            text = state.customFolderUri?.lastPathSegment ?: strings.defaultDownloadsFolder,
+                            text = ArgonBidi.prettifySafTreeLabel(state.customFolderUri) ?: strings.defaultDownloadsFolder,
                             style = MaterialTheme.typography.bodySmall,
                             color = ArgonTextSecondary,
                             maxLines = 1,

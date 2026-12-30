@@ -4,12 +4,16 @@ import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -28,11 +32,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -48,6 +51,8 @@ import com.argon.mobile.EngineHolder
 import com.argon.mobile.MediaProbeResult
 import com.argon.mobile.ui.UiStrings
 import com.argon.mobile.ui.components.InAppBrowserDialog
+import com.argon.mobile.ui.components.SlidingCapsuleTabs
+import com.argon.mobile.ui.components.performCrispTick
 import com.argon.mobile.ui.theme.*
 import kotlinx.coroutines.delay
 
@@ -63,12 +68,13 @@ fun DownloadsScreen(
     probingMedia: Boolean,
     mediaProbe: MediaProbeResult?,
     mediaProbeError: String?,
+    listState: LazyListState = rememberLazyListState(),
     onUrlChange: (String) -> Unit,
     onStartDownload: (String, String?) -> Unit,
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
-    val haptics = LocalHapticFeedback.current
+    val view = LocalView.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var searchQuery by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(DownloadFilter.ALL) }
@@ -198,6 +204,7 @@ fun DownloadsScreen(
     }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 4.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -226,7 +233,8 @@ fun DownloadsScreen(
                                 overflow = TextOverflow.Ellipsis
                             )
                         },
-                        singleLine = true,
+                        singleLine = false,
+                        maxLines = 4,
                         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                         keyboardActions = KeyboardActions(onGo = { triggerSubmit() }),
                         textStyle = LocalTextStyle.current.merge(TextStyle(textDirection = TextDirection.Ltr)),
@@ -262,7 +270,7 @@ fun DownloadsScreen(
                                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                 val clip = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()?.trim()
                                 if (!clip.isNullOrBlank()) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    view.performCrispTick()
                                     onUrlChange(clip)
                                 }
                             },
@@ -292,7 +300,7 @@ fun DownloadsScreen(
                                     .fillMaxWidth()
                                     .clip(RoundedCornerShape(12.dp))
                                     .clickable {
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                        view.performCrispTick()
                                         onUrlChange(clipPreview)
                                         clipboardCandidate = null
                                     }
@@ -417,58 +425,52 @@ fun DownloadsScreen(
         if (items.isNotEmpty()) {
             item(key = "filter_bar", contentType = "filter_bar") {
                 val (activeCount, completedCount, errorCount) = statusCounts
+                val visibleFilters = remember(errorCount) {
+                    DownloadFilter.entries.filter { it != DownloadFilter.ERROR || errorCount > 0 }
+                }
+                val filterLabels = remember(visibleFilters, items.size, activeCount, completedCount, errorCount, strings) {
+                    visibleFilters.map { entry ->
+                        when (entry) {
+                            DownloadFilter.ALL -> "${strings.filterAll} (${items.size})"
+                            DownloadFilter.ACTIVE -> if (activeCount > 0) "${strings.filterActive} ($activeCount)" else strings.filterActive
+                            DownloadFilter.COMPLETED -> if (completedCount > 0) "${strings.filterCompleted} ($completedCount)" else strings.filterCompleted
+                            DownloadFilter.ERROR -> "${strings.statusError} ($errorCount)"
+                        }
+                    }
+                }
+                val currentFilterIndex = visibleFilters.indexOf(filter).coerceAtLeast(0)
+                val activeFilterColor = when (visibleFilters.getOrNull(currentFilterIndex)) {
+                    DownloadFilter.ACTIVE -> ArgonTelemetry
+                    DownloadFilter.COMPLETED -> ArgonSuccess
+                    DownloadFilter.ERROR -> ArgonError
+                    else -> ArgonAccent
+                }
+
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    SlidingCapsuleTabs(
+                        labels = filterLabels,
+                        selectedIndex = currentFilterIndex,
+                        onSelectIndex = { idx ->
+                            visibleFilters.getOrNull(idx)?.let { filter = it }
+                        },
+                        indicatorColor = activeFilterColor.copy(alpha = 0.14f),
+                        indicatorBorderColor = activeFilterColor.copy(alpha = 0.30f),
+                        selectedTextColor = activeFilterColor,
                         modifier = Modifier
                             .weight(1f)
                             .padding(end = 6.dp)
-                            .horizontalScroll(rememberScrollState())
-                    ) {
-                        DownloadFilter.entries.forEach { entry ->
-                            if (entry == DownloadFilter.ERROR && errorCount == 0) return@forEach
-                            val label = when (entry) {
-                                DownloadFilter.ALL -> "${strings.filterAll} (${items.size})"
-                                DownloadFilter.ACTIVE -> if (activeCount > 0) "${strings.filterActive} ($activeCount)" else strings.filterActive
-                                DownloadFilter.COMPLETED -> if (completedCount > 0) "${strings.filterCompleted} ($completedCount)" else strings.filterCompleted
-                                DownloadFilter.ERROR -> "${strings.statusError} ($errorCount)"
-                            }
-                            val selected = filter == entry
-                            Surface(
-                                color = if (selected) ArgonAccentSoft else ArgonSurface,
-                                shape = RoundedCornerShape(14.dp),
-                                border = BorderStroke(
-                                    1.dp,
-                                    if (selected) ArgonAccent.copy(alpha = 0.35f) else ArgonBorder
-                                ),
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .clickable {
-                                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                        filter = entry
-                                    }
-                            ) {
-                                Text(
-                                    text = label,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = if (selected) ArgonAccent else ArgonTextSecondary,
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp)
-                                )
-                            }
-                        }
-                    }
+                    )
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         val hasDownloading = items.any { it.status.equals("downloading", ignoreCase = true) }
                         if (hasDownloading && !selectionMode) {
                             IconButton(
                                 onClick = {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    view.performCrispTick()
                                     EngineHolder.pauseAllDownloads()
                                 },
                                 modifier = Modifier.size(36.dp)
@@ -608,21 +610,61 @@ fun DownloadsScreen(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 56.dp, horizontal = 28.dp),
+                            .padding(vertical = 48.dp, horizontal = 24.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(
-                            Icons.Default.Download,
-                            contentDescription = null,
-                            tint = ArgonTextMuted,
-                            modifier = Modifier.size(28.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(56.dp)
+                                .clip(CircleShape)
+                                .background(ArgonAccentSoft),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.Download,
+                                contentDescription = null,
+                                tint = ArgonAccent,
+                                modifier = Modifier.size(26.dp)
+                            )
+                        }
                         Text(
                             text = strings.noDownloads,
                             style = MaterialTheme.typography.titleSmall,
-                            color = ArgonTextSecondary
+                            color = ArgonTextPrimary
                         )
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Button(
+                                onClick = {
+                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                    val clip = cm.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.text?.toString()?.trim()
+                                    if (!clip.isNullOrBlank()) {
+                                        view.performCrispTick()
+                                        onUrlChange(clip)
+                                    } else {
+                                        EngineHolder.showInfo(strings.urlPlaceholder)
+                                    }
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = ArgonAccent,
+                                    contentColor = ArgonOnAccent
+                                ),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(Icons.Default.ContentPaste, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text(strings.paste, fontWeight = FontWeight.SemiBold)
+                            }
+                            OutlinedButton(
+                                onClick = { showInAppBrowser = true },
+                                border = BorderStroke(1.dp, ArgonBorderStrong),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Icon(Icons.Default.Public, null, modifier = Modifier.size(16.dp), tint = ArgonPrimary)
+                                Spacer(Modifier.width(6.dp))
+                                Text(strings.inAppBrowserTitle, color = ArgonPrimary)
+                            }
+                        }
                     }
                 } else {
                     Column(
@@ -632,12 +674,20 @@ fun DownloadsScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Icon(
-                            Icons.Default.Search,
-                            contentDescription = null,
-                            tint = ArgonTextMuted,
-                            modifier = Modifier.size(28.dp)
-                        )
+                        Box(
+                            modifier = Modifier
+                                .size(52.dp)
+                                .clip(CircleShape)
+                                .background(ArgonSurfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.Search,
+                                contentDescription = null,
+                                tint = ArgonTextMuted,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
                         Text(
                             text = strings.noMatches,
                             style = MaterialTheme.typography.titleSmall,
@@ -654,6 +704,7 @@ fun DownloadsScreen(
                     strings = strings,
                     selectionMode = selectionMode,
                     selected = isSelected,
+                    modifier = Modifier.animateItem(),
                     onToggleSelect = {
                         selectedIds = if (isSelected) selectedIds - item.id else selectedIds + item.id
                     },
@@ -784,12 +835,12 @@ fun DownloadsScreen(
             selectedTab = mediaTab,
             selectedFormatId = selectedFormatId,
             onSelectTab = { tab ->
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                view.performCrispTick()
                 mediaTab = tab
                 selectedFormatId = null
             },
             onSelectFormat = { fmtId ->
-                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                view.performCrispTick()
                 selectedFormatId = fmtId
             },
             onDismiss = { showMediaSheet = false },

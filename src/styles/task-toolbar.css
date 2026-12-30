@@ -129,32 +129,7 @@
   color: var(--argon-rose) !important;
 }
 .text-danger:hover {
-  background: rgba(244, 63, 94, 0.12) !important;
-}
-.download-tabs { display: flex; gap: 20px; }
-.download-tabs button {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  color: var(--argon-muted);
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-  padding: 0 0 11px;
-  font-size: 13px;
-  font-weight: 500;
-}
-.download-tabs button[aria-pressed=true] {
-  color: var(--argon-accent);
-  border-bottom-color: var(--argon-accent);
-  font-weight: 600;
-}
-.download-tabs button > span + span {
-  color: var(--argon-muted);
-  padding: 1px 6px;
-  background: var(--argon-surface);
-  border-radius: 9999px;
-  font-size: 10.5px;
-  font-variant-numeric: tabular-nums;
+  background: var(--argon-danger-bg) !important;
 }
 
 .list-tools {
@@ -163,34 +138,64 @@
   padding: 12px 0;
 }
 .quick-status-pills {
-  display: flex;
+  position: relative;
+  display: inline-flex;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 6px;
+  flex-wrap: nowrap;
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 9999px;
+  border: 1px solid var(--argon-border);
+  background: var(--argon-surface-recessed);
+}
+.quick-status-pills::-webkit-scrollbar { display: none; }
+.quick-status-pills.has-indicator {
+  isolation: isolate;
+}
+.sliding-pill-indicator {
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  border-radius: 9999px;
+  background: var(--argon-panel);
+  border: 1px solid var(--argon-border-hover);
+  box-shadow: var(--argon-control-shadow);
+  pointer-events: none;
+  z-index: 0;
+  will-change: transform, width;
+  transition: transform 0.22s cubic-bezier(0.16, 1, 0.3, 1), width 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .quick-status-pill {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 5px 11px;
+  padding: 4px 11px;
   border-radius: 9999px;
-  border: 1px solid var(--argon-border);
-  background: var(--argon-panel);
+  border: 1px solid transparent;
+  background: transparent;
   color: var(--argon-muted);
   font-size: 11.5px;
   font-weight: 500;
-  transition: all .14s ease;
+  white-space: nowrap;
+  transition: color .14s ease, background-color .14s ease, border-color .14s ease;
 }
 .quick-status-pill:hover {
   color: var(--argon-bright);
-  border-color: var(--argon-border-hover);
-  background: var(--argon-surface);
 }
 .quick-status-pill.is-active {
   color: var(--argon-bright);
-  background: var(--argon-surface-hover);
-  border-color: var(--argon-border-hover);
   font-weight: 600;
+}
+.quick-status-pills:not(.has-indicator) .quick-status-pill.is-active {
+  background: var(--argon-panel);
+  border-color: var(--argon-border-hover);
+  box-shadow: var(--argon-control-shadow);
 }
 .quick-status-pill b {
   font-size: 10px;
@@ -204,6 +209,9 @@
 .quick-status-pill.is-active b {
   background: var(--argon-accent-soft);
   color: var(--argon-accent-hover);
+}
+:root[data-theme="light"] .quick-status-pill.is-active b {
+  color: var(--argon-accent);
 }
 .list-search-row {
   display: flex;
@@ -301,10 +309,10 @@ input[type=checkbox] {
   background: var(--argon-surface);
 }
 .download-row.is-selected {
-  background: rgba(92, 157, 255, 0.14);
+  background: var(--argon-row-selected-bg);
 }
 .download-row.is-inspected {
-  background: rgba(92, 157, 255, 0.08);
+  background: var(--argon-row-inspected-bg);
   box-shadow: inset 3px 0 0 var(--argon-accent);
 }
 :dir(rtl) .download-row.is-inspected {
@@ -318,6 +326,25 @@ input[type=checkbox] {
   gap: 12px;
   padding: 11px 14px;
   align-items: center;
+}
+.download-table.is-compact .download-row-main {
+  padding: 7px 12px;
+  gap: 10px;
+}
+.download-table.is-compact .file-tile {
+  width: 32px;
+  height: 32px;
+  font-size: 8.5px;
+}
+.download-table.is-compact .download-identity h3 {
+  font-size: 12.5px;
+}
+.download-table.is-compact .download-source {
+  margin-top: 1px;
+  font-size: 10.5px;
+}
+.download-table.is-compact .download-row {
+  contain-intrinsic-size: auto 50px;
 }
 .download-table.is-select-mode .download-row-main {
   grid-template-columns: 16px 40px minmax(0, 1fr) 170px 120px 88px;

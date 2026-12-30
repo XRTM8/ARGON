@@ -5,12 +5,20 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -24,6 +32,9 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -34,14 +45,21 @@ import com.argon.mobile.ui.UiStrings
 import com.argon.mobile.ui.screens.DownloadsScreen
 import com.argon.mobile.ui.screens.FlowScreen
 import com.argon.mobile.ui.screens.SettingsScreen
+import com.argon.mobile.ui.screens.formatBytes
 import com.argon.mobile.ui.stringsFor
 import com.argon.mobile.ui.theme.*
+import kotlinx.coroutines.launch
 
 @Composable
 fun ArgonAppShell(state: EngineUiState, shortcutEvent: Pair<Long, String>? = null) {
     val strings = remember(state.lang) { stringsFor(state.lang) }
     var currentTab by remember { mutableStateOf(ArgonTab.DOWNLOADS) }
     var urlInput by remember { mutableStateOf("") }
+    val coroutineScope = rememberCoroutineScope()
+
+    val downloadsListState = rememberLazyListState()
+    val flowListState = rememberLazyListState()
+    val settingsListState = rememberLazyListState()
 
     LaunchedEffect(shortcutEvent) {
         when (shortcutEvent?.second) {
@@ -93,7 +111,11 @@ fun ArgonAppShell(state: EngineUiState, shortcutEvent: Pair<Long, String>? = nul
         color = ArgonBackground,
         modifier = Modifier.fillMaxSize()
     ) {
-        Box(modifier = Modifier.fillMaxSize()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .imePadding()
+        ) {
             Column(
                 modifier = Modifier
                     .fillMaxSize()
@@ -110,21 +132,21 @@ fun ArgonAppShell(state: EngineUiState, shortcutEvent: Pair<Long, String>? = nul
                     strings = strings
                 )
 
-                state.error?.let { err ->
-                    StatusBanner(
-                        text = err,
-                        isError = true,
-                        dismissLabel = strings.dismiss,
-                        onDismiss = { EngineHolder.clearMessages() }
-                    )
-                }
-                state.infoMessage?.let { info ->
-                    StatusBanner(
-                        text = info,
-                        isError = false,
-                        dismissLabel = strings.dismiss,
-                        onDismiss = { EngineHolder.clearMessages() }
-                    )
+                val bannerText = state.error ?: state.infoMessage
+                val bannerIsError = state.error != null
+                AnimatedVisibility(
+                    visible = bannerText != null,
+                    enter = fadeIn(tween(180)) + expandVertically(),
+                    exit = fadeOut(tween(150)) + shrinkVertically()
+                ) {
+                    if (bannerText != null) {
+                        StatusBanner(
+                            text = bannerText,
+                            isError = bannerIsError,
+                            dismissLabel = strings.dismiss,
+                            onDismiss = { EngineHolder.clearMessages() }
+                        )
+                    }
                 }
 
                 Crossfade(
@@ -141,6 +163,7 @@ fun ArgonAppShell(state: EngineUiState, shortcutEvent: Pair<Long, String>? = nul
                             probingMedia = state.probingMedia,
                             mediaProbe = state.mediaProbe,
                             mediaProbeError = state.mediaProbeError,
+                            listState = downloadsListState,
                             onUrlChange = { next ->
                                 urlInput = next
                                 if (next.isBlank()) {
@@ -152,8 +175,16 @@ fun ArgonAppShell(state: EngineUiState, shortcutEvent: Pair<Long, String>? = nul
                                 urlInput = ""
                             }
                         )
-                        ArgonTab.FLOW -> FlowScreen(state = state, strings = strings)
-                        ArgonTab.SETTINGS -> SettingsScreen(state = state, strings = strings)
+                        ArgonTab.FLOW -> FlowScreen(
+                            state = state,
+                            strings = strings,
+                            listState = flowListState
+                        )
+                        ArgonTab.SETTINGS -> SettingsScreen(
+                            state = state,
+                            strings = strings,
+                            listState = settingsListState
+                        )
                     }
                 }
             }
@@ -163,7 +194,19 @@ fun ArgonAppShell(state: EngineUiState, shortcutEvent: Pair<Long, String>? = nul
                 strings = strings,
                 flowBadgeCount = state.flowPairings.size + state.flowIncoming.size,
                 settingsUpdateBadge = state.availableUpdate != null,
-                onSelectTab = { currentTab = it }
+                onSelectTab = { currentTab = it },
+                onReselectTab = { tab ->
+                    val target = when (tab) {
+                        ArgonTab.DOWNLOADS -> downloadsListState
+                        ArgonTab.FLOW -> flowListState
+                        ArgonTab.SETTINGS -> settingsListState
+                    }
+                    coroutineScope.launch {
+                        if (target.firstVisibleItemIndex > 0 || target.firstVisibleItemScrollOffset > 0) {
+                            target.animateScrollToItem(0)
+                        }
+                    }
+                }
             )
         }
     }
@@ -181,7 +224,7 @@ private fun CompactHeader(
     val statusText = when {
         !initialized -> strings.startingEngine
         totalSpeedBps > 0 -> {
-            val rate = com.argon.mobile.ui.screens.formatBytes(totalSpeedBps.toLong()) + "/s"
+            val rate = ArgonBidi.isolateLtr("${formatBytes(totalSpeedBps.toLong())}/s")
             "$activeDownloads • $rate"
         }
         else -> "$activeDownloads ${strings.filterActive}"
@@ -225,7 +268,11 @@ private fun CompactHeader(
             )
         }
 
-        if (showStatus) {
+        AnimatedVisibility(
+            visible = showStatus,
+            enter = fadeIn(tween(180)) + scaleIn(initialScale = 0.92f),
+            exit = fadeOut(tween(150)) + scaleOut(targetScale = 0.92f)
+        ) {
             Surface(
                 color = if (activeDownloads > 0) ArgonTelemetry.copy(alpha = 0.12f) else ArgonSurfaceVariant,
                 shape = RoundedCornerShape(20.dp),
@@ -246,6 +293,7 @@ private fun CompactHeader(
                             .background(dotColor)
                     )
                     if (activeDownloads > 0 && speedHistory.size >= 2) {
+                        val telemetryColor = ArgonTelemetry
                         Canvas(modifier = Modifier.size(width = 32.dp, height = 12.dp)) {
                             val maxVal = (speedHistory.maxOrNull() ?: 1f).coerceAtLeast(1f)
                             val stepX = size.width / (speedHistory.size - 1).coerceAtLeast(1)
@@ -257,7 +305,7 @@ private fun CompactHeader(
                             }
                             drawPath(
                                 path = path,
-                                color = ArgonTelemetry,
+                                color = telemetryColor,
                                 style = Stroke(width = 1.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
                             )
                         }
@@ -287,6 +335,7 @@ private fun StatusBanner(
         modifier = Modifier
             .fillMaxWidth()
             .padding(bottom = 8.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite }
     ) {
         Row(
             modifier = Modifier

@@ -78,10 +78,10 @@ function TransferRow({
           <span>
             {t.direction === 'send' ? (ar ? 'إلى' : 'To') : ar ? 'من' : 'From'} {t.peerName}
           </span>
-          <span dir="ltr">
+          <bdi dir="ltr">
             {formatBytes(t.bytes)} / {formatBytes(t.total)}
-          </span>
-          {t.speed > 0 && <span dir="ltr">{formatSpeed(t.speed)}</span>}
+          </bdi>
+          {t.speed > 0 && <bdi dir="ltr">{formatSpeed(t.speed)}</bdi>}
         </div>
 
         {active && t.kind === 'file' && (

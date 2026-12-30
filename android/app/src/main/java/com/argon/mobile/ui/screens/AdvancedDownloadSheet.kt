@@ -1,5 +1,8 @@
 package com.argon.mobile.ui.screens
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -55,13 +58,21 @@ internal fun AdvancedDownloadSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = ArgonSurface,
-        contentColor = ArgonTextPrimary
+        contentColor = ArgonTextPrimary,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = ArgonBorderStrong) }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp, vertical = 12.dp),
+                .animateContentSize(
+                    animationSpec = spring(
+                        dampingRatio = 0.85f,
+                        stiffness = Spring.StiffnessMediumLow
+                    )
+                )
+                .padding(horizontal = 18.dp, vertical = 8.dp)
+                .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(strings.advancedOptions, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)

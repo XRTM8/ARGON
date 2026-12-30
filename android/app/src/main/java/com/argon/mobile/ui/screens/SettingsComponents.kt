@@ -1,5 +1,8 @@
 package com.argon.mobile.ui.screens
 
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -17,6 +20,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.LayoutDirection
@@ -25,6 +29,7 @@ import com.argon.mobile.EngineHolder
 import com.argon.mobile.EngineUiState
 import com.argon.mobile.ui.AppLang
 import com.argon.mobile.ui.UiStrings
+import com.argon.mobile.ui.components.performCrispTick
 import com.argon.mobile.ui.theme.*
 
 
@@ -44,14 +49,20 @@ internal fun SettingsGroup(
         }
         Surface(
             color = Color.Transparent,
-            shape = RoundedCornerShape(16.dp),
+            shape = RoundedCornerShape(18.dp),
             border = ArgonObsidianBorder,
             modifier = Modifier.fillMaxWidth()
         ) {
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(ArgonObsidianCardBrush),
+                    .background(ArgonObsidianCardBrush)
+                    .animateContentSize(
+                        animationSpec = spring(
+                            dampingRatio = 0.85f,
+                            stiffness = Spring.StiffnessMediumLow
+                        )
+                    ),
                 content = content
             )
         }
@@ -63,6 +74,7 @@ internal fun LanguageSegmentedPill(
     currentLang: AppLang,
     onToggle: (AppLang) -> Unit
 ) {
+    val view = LocalView.current
     Surface(
         color = ArgonSurfaceVariant,
         shape = RoundedCornerShape(12.dp)
@@ -75,7 +87,10 @@ internal fun LanguageSegmentedPill(
                     shape = RoundedCornerShape(9.dp),
                     modifier = Modifier
                         .clip(RoundedCornerShape(9.dp))
-                        .clickable { onToggle(lang) }
+                        .clickable {
+                            view.performCrispTick()
+                            onToggle(lang)
+                        }
                 ) {
                     Text(
                         text = label,

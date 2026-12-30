@@ -11,7 +11,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
@@ -19,9 +22,11 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material.icons.filled.QrCodeScanner
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.WifiFind
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,6 +36,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
@@ -38,8 +44,12 @@ import androidx.compose.ui.unit.dp
 import com.argon.mobile.EngineHolder
 import com.argon.mobile.EngineUiState
 import com.argon.mobile.FlowPeerItem
+import com.argon.mobile.ui.AppLang
 import com.argon.mobile.ui.UiStrings
+import com.argon.mobile.ui.components.ArgonBidi
 import com.argon.mobile.ui.components.QrHelpers
+import com.argon.mobile.ui.components.SlidingCapsuleTabs
+import com.argon.mobile.ui.components.performCrispTick
 import com.argon.mobile.ui.theme.*
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
@@ -47,8 +57,14 @@ import com.journeyapps.barcodescanner.ScanOptions
 private enum class FlowSubTab { DEVICES, CLIPBOARD }
 
 @Composable
-fun FlowScreen(state: EngineUiState, strings: UiStrings) {
+fun FlowScreen(
+    state: EngineUiState,
+    strings: UiStrings,
+    listState: LazyListState = rememberLazyListState(),
+) {
     val context = LocalContext.current
+    val view = LocalView.current
+    val isAr = state.lang == AppLang.AR
     var subTab by remember { mutableStateOf(FlowSubTab.DEVICES) }
     var addressInput by remember { mutableStateOf("") }
     var targetPeerForText by remember { mutableStateOf<FlowPeerItem?>(null) }
@@ -75,6 +91,7 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
     }
 
     LazyColumn(
+        state = listState,
         modifier = Modifier.fillMaxSize(),
         contentPadding = PaddingValues(top = 4.dp, bottom = 104.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -133,29 +150,16 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
 
         if (state.flowEnabled || state.flowPairings.isNotEmpty() || state.flowIncoming.isNotEmpty()) {
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf(
-                        FlowSubTab.DEVICES to strings.flowDevicesSubtab,
-                        FlowSubTab.CLIPBOARD to "${strings.flowClipboardSubtab} (${state.flowClipboard.size})"
-                    ).forEach { (tab, label) ->
-                        val selected = subTab == tab
-                        Surface(
-                            color = if (selected) ArgonSurfaceElevated else ArgonSurface,
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(16.dp))
-                                .clickable { subTab = tab }
-                        ) {
-                            Text(
-                                text = label,
-                                style = MaterialTheme.typography.labelMedium,
-                                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                                color = if (selected) ArgonTextPrimary else ArgonTextSecondary,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 7.dp)
-                            )
-                        }
-                    }
-                }
+                val subTabItems = listOf(FlowSubTab.DEVICES, FlowSubTab.CLIPBOARD)
+                val subTabLabels = listOf(
+                    strings.flowDevicesSubtab,
+                    "${strings.flowClipboardSubtab} (${state.flowClipboard.size})"
+                )
+                SlidingCapsuleTabs(
+                    labels = subTabLabels,
+                    selectedIndex = subTabItems.indexOf(subTab).coerceAtLeast(0),
+                    onSelectIndex = { idx -> subTabItems.getOrNull(idx)?.let { subTab = it } }
+                )
             }
         }
 
@@ -192,15 +196,39 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Text(clip.peerName, style = MaterialTheme.typography.labelMedium, color = ArgonTextSecondary)
-                                TextButton(onClick = {
-                                    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                    cm.setPrimaryClip(ClipData.newPlainText("ARGON", clip.text))
-                                    EngineHolder.showInfo(strings.copied)
-                                }) {
-                                    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp), tint = ArgonPrimary)
-                                    Spacer(Modifier.width(4.dp))
-                                    Text(strings.copy, color = ArgonPrimary)
+                                val relTime = ArgonBidi.formatRelativeTime(clip.receivedAt, isAr)
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(clip.peerName, style = MaterialTheme.typography.labelMedium, color = ArgonTextSecondary)
+                                    if (relTime.isNotBlank()) {
+                                        Text("• $relTime", style = MaterialTheme.typography.labelSmall, color = ArgonTextMuted)
+                                    }
+                                }
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    val trimmedClip = clip.text.trim()
+                                    if (trimmedClip.startsWith("http://", true) || trimmedClip.startsWith("https://", true)) {
+                                        IconButton(
+                                            onClick = {
+                                                view.performCrispTick()
+                                                EngineHolder.addDownload(url = trimmedClip)
+                                            },
+                                            modifier = Modifier.size(34.dp)
+                                        ) {
+                                            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = strings.startDownload, modifier = Modifier.size(16.dp), tint = ArgonAccent)
+                                        }
+                                    }
+                                    TextButton(onClick = {
+                                        view.performCrispTick()
+                                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                        cm.setPrimaryClip(ClipData.newPlainText("ARGON", clip.text))
+                                        EngineHolder.showInfo(strings.copied)
+                                    }) {
+                                        Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp), tint = ArgonPrimary)
+                                        Spacer(Modifier.width(4.dp))
+                                        Text(strings.copy, color = ArgonPrimary)
+                                    }
                                 }
                             }
                             Text(clip.text, color = ArgonTextPrimary, style = MaterialTheme.typography.bodyMedium)
@@ -344,7 +372,9 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
             item {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -371,17 +401,18 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
                         Button(
                             enabled = addressInput.isNotBlank(),
                         onClick = {
+                            view.performCrispTick()
                             EngineHolder.connectFlowPeer(addressInput)
                             addressInput = ""
                         },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = ArgonAccent,
                             contentColor = ArgonOnAccent,
                             disabledContainerColor = ArgonSurfaceVariant,
                             disabledContentColor = ArgonTextMuted
                         ),
-                        modifier = Modifier.height(52.dp)
+                        modifier = Modifier.fillMaxHeight()
                     ) { Text(strings.connect) }
                 }
 
@@ -420,6 +451,53 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
         }
         }
 
+        if (state.flowEnabled && state.flowPeers.isEmpty()) {
+            item {
+                Surface(
+                    color = ArgonSurface,
+                    shape = RoundedCornerShape(18.dp),
+                    border = ArgonObsidianBorder,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 36.dp, horizontal = 24.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(50.dp)
+                                .clip(CircleShape)
+                                .background(ArgonTelemetry.copy(alpha = 0.12f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.WifiFind,
+                                contentDescription = null,
+                                tint = ArgonTelemetry,
+                                modifier = Modifier.size(24.dp)
+                            )
+                        }
+                        Text(
+                            text = if (isAr) "جاري البحث عن أجهزة قريبة على الشبكة..." else "Searching for nearby devices on LAN...",
+                            style = MaterialTheme.typography.titleSmall,
+                            color = ArgonTextPrimary
+                        )
+                        LinearProgressIndicator(
+                            color = ArgonTelemetry,
+                            trackColor = ArgonSurfaceVariant,
+                            modifier = Modifier
+                                .width(140.dp)
+                                .height(3.dp)
+                                .clip(RoundedCornerShape(2.dp))
+                        )
+                    }
+                }
+            }
+        }
+
         if (state.flowPeers.isNotEmpty()) {
             item {
                 Text(
@@ -448,13 +526,41 @@ fun FlowScreen(state: EngineUiState, strings: UiStrings) {
                         .background(ArgonObsidianCardBrush)
                         .padding(14.dp)
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(40.dp)
+                                .clip(CircleShape)
+                                .background(if (peer.online) ArgonTelemetry.copy(alpha = 0.14f) else ArgonSurfaceVariant),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Default.Devices,
+                                contentDescription = null,
+                                tint = if (peer.online) ArgonTelemetry else ArgonTextMuted,
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
                         Column(modifier = Modifier.weight(1f)) {
-                            Text(peer.name, style = MaterialTheme.typography.titleMedium, color = ArgonTextPrimary)
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .size(7.dp)
+                                        .clip(CircleShape)
+                                        .background(if (peer.online) ArgonSuccess else ArgonTextMuted)
+                                )
+                                Text(peer.name, style = MaterialTheme.typography.titleMedium, color = ArgonTextPrimary)
+                            }
                             Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
                                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                                     Text(
-                                        text = peer.address,
+                                        text = ArgonBidi.isolateLtr(peer.address),
                                         style = MaterialTheme.typography.bodySmall,
                                         color = if (peer.online) ArgonSuccess else ArgonTextSecondary
                                     )

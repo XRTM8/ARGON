@@ -16,8 +16,11 @@ import {
 } from 'lucide-react';
 import type { MainViewTab } from './Header';
 
+type CommandGroup = 'actions' | 'navigation' | 'preferences';
+
 interface CommandItem {
   id: string;
+  group: CommandGroup;
   label: string;
   hint?: string;
   icon: typeof Search;
@@ -57,11 +60,13 @@ export function CommandPalette({
   const [query, setQuery] = useState('');
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   const items: CommandItem[] = useMemo(
     () => [
       {
         id: 'new-download',
+        group: 'actions',
         label: ar ? 'إضافة رابط تنزيل جديد' : 'New download link',
         hint: 'Ctrl+N',
         icon: ArrowDownToLine,
@@ -69,62 +74,44 @@ export function CommandPalette({
       },
       {
         id: 'pause-all',
+        group: 'actions',
         label: ar ? 'إيقاف جميع التنزيلات مؤقتاً' : 'Pause all active downloads',
         icon: Pause,
         run: onPauseAll
       },
       {
         id: 'resume-all',
+        group: 'actions',
         label: ar ? 'استئناف جميع التنزيلات' : 'Resume all paused downloads',
         icon: Play,
         run: onResumeAll
       },
       {
         id: 'speed-unlimited',
+        group: 'actions',
         label: ar ? 'سرعة التنزيل: غير محدودة' : 'Speed limit: Unlimited',
         icon: Gauge,
         run: () => onSetSpeedLimit(0)
       },
       {
         id: 'speed-2m',
+        group: 'actions',
         label: ar ? 'تقييد السرعة إلى 2 MB/s' : 'Throttle speed to 2 MB/s',
         icon: Gauge,
         run: () => onSetSpeedLimit(2 * 1024 * 1024)
       },
       {
         id: 'speed-5m',
+        group: 'actions',
         label: ar ? 'تقييد السرعة إلى 5 MB/s' : 'Throttle speed to 5 MB/s',
         icon: Gauge,
         run: () => onSetSpeedLimit(5 * 1024 * 1024)
-      },
-      {
-        id: 'nav-sharing',
-        label: ar ? 'الانتقال إلى المشاركة المحلية' : 'Open Local Sharing',
-        icon: Send,
-        run: () => onNavigate('sharing')
-      },
-      {
-        id: 'nav-history',
-        label: ar ? 'الانتقال إلى سجل العمليات' : 'Open Activity Log',
-        icon: History,
-        run: () => onNavigate('history')
-      },
-      {
-        id: 'nav-browser',
-        label: ar ? 'إعداد إضافة المتصفح' : 'Open Browser Extension Setup',
-        icon: Puzzle,
-        run: () => onNavigate('browser')
-      },
-      {
-        id: 'nav-settings',
-        label: ar ? 'فتح الإعدادات' : 'Open Settings',
-        icon: Sliders,
-        run: () => onNavigate('settings')
       },
       ...(onEnterMiniMode
         ? [
             {
               id: 'mini-mode',
+              group: 'actions' as CommandGroup,
               label: ar ? 'الوضع المصغّر' : 'Mini Mode',
               icon: Minimize2,
               run: onEnterMiniMode
@@ -132,7 +119,36 @@ export function CommandPalette({
           ]
         : []),
       {
+        id: 'nav-sharing',
+        group: 'navigation',
+        label: ar ? 'الانتقال إلى المشاركة المحلية' : 'Open Local Sharing',
+        icon: Send,
+        run: () => onNavigate('sharing')
+      },
+      {
+        id: 'nav-history',
+        group: 'navigation',
+        label: ar ? 'الانتقال إلى سجل العمليات' : 'Open Activity Log',
+        icon: History,
+        run: () => onNavigate('history')
+      },
+      {
+        id: 'nav-browser',
+        group: 'navigation',
+        label: ar ? 'إعداد إضافة المتصفح' : 'Open Browser Extension Setup',
+        icon: Puzzle,
+        run: () => onNavigate('browser')
+      },
+      {
+        id: 'nav-settings',
+        group: 'navigation',
+        label: ar ? 'فتح الإعدادات' : 'Open Settings',
+        icon: Sliders,
+        run: () => onNavigate('settings')
+      },
+      {
         id: 'toggle-theme',
+        group: 'preferences',
         label:
           theme === 'dark'
             ? ar ? 'التبديل إلى المظهر الفاتح' : 'Switch to Light theme'
@@ -142,6 +158,7 @@ export function CommandPalette({
       },
       {
         id: 'toggle-lang',
+        group: 'preferences',
         label: ar ? 'تغيير اللغة إلى English' : 'Switch language to العربية',
         icon: Globe,
         run: onToggleLang
@@ -149,6 +166,12 @@ export function CommandPalette({
     ],
     [ar, theme, onNavigate, onFocusIntake, onPauseAll, onResumeAll, onSetSpeedLimit, onToggleTheme, onToggleLang, onEnterMiniMode]
   );
+
+  const groupLabels: Record<CommandGroup, string> = {
+    actions: ar ? 'إجراءات سريعة' : 'Quick Actions',
+    navigation: ar ? 'التنقل' : 'Navigation',
+    preferences: ar ? 'التفضيلات' : 'Preferences'
+  };
 
   const filtered = items.filter((item) =>
     !query.trim() || item.label.toLowerCase().includes(query.trim().toLowerCase())
@@ -172,6 +195,12 @@ export function CommandPalette({
     };
   }, [open, onClose]);
 
+  useEffect(() => {
+    if (!open) return;
+    const el = listRef.current?.querySelector<HTMLElement>(`[data-cmd-index="${activeIndex}"]`);
+    el?.scrollIntoView({ block: 'nearest' });
+  }, [activeIndex, open, filtered.length]);
+
   if (!open) return null;
 
   return (
@@ -187,6 +216,10 @@ export function CommandPalette({
           <Search size={16} />
           <input
             ref={inputRef}
+            role="combobox"
+            aria-expanded="true"
+            aria-controls="command-palette-listbox"
+            aria-activedescendant={filtered[activeIndex] ? `cmd-opt-${filtered[activeIndex].id}` : undefined}
             value={query}
             onChange={(e) => {
               setQuery(e.target.value);
@@ -211,27 +244,38 @@ export function CommandPalette({
           <kbd>ESC</kbd>
         </div>
 
-        <div className="command-list">
+        <div className="command-list" id="command-palette-listbox" role="listbox" aria-label={ar ? 'الأوامر' : 'Commands'} ref={listRef}>
           {filtered.length > 0 ? (
             filtered.map((item, idx) => {
               const Icon = item.icon;
+              const showGroupHeader = idx === 0 || filtered[idx - 1].group !== item.group;
               return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`command-item ${idx === activeIndex ? 'is-focused' : ''}`}
-                  onMouseEnter={() => setActiveIndex(idx)}
-                  onClick={() => {
-                    item.run();
-                    onClose();
-                  }}
-                >
-                  <span className="command-item-meta">
-                    <Icon size={15} className="accent-text" />
-                    <span>{item.label}</span>
-                  </span>
-                  {item.hint && <kbd>{item.hint}</kbd>}
-                </button>
+                <div key={item.id} role="presentation">
+                  {showGroupHeader && (
+                    <div className="command-group-label" role="presentation" aria-hidden="true">
+                      {groupLabels[item.group]}
+                    </div>
+                  )}
+                  <button
+                    type="button"
+                    id={`cmd-opt-${item.id}`}
+                    role="option"
+                    aria-selected={idx === activeIndex}
+                    data-cmd-index={idx}
+                    className={`command-item ${idx === activeIndex ? 'is-focused' : ''}`}
+                    onMouseEnter={() => setActiveIndex(idx)}
+                    onClick={() => {
+                      item.run();
+                      onClose();
+                    }}
+                  >
+                    <span className="command-item-meta">
+                      <Icon size={15} className="accent-text" />
+                      <span>{item.label}</span>
+                    </span>
+                    {item.hint && <kbd dir="ltr">{item.hint}</kbd>}
+                  </button>
+                </div>
               );
             })
           ) : (

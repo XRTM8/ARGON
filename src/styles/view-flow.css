@@ -159,23 +159,6 @@
 .send-drop h2 { font-weight: 600; font-size: 14.5px; color: var(--argon-bright); margin: 0 0 3px; }
 .send-drop p { font-size: 12px; color: var(--argon-muted); margin: 0; }
 
-.sharing-aside {
-  padding: 18px;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  border-radius: var(--argon-radius);
-  background: var(--argon-panel);
-  border: 1px solid var(--argon-border);
-  box-shadow: var(--argon-panel-shadow);
-}
-.sharing-aside h2 { font-size: 13.5px; font-weight: 600; color: var(--argon-bright); margin: 0; }
-.sharing-aside p { font-size: 11.5px; line-height: 1.7; color: var(--argon-muted); margin: 0; }
-.aside-rule { height: 1px; background: var(--argon-border); }
-.sharing-feature-list { display: flex; flex-direction: column; gap: 8px; font-size: 11.5px; color: var(--argon-text); }
-.sharing-feature-list span { display: flex; align-items: center; gap: 8px; }
-.sharing-feature-list svg { color: var(--argon-emerald); flex-shrink: 0; }
-
 .flow-transfer {
   padding: 13px 18px;
   display: flex;
@@ -205,8 +188,8 @@
 .transfer-detail { flex: 1; min-width: 0; }
 .row-between { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .row-between strong { font-size: 13px; font-weight: 600; color: var(--argon-bright); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.transfer-state { font-size: 11px; font-family: monospace; color: var(--argon-accent); font-weight: 600; }
-.transfer-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 11px; margin-top: 4px; color: var(--argon-subtle); font-family: monospace; }
+.transfer-state { font-size: 11.5px; color: var(--argon-accent); font-weight: 600; }
+.transfer-meta { display: flex; flex-wrap: wrap; gap: 6px 12px; font-size: 11.5px; margin-top: 4px; color: var(--argon-subtle); font-variant-numeric: tabular-nums; }
 .titanium-progress {
   height: 5px;
   border-radius: 9999px;

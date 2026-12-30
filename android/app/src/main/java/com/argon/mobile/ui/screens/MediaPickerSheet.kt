@@ -48,12 +48,14 @@ internal fun MediaPickerSheet(
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = ArgonSurface,
-        contentColor = ArgonTextPrimary
+        contentColor = ArgonTextPrimary,
+        dragHandle = { BottomSheetDefaults.DragHandle(color = ArgonBorderStrong) }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 18.dp, vertical = 8.dp),
+                .padding(horizontal = 18.dp, vertical = 8.dp)
+                .navigationBarsPadding(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Row(

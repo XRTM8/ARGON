@@ -390,7 +390,7 @@ export function App() {
             </>
           )}
 
-          <Suspense fallback={null}>
+          <Suspense fallback={<div className="view-loading-placeholder" aria-busy="true" aria-label={ar ? 'جارٍ التحميل…' : 'Loading…'} />}>
             {activeView === 'sharing' && <SharingView lang={lang} onSwitchTab={setActiveView} />}
             {activeView === 'clipboard' && <ClipboardView lang={lang} onDownload={(url) => add(url)} onSwitchTab={setActiveView} />}
             {activeView === 'history' && <HistoryView lang={lang} tasks={tasks} />}

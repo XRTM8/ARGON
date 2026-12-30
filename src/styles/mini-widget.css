@@ -6,7 +6,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  background: var(--argon-canvas);
+  background: var(--argon-bg);
   padding: 12px;
   overflow: hidden;
   user-select: none;
@@ -15,9 +15,9 @@
 .mini-widget {
   width: 100%;
   max-width: 360px;
-  background: var(--argon-card);
-  border: 1px solid var(--argon-border-strong);
-  border-radius: var(--argon-radius-md);
+  background: var(--argon-panel);
+  border: 1px solid var(--argon-border-hover);
+  border-radius: var(--argon-radius);
   box-shadow: var(--argon-shadow);
   padding: 12px 14px;
   display: flex;
@@ -179,7 +179,7 @@
 }
 
 .mini-action-pill:hover {
-  background: var(--argon-card);
+  background: var(--argon-surface-hover);
   border-color: var(--argon-accent);
 }
 

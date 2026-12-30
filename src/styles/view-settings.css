@@ -9,17 +9,6 @@
 }
 .section-title h2 { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 14px; color: var(--argon-bright); }
 .browser-view { max-width: 900px; margin: auto; }
-.bridge-status {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  border-block: 1px solid var(--argon-border);
-  padding: 16px 0;
-  margin-bottom: 22px;
-}
-.bridge-status > div { flex: 1; }
-.bridge-status strong { font-size: 14px; font-weight: 600; color: var(--argon-bright); }
-.bridge-status p { color: var(--argon-muted); font-size: 12.5px; margin: 3px 0 0; }
 .browser-setup { padding: 22px; }
 .browser-setup > h2 { margin: 0 0 20px; font-size: 16px; font-weight: 600; color: var(--argon-bright); }
 .setup-steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 20px; }

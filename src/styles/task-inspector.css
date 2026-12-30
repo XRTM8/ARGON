@@ -1,7 +1,11 @@
 /* Task Inspector Side Panel */
 .task-inspector {
   position: sticky;
-  top: 68px;
+  top: 64px;
+  max-height: calc(100dvh - 80px);
+  overflow-y: auto;
+  overflow-x: hidden;
+  scrollbar-width: thin;
   padding: 16px;
   border: 1px solid var(--argon-border);
   border-radius: var(--argon-radius);
@@ -9,6 +13,10 @@
   box-shadow: var(--argon-panel-shadow);
   display: grid;
   gap: 14px;
+  animation: argon-inspector-enter 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+:dir(rtl) .task-inspector {
+  animation-name: argon-inspector-enter-rtl;
 }
 .inspector-head {
   display: flex;
@@ -25,7 +33,88 @@
   color: var(--argon-bright);
   overflow-wrap: anywhere;
 }
-.inspector-head span { font-size: 11px; color: var(--argon-subtle); }
+.inspector-head span { font-size: 11px; color: var(--argon-subtle); font-variant-numeric: tabular-nums; }
+.inspector-section-title {
+  margin-bottom: 8px;
+}
+.inspector-section-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: var(--argon-bright);
+}
+.inspector-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.inspector-custom-speed {
+  display: flex;
+  gap: 6px;
+  margin-top: 6px;
+}
+.inspector-custom-speed input {
+  width: 100%;
+  font-size: 11.5px;
+}
+.inspector-meta {
+  display: grid;
+  gap: 7px;
+  margin: 0;
+  font-size: 11.5px;
+}
+.inspector-meta-row {
+  display: grid;
+  grid-template-columns: 76px minmax(0, 1fr);
+  gap: 8px;
+}
+.inspector-meta-row dt {
+  color: var(--argon-subtle);
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.inspector-meta-row dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.inspector-meta-mono {
+  font-family: var(--font-mono);
+}
+.inspector-torrent-files {
+  display: grid;
+  gap: 4px;
+  margin-top: 6px;
+  max-height: 160px;
+  overflow-y: auto;
+}
+.inspector-torrent-file {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  color: var(--argon-muted);
+}
+.inspector-torrent-file-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inspector-torrent-file-size {
+  flex-shrink: 0;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+.inspector-refresh-url {
+  margin-bottom: 0;
+  padding-bottom: 12px;
+}
+.inspector-hash-btn {
+  font-size: 11.5px;
+  padding: 2px 6px;
+  gap: 6px;
+}
 .segment-matrix {
   display: grid;
   gap: 6px;
@@ -42,19 +131,14 @@
 .segment-bar {
   height: 6px;
   border-radius: 3px;
-  background: var(--argon-surface);
+  background: var(--argon-progress-track);
   overflow: hidden;
 }
 .segment-bar > i {
   display: block;
   height: 100%;
   background: var(--argon-telemetry);
+  transition: width 0.16s ease;
 }
 .inspector-field { display: grid; gap: 6px; }
 .inspector-field label { font-size: 11px; font-weight: 600; color: var(--argon-muted); }
-
-/* Virtualized off-screen rendering optimization for large download lists */
-.download-row {
-  content-visibility: auto;
-  contain-intrinsic-size: 72px;
-}

@@ -80,6 +80,10 @@
   height: 6px;
   border-radius: 50%;
   background: currentColor;
+  flex-shrink: 0;
+}
+.download-row[data-status=downloading] .task-status i {
+  animation: argon-pulse 1.8s ease-in-out infinite;
 }
 .download-row[data-status=completed] .task-status { color: var(--argon-emerald); }
 .download-row[data-status=paused] .task-status { color: var(--argon-amber); }
@@ -116,7 +120,7 @@
 }
 @media (hover: hover) and (pointer: fine) {
   .row-actions {
-    opacity: 0.28;
+    opacity: 0.62;
   }
   .download-row:hover .row-actions,
   .download-row:focus-within .row-actions,
@@ -127,7 +131,7 @@
 }
 .row-progress {
   height: 3px;
-  background: var(--argon-control-bg);
+  background: var(--argon-progress-track);
   margin-inline: 0;
   border-radius: 0;
   overflow: hidden;

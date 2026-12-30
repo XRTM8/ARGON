@@ -1,6 +1,7 @@
 package com.argon.mobile
 
 import com.argon.mobile.storage.MediaStoreExporter
+import com.argon.mobile.ui.components.ArgonBidi
 import com.argon.mobile.ui.components.QrHelpers
 import com.argon.mobile.ui.screens.extractBatchUrls
 import com.argon.mobile.ui.screens.findHdMuxPair
@@ -185,5 +186,15 @@ class ArgonCoreTests {
         assertEquals("my_file_name.mp4", MediaStoreExporter.sanitizeFilename("my:file*name.mp4"))
         assertEquals("download", MediaStoreExporter.sanitizeFilename("..."))
         assertEquals("download", MediaStoreExporter.sanitizeFilename("   "))
+    }
+
+    @Test
+    fun bidiIsolationAndRelativeTimeWork() {
+        assertEquals("", ArgonBidi.isolateLtr(""))
+        assertEquals("\u206612.4 MB/s\u2069", ArgonBidi.isolateLtr("12.4 MB/s"))
+        assertEquals("just now", ArgonBidi.formatRelativeTime(100_000L, isArabic = false, nowMs = 130_000L))
+        assertEquals("الآن", ArgonBidi.formatRelativeTime(100_000L, isArabic = true, nowMs = 130_000L))
+        assertEquals("5m ago", ArgonBidi.formatRelativeTime(0L + 1000L, isArabic = false, nowMs = 301_000L))
+        assertEquals("منذ 2 س", ArgonBidi.formatRelativeTime(1000L, isArabic = true, nowMs = 7_201_000L))
     }
 }

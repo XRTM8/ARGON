@@ -22,6 +22,7 @@
     z-index: 60;
   }
   .argon-brand, .sidebar-bottom { display: none; }
+  .sidebar-mobile-settings { display: flex !important; }
   .sidebar-navigation {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -74,8 +75,7 @@
   .mobile-brand-pill { display: inline-flex; }
   .breadcrumb { display: none; }
   .topbar-chip.command-trigger { display: none; }
-  .sharing-indicator > span:nth-child(2) { display: none; }
-  .sharing-indicator, .language-button, .topbar-chip {
+  .topbar-chip {
     min-height: 36px;
     padding: 6px 9px;
   }
@@ -139,11 +139,6 @@
     box-shadow: 0 8px 22px rgba(92, 157, 255, 0.36);
   }
 
-  .workspace-footer {
-    padding: 10px 14px;
-    font-size: 10px;
-  }
-  .workspace-footer > span:last-child { display: none; }
   .integration-notes { grid-template-columns: 1fr; gap: 12px; }
   .history-row { grid-template-columns: 32px minmax(0, 1fr) auto; gap: 10px; }
   .history-row > :last-child { display: none; }

@@ -20,12 +20,13 @@ fun ArgonMark(
     modifier: Modifier = Modifier,
     size: Dp = 26.dp,
 ) {
+    val primaryColor = ArgonTextPrimary
     Canvas(modifier = modifier.size(size)) {
         val sx = this.size.width / 108f
         val sy = this.size.height / 108f
 
         drawCircle(
-            color = ArgonTextPrimary.copy(alpha = 0.22f),
+            color = primaryColor.copy(alpha = 0.22f),
             radius = 36f * sx,
             center = Offset(54f * sx, 54f * sy),
             style = Stroke(width = 3.2f * sx)
@@ -40,7 +41,7 @@ fun ArgonMark(
             lineTo(31f * sx, 77f * sy)
             close()
         }
-        drawPath(path = aFrame, color = ArgonTextPrimary)
+        drawPath(path = aFrame, color = primaryColor)
 
         val arrow = Path().apply {
             moveTo(51.5f * sx, 55f * sy)
@@ -52,6 +53,6 @@ fun ArgonMark(
             lineTo(51.5f * sx, 68f * sy)
             close()
         }
-        drawPath(path = arrow, color = ArgonTextPrimary.copy(alpha = 0.82f))
+        drawPath(path = arrow, color = primaryColor.copy(alpha = 0.82f))
     }
 }

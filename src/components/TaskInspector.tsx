@@ -31,6 +31,7 @@ export function TaskInspector({ task: taskProp, lang, onClose }: Props) {
   const android = isAndroidRuntime();
   const [liveTask, setLiveTask] = useState<DownloadTask>(taskProp);
   const [copied, setCopied] = useState(false);
+  const [hashCopied, setHashCopied] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [actionError, setActionError] = useState('');
   const [replacementUrl, setReplacementUrl] = useState('');
@@ -39,9 +40,11 @@ export function TaskInspector({ task: taskProp, lang, onClose }: Props) {
   const [zipLoading, setZipLoading] = useState(false);
   const [zipStatus, setZipStatus] = useState('');
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const hashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => () => {
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    if (hashTimerRef.current) clearTimeout(hashTimerRef.current);
   }, []);
 
   useEffect(() => {
@@ -86,12 +89,12 @@ export function TaskInspector({ task: taskProp, lang, onClose }: Props) {
 
       {/* Live Segment Connection Matrix */}
       <div>
-        <div className="section-title" style={{ marginBottom: 8 }}>
-          <span style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 600 }}>
+        <div className="section-title inspector-section-title">
+          <span className="inspector-section-label">
             <Layers size={14} className="accent-text" />
             {ar ? 'خريطة المسارات الحية' : 'Live Segment Map'}
           </span>
-          <span dir="ltr">{task.chunks.length} conn</span>
+          <bdi dir="ltr">{task.chunks.length} conn</bdi>
         </div>
         <div className="segment-matrix">
           {task.chunks.map((chunk) => {
@@ -112,7 +115,7 @@ export function TaskInspector({ task: taskProp, lang, onClose }: Props) {
       </div>
 
       {/* Queue & Per-Task Speed Cap */}
-      <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10 }}>
+      <div className="inspector-grid">
         <div className="inspector-field">
           <label htmlFor={`ins-q-${task.id}`}>{ar ? 'الطابور' : 'Queue'}</label>
           <select
@@ -162,7 +165,7 @@ export function TaskInspector({ task: taskProp, lang, onClose }: Props) {
               </option>
             )}
           </select>
-          <div style={{ display: 'flex', gap: 6, marginTop: 6 }}>
+          <div className="inspector-custom-speed">
             <input
               type="number"
               min={0}
@@ -178,7 +181,6 @@ export function TaskInspector({ task: taskProp, lang, onClose }: Props) {
                   setCustomSpeedKbps('');
                 }
               }}
-              style={{ width: '100%', fontSize: 11.5 }}
             />
             <button
               type="button"
@@ -196,38 +198,35 @@ export function TaskInspector({ task: taskProp, lang, onClose }: Props) {
       </div>
 
       {/* Metadata */}
-      <dl style={{ display: 'grid', gap: 7, margin: 0, fontSize: 11.5 }}>
+      <dl className="inspector-meta">
         {task.torrentInfo && (
           <>
-            <div style={{ display: 'grid', gridTemplateColumns: '76px minmax(0, 1fr)', gap: 8 }}>
-              <dt style={{ color: 'var(--argon-subtle)', display: 'flex', alignItems: 'center', gap: 4 }}>
+            <div className="inspector-meta-row">
+              <dt>
                 <Magnet size={11} className="torrent-accent" />
                 BTIH
               </dt>
-              <dd className="torrent-accent" style={{ margin: 0, fontFamily: 'monospace', overflowWrap: 'anywhere' }} dir="ltr">
+              <dd className="torrent-accent inspector-meta-mono" dir="ltr">
                 {task.torrentInfo.infoHash}
               </dd>
             </div>
             {task.torrentInfo.files.length > 0 && (
-              <div style={{ display: 'grid', gridTemplateColumns: '76px minmax(0, 1fr)', gap: 8 }}>
-                <dt style={{ color: 'var(--argon-subtle)' }}>{ar ? 'المحتوى' : 'Contents'}</dt>
-                <dd style={{ margin: 0 }} dir="auto">
+              <div className="inspector-meta-row">
+                <dt>{ar ? 'المحتوى' : 'Contents'}</dt>
+                <dd dir="auto">
                   <details>
                     <summary style={{ cursor: 'pointer', userSelect: 'none' }}>
-                      {task.torrentInfo.files.length} {ar ? 'ملف' : 'files'} ({formatBytes(task.torrentInfo.totalLength)})
+                      {task.torrentInfo.files.length} {ar ? 'ملف' : 'files'} (<bdi dir="ltr">{formatBytes(task.torrentInfo.totalLength)}</bdi>)
                     </summary>
-                    <div style={{ display: 'grid', gap: 4, marginTop: 6, maxHeight: 160, overflowY: 'auto' }}>
+                    <div className="inspector-torrent-files">
                       {task.torrentInfo.files.map((file, idx) => (
-                        <div
-                          key={`${file.path}-${idx}`}
-                          style={{ display: 'flex', justifyContent: 'space-between', gap: 8, fontSize: 11, color: 'var(--argon-muted)' }}
-                        >
-                          <span dir="ltr" style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                        <div key={`${file.path}-${idx}`} className="inspector-torrent-file">
+                          <span dir="ltr" className="inspector-torrent-file-name">
                             {file.path}
                           </span>
-                          <span dir="ltr" style={{ flexShrink: 0, fontFamily: 'var(--font-mono)' }}>
+                          <bdi dir="ltr" className="inspector-torrent-file-size">
                             {formatBytes(file.length)}
-                          </span>
+                          </bdi>
                         </div>
                       ))}
                     </div>
@@ -237,9 +236,9 @@ export function TaskInspector({ task: taskProp, lang, onClose }: Props) {
             )}
           </>
         )}
-        <div style={{ display: 'grid', gridTemplateColumns: '76px minmax(0, 1fr)', gap: 8 }}>
-          <dt style={{ color: 'var(--argon-subtle)' }}>{ar ? 'النطاقات' : 'Ranges'}</dt>
-          <dd style={{ margin: 0 }}>
+        <div className="inspector-meta-row">
+          <dt>{ar ? 'النطاقات' : 'Ranges'}</dt>
+          <dd>
             {task.probed
               ? task.acceptRanges
                 ? ar ? 'مدعوم (متعدد)' : 'Supported (Segmented)'
@@ -248,17 +247,17 @@ export function TaskInspector({ task: taskProp, lang, onClose }: Props) {
           </dd>
         </div>
         {task.etag && (
-          <div style={{ display: 'grid', gridTemplateColumns: '76px minmax(0, 1fr)', gap: 8 }}>
-            <dt style={{ color: 'var(--argon-subtle)' }}>ETag</dt>
-            <dd style={{ margin: 0, fontFamily: 'monospace', overflowWrap: 'anywhere' }} dir="ltr">
+          <div className="inspector-meta-row">
+            <dt>ETag</dt>
+            <dd className="inspector-meta-mono" dir="ltr">
               {task.etag}
             </dd>
           </div>
         )}
         {task.savePath && (
-          <div style={{ display: 'grid', gridTemplateColumns: '76px minmax(0, 1fr)', gap: 8 }}>
-            <dt style={{ color: 'var(--argon-subtle)' }}>{ar ? 'المسار' : 'Path'}</dt>
-            <dd style={{ margin: 0, fontFamily: 'monospace', overflowWrap: 'anywhere' }} dir="ltr">
+          <div className="inspector-meta-row">
+            <dt>{ar ? 'المسار' : 'Path'}</dt>
+            <dd className="inspector-meta-mono" dir="ltr">
               {task.savePath}
             </dd>
           </div>
@@ -268,8 +267,7 @@ export function TaskInspector({ task: taskProp, lang, onClose }: Props) {
       {/* Replace expired URL */}
       {(task.status === 'paused' || task.status === 'error') && (
         <form
-          className="refresh-url"
-          style={{ marginBottom: 0, paddingBottom: 12 }}
+          className="refresh-url inspector-refresh-url"
           onSubmit={async (e) => {
             e.preventDefault();
             try {
@@ -373,12 +371,31 @@ export function TaskInspector({ task: taskProp, lang, onClose }: Props) {
 
       {/* SHA-256 Checksum */}
       {completed && (
-        <div className="checksum-line" style={{ marginTop: 2 }}>
+        <div className="checksum-line">
           <ShieldCheck size={14} className="accent-text" />
           {task.checksum?.actual ? (
-            <span dir="ltr" className="hash-value">
-              SHA-256: {task.checksum.actual.slice(0, 24)}… {task.checksum.verified ? '· Verified' : ''}
-            </span>
+            <button
+              type="button"
+              className="text-button inspector-hash-btn"
+              dir="ltr"
+              title={ar ? 'اضغط لنسخ البصمة الكاملة' : 'Click to copy full SHA-256'}
+              onClick={() => {
+                void writeClipboardText(task.checksum!.actual!)
+                  .then(() => {
+                    setHashCopied(true);
+                    if (hashTimerRef.current) clearTimeout(hashTimerRef.current);
+                    hashTimerRef.current = setTimeout(() => setHashCopied(false), 1600);
+                  })
+                  .catch((e) => setActionError(String(e)));
+              }}
+            >
+              <span className="hash-value">
+                {hashCopied
+                  ? (ar ? 'تم نسخ البصمة' : 'Copied SHA-256')
+                  : `SHA-256: ${task.checksum.actual.slice(0, 18)}…${task.checksum.actual.slice(-6)}${task.checksum.verified ? ' · ✓' : ''}`}
+              </span>
+              {hashCopied ? <Check size={12} className="status-ok" /> : <Copy size={12} />}
+            </button>
           ) : (
             <button
               className="text-button"

@@ -157,7 +157,7 @@ export const TaskCard = memo(function TaskCard({
         >
           <h3 title={task.filename} dir="auto">{task.filename}</h3>
           <div className="download-source">
-            <span dir="ltr">{downloadHost(task.originalUrl || task.url)}</span>
+            <bdi dir="ltr">{downloadHost(task.originalUrl || task.url)}</bdi>
             {(task.torrentInfo || task.category === 'torrents') && (
               <span className="queue-pill is-torrent">
                 <Magnet size={10} style={{ display: 'inline', verticalAlign: 'middle', marginInlineEnd: 3 }} />

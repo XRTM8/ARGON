@@ -1,5 +1,5 @@
-import { memo, useState, useEffect, useMemo, useRef } from 'react';
-import { Search, X, ArrowDownToLine, CheckCircle2, SlidersHorizontal, Copy, Check, CheckSquare } from 'lucide-react';
+import { memo, useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { Search, X, ArrowDownToLine, CheckCircle2, SlidersHorizontal, Copy, Check, CheckSquare, Rows3 } from 'lucide-react';
 import type { DownloadTask } from '../types/downloader';
 import { TaskCard } from './TaskCard';
 import { TaskSelectionBar } from './tasks/TaskSelectionBar';
@@ -44,10 +44,28 @@ export const TaskList = memo(function TaskList({
   const [sort, setSort] = useState('newest');
   const [showFilters, setShowFilters] = useState(false);
   const [selectMode, setSelectMode] = useState(false);
+  const [compact, setCompact] = useState(() => {
+    try {
+      return localStorage.getItem('argon_list_density') === 'compact';
+    } catch {
+      return false;
+    }
+  });
+  const toggleDensity = () => {
+    setCompact((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('argon_list_density', next ? 'compact' : 'comfortable');
+      } catch {}
+      return next;
+    });
+  };
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [exported, setExported] = useState(false);
   const exportedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const statusTabsRef = useRef<HTMLDivElement | null>(null);
+  const [indicator, setIndicator] = useState<{ left: number; width: number } | null>(null);
 
   useEffect(() => () => {
     if (exportedTimerRef.current) clearTimeout(exportedTimerRef.current);
@@ -164,6 +182,27 @@ export const TaskList = memo(function TaskList({
     setVisibleLimit(50);
   }, [query, status, category, queue, sort, mode]);
 
+  useLayoutEffect(() => {
+    const container = statusTabsRef.current;
+    if (!container) {
+      setIndicator(null);
+      return;
+    }
+    const update = () => {
+      const activeEl = container.querySelector<HTMLButtonElement>('[aria-selected="true"]');
+      if (!activeEl) {
+        setIndicator(null);
+        return;
+      }
+      setIndicator({ left: activeEl.offsetLeft, width: activeEl.offsetWidth });
+    };
+    update();
+    if (typeof ResizeObserver === 'undefined') return;
+    const ro = new ResizeObserver(update);
+    ro.observe(container);
+    return () => ro.disconnect();
+  }, [status, statusCounts.error, statusCounts.paused, inMode.length, mode, lang]);
+
   useEffect(() => {
     if (visibleLimit >= filtered.length) return;
     const el = sentinelRef.current;
@@ -201,7 +240,22 @@ export const TaskList = memo(function TaskList({
       {inMode.length > 0 && (
         <div className="list-tools">
           {(mode === 'all' || mode === 'downloads') && (
-            <div className="quick-status-pills" role="tablist" aria-label={ar ? 'تصفية سريعة بالحالة' : 'Quick status filter'}>
+            <div
+              ref={statusTabsRef}
+              className={`quick-status-pills ${indicator ? 'has-indicator' : ''}`}
+              role="tablist"
+              aria-label={ar ? 'تصفية سريعة بالحالة' : 'Quick status filter'}
+            >
+              {indicator && (
+                <span
+                  className="sliding-pill-indicator"
+                  aria-hidden="true"
+                  style={{
+                    transform: `translateX(${indicator.left}px)`,
+                    width: `${indicator.width}px`
+                  }}
+                />
+              )}
               {(['all', 'downloading', 'paused', 'completed', 'error'] as const).map((key) => {
                 const count = statusCounts[key];
                 if (key === 'error' && count === 0 && status !== 'error') return null;
@@ -282,6 +336,17 @@ export const TaskList = memo(function TaskList({
             >
               <SlidersHorizontal size={14} />
               <span>{ar ? 'تصفية' : 'Filter'}</span>
+            </button>
+
+            <button
+              type="button"
+              className={`action-button filter-toggle ${compact ? 'is-active' : ''}`}
+              aria-pressed={compact}
+              onClick={toggleDensity}
+              title={ar ? 'تبديل الكثافة (مضغوط / مريح)' : 'Toggle compact density'}
+              aria-label={ar ? 'تبديل الكثافة' : 'Toggle compact density'}
+            >
+              <Rows3 size={14} />
             </button>
 
             <button
@@ -385,7 +450,7 @@ export const TaskList = memo(function TaskList({
       />
 
       {filtered.length > 0 ? (
-        <div className={`download-table ${selectMode ? 'is-select-mode' : ''}`}>
+        <div className={`download-table ${selectMode ? 'is-select-mode' : ''} ${compact ? 'is-compact' : ''}`.trim()}>
           {selectMode && (
             <div className="list-column-head">
               <label>
@@ -463,10 +528,36 @@ export const TaskList = memo(function TaskList({
                 ? ar ? 'لا توجد تنزيلات مكتملة' : 'No completed downloads'
                 : ar ? 'لا توجد تنزيلات' : 'No downloads'}
           </h2>
-          {inMode.length > 0 && (
+          {inMode.length > 0 ? (
             <p className="empty-subtitle">
               {ar ? 'جرب تغيير خيارات التصفية أو البحث' : 'Try changing your search or filter criteria'}
             </p>
+          ) : (
+            <>
+              <p className="empty-subtitle">
+                {ar
+                  ? 'الصق رابطاً أو أسقط ملفاً أو ملف .torrent لبدء التنزيل.'
+                  : 'Paste a URL or drop a file or .torrent to start downloading.'}
+              </p>
+              {mode !== 'finished' && (
+                <>
+                  <button
+                    type="button"
+                    className="action-button primary"
+                    style={{ marginTop: 14 }}
+                    onClick={() => document.getElementById('download-url')?.focus()}
+                  >
+                    <ArrowDownToLine size={15} />
+                    <span>{ar ? 'إضافة رابط' : 'Add link'}</span>
+                  </button>
+                  <div className="empty-shortcuts" aria-hidden="true">
+                    <span><kbd dir="ltr">Ctrl+V</kbd> {ar ? 'لصق' : 'Paste'}</span>
+                    <span><kbd dir="ltr">Ctrl+N</kbd> {ar ? 'رابط جديد' : 'New link'}</span>
+                    <span><kbd dir="ltr">Ctrl+K</kbd> {ar ? 'الأوامر' : 'Commands'}</span>
+                  </div>
+                </>
+              )}
+            </>
           )}
           {(hasActiveFilter || query.trim().length > 0) && (
             <button

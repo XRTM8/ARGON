@@ -10,6 +10,7 @@
   background: var(--argon-backdrop);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
+  animation: argon-backdrop-enter 0.14s ease-out;
 }
 .flow-dialog {
   max-width: 420px;
@@ -20,6 +21,7 @@
   background: var(--argon-panel);
   border: 1px solid var(--argon-border-active);
   box-shadow: var(--argon-shadow);
+  animation: argon-panel-enter 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .dialog-symbol {
   width: 48px;
@@ -72,6 +74,7 @@
   border: 1px solid var(--argon-border-hover);
   box-shadow: var(--argon-shadow);
   overflow: hidden;
+  animation: argon-panel-enter 0.16s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .command-search {
   display: flex;
@@ -90,11 +93,24 @@
 }
 .command-search input:focus { outline: none; }
 .command-list {
-  max-height: 320px;
+  max-height: 360px;
   overflow-y: auto;
   padding: 6px;
   display: grid;
   gap: 2px;
+}
+.command-group-label {
+  padding: 8px 12px 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+  color: var(--argon-subtle);
+}
+:lang(ar) .command-group-label {
+  letter-spacing: 0;
+  text-transform: none;
+  font-size: 11px;
 }
 .command-item {
   display: flex;
@@ -133,8 +149,8 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.history-row span { font-size: 11px; color: var(--argon-subtle); font-family: monospace; }
-.history-row small { font-size: 11.5px; font-family: monospace; color: var(--argon-muted); }
+.history-row span { font-size: 11.5px; color: var(--argon-subtle); font-variant-numeric: tabular-nums; }
+.history-row small { font-size: 11.5px; color: var(--argon-muted); font-variant-numeric: tabular-nums; }
 
 /* Updates */
 .updates-panel { padding: 18px; }
@@ -173,24 +189,14 @@
 
 .mobile-fab-add { display: none; }
 
-@media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after {
-    animation-duration: .01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: .01ms !important;
-    scroll-behavior: auto !important;
-  }
-}
-
 @media (max-width: 1260px) {
   .argon-app { grid-template-columns: 204px minmax(0, 1fr); }
   .workspace-split.has-inspector { grid-template-columns: 1fr; }
   .desktop-inspector-wrap { display: none; }
-  .task-inspector { position: static; }
-  .argon-main { padding: 20px 18px 26px; }
+  .task-inspector { position: static; max-height: none; }
+  .argon-main { padding: 18px 18px 26px; }
   .argon-topbar { padding-inline: 18px; }
   .sharing-grid { grid-template-columns: 1fr; }
-  .sharing-aside { display: none; }
 }
 
 @media (max-width: 1000px) {

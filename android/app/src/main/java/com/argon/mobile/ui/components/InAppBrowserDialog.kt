@@ -8,6 +8,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -15,6 +16,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.ArrowForward
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.*
@@ -24,6 +26,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -43,6 +46,7 @@ fun InAppBrowserDialog(
     onCaptureDownload: (url: String, filename: String?, headersJson: String?) -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
+    val view = LocalView.current
     val normalizedInitial = remember(initialUrl) {
         val trimmed = initialUrl.trim()
         when {
@@ -54,6 +58,8 @@ fun InAppBrowserDialog(
     var addressText by remember { mutableStateOf(normalizedInitial) }
     var loadProgress by remember { mutableIntStateOf(0) }
     var isLoading by remember { mutableStateOf(true) }
+    var canGoBack by remember { mutableStateOf(false) }
+    var canGoForward by remember { mutableStateOf(false) }
     var webViewRef by remember { mutableStateOf<WebView?>(null) }
 
     fun navigateTo(raw: String) {
@@ -79,26 +85,42 @@ fun InAppBrowserDialog(
                 .fillMaxSize()
                 .statusBarsPadding()
                 .navigationBarsPadding()
+                .imePadding()
         ) {
+            BackHandler(enabled = canGoBack) {
+                webViewRef?.goBack()
+            }
             Column(modifier = Modifier.fillMaxSize()) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .background(ArgonSurface)
-                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                        .padding(horizontal = 4.dp, vertical = 6.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.Default.Close, contentDescription = strings.cancel, tint = ArgonTextPrimary)
                     }
                     IconButton(
-                        onClick = {
-                            val wv = webViewRef
-                            if (wv != null && wv.canGoBack()) wv.goBack() else onDismiss()
-                        }
+                        enabled = canGoBack,
+                        onClick = { webViewRef?.goBack() }
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, tint = ArgonTextSecondary)
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = null,
+                            tint = if (canGoBack) ArgonTextPrimary else ArgonTextMuted
+                        )
+                    }
+                    IconButton(
+                        enabled = canGoForward,
+                        onClick = { webViewRef?.goForward() }
+                    ) {
+                        Icon(
+                            Icons.AutoMirrored.Filled.ArrowForward,
+                            contentDescription = null,
+                            tint = if (canGoForward) ArgonTextPrimary else ArgonTextMuted
+                        )
                     }
                     CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                         TextField(
@@ -108,6 +130,16 @@ fun InAppBrowserDialog(
                             singleLine = true,
                             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                             keyboardActions = KeyboardActions(onGo = { navigateTo(addressText) }),
+                            trailingIcon = if (addressText.isNotEmpty()) {
+                                {
+                                    IconButton(
+                                        onClick = { addressText = "" },
+                                        modifier = Modifier.size(30.dp)
+                                    ) {
+                                        Icon(Icons.Default.Close, contentDescription = strings.clearInput, tint = ArgonTextSecondary, modifier = Modifier.size(16.dp))
+                                    }
+                                }
+                            } else null,
                             shape = RoundedCornerShape(10.dp),
                             colors = TextFieldDefaults.colors(
                                 focusedIndicatorColor = Color.Transparent,
@@ -165,11 +197,15 @@ fun InAppBrowserDialog(
 
                                 override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
                                     isLoading = true
+                                    canGoBack = view?.canGoBack() == true
+                                    canGoForward = view?.canGoForward() == true
                                     if (!url.isNullOrBlank()) addressText = url
                                 }
 
                                 override fun onPageFinished(view: WebView?, url: String?) {
                                     isLoading = false
+                                    canGoBack = view?.canGoBack() == true
+                                    canGoForward = view?.canGoForward() == true
                                     if (!url.isNullOrBlank()) addressText = url
                                 }
                             }
@@ -193,6 +229,7 @@ fun InAppBrowserDialog(
                                     val ref = url
                                     if (!ref.isNullOrBlank()) put("Referer", ref)
                                 }
+                                view.performCrispTick()
                                 onCaptureDownload(downloadUrl, guessedName, headers.toString())
                             }
 

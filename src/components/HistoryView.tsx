@@ -117,11 +117,13 @@ export function HistoryView({ lang, tasks }: { lang: 'ar' | 'en'; tasks: Downloa
                         {entry.kind === 'download'
                           ? ar ? 'تنزيل' : 'Download'
                           : `${entry.kind === 'send' ? (ar ? 'إلى' : 'To') : ar ? 'من' : 'From'} ${entry.peer}`}{' '}
-                        · <span dir="ltr">{formatBytes(entry.size)}</span> ·{' '}
-                        {new Date(entry.date).toLocaleString(ar ? 'ar-IQ' : 'en', {
-                          hour: '2-digit',
-                          minute: '2-digit'
-                        })}
+                        · <bdi dir="ltr">{formatBytes(entry.size)}</bdi> ·{' '}
+                        <bdi dir="ltr">
+                          {new Date(entry.date).toLocaleString(ar ? 'ar-IQ' : 'en', {
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })}
+                        </bdi>
                       </span>
                     </div>
 
