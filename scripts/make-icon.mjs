@@ -13,23 +13,21 @@ mkdirSync(scratchDir, { recursive: true });
 const sharedDefs = `
   <defs>
     <linearGradient id="bg" x1="128" y1="64" x2="896" y2="960" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#0B0C10"/>
-      <stop offset="100%" stop-color="#000000"/>
+      <stop offset="0%" stop-color="#131313"/>
+      <stop offset="100%" stop-color="#050505"/>
     </linearGradient>
     <linearGradient id="stroke" x1="64" y1="64" x2="960" y2="960" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.22"/>
-      <stop offset="50%" stop-color="#FFFFFF" stop-opacity="0.09"/>
-      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.04"/>
+      <stop offset="0%" stop-color="#F2F2F0" stop-opacity="0.20"/>
+      <stop offset="50%" stop-color="#242424" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#242424" stop-opacity="1"/>
     </linearGradient>
   </defs>`;
 
-// Phone icon geometry (from android/app/src/main/res/drawable/ic_launcher_foreground.xml)
-// Scaled cleanly from 108x108 (center 54,54) into 1024x1024 (center 512,512)
 const emblemPaths = `
   <g transform="translate(512, 512) scale(10.8) translate(-54, -54)">
-    <circle cx="54" cy="54" r="32" fill="none" stroke="#2E323C" stroke-width="2.4"/>
-    <path d="M54,32 L73,73 L64.5,73 L54,49 L43.5,73 L35,73 Z" fill="#FFFFFF"/>
-    <path d="M52,55 L56,55 L56,66 L60.5,66 L54,74 L47.5,66 L52,66 Z" fill="#E0E0E0"/>
+    <circle cx="54" cy="54" r="32" fill="none" stroke="#242424" stroke-width="2.4"/>
+    <path d="M54,32 L73,73 L64.5,73 L54,49 L43.5,73 L35,73 Z" fill="#F2F2F0"/>
+    <path d="M52,55 L56,55 L56,66 L60.5,66 L54,74 L47.5,66 L52,66 Z" fill="#9A9A9A"/>
   </g>`;
 
 const appIconSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024" fill="none">
@@ -57,7 +55,7 @@ writeFileSync(
   JSON.stringify(
     {
       default: appIconPng,
-      bg_color: '#070204'
+      bg_color: '#050505'
     },
     null,
     2
@@ -108,4 +106,4 @@ for (const size of [16, 48, 128]) {
 await generateAndroidIcons();
 
 rmSync(scratchDir, { recursive: true, force: true });
-console.log('All Obsidian Crimson Prism ARGON icons generated and synced cleanly.');
+console.log('All monochrome obsidian ARGON icons generated and synced cleanly.');

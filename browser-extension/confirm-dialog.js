@@ -66,10 +66,10 @@
         .card {
           width: min(440px, 100%);
           border-radius: 14px;
-          background: #10141E;
-          border: 1px solid rgba(255, 255, 255, 0.10);
-          box-shadow: 0 20px 52px rgba(0, 0, 0, 0.56);
-          color: #F3F4F6;
+          background: #131313;
+          border: 1px solid #242424;
+          box-shadow: 0 20px 52px rgba(0, 0, 0, 0.72);
+          color: #F2F2F0;
           padding: 18px 20px;
           animation: argonPopIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
         }
@@ -80,49 +80,49 @@
         .brand { display: flex; align-items: center; gap: 9px; }
         .badge {
           width: 30px; height: 30px; border-radius: 9px;
-          background: rgba(92, 157, 255, 0.14);
-          border: 1px solid rgba(92, 157, 255, 0.42);
-          color: #5C9DFF;
+          background: rgba(242, 242, 240, 0.10);
+          border: 1px solid #333333;
+          color: #F2F2F0;
           display: grid; place-items: center;
           font-weight: 800; font-size: 14px;
         }
-        .title { font-size: 15px; font-weight: 700; color: #FFFFFF; margin: 0; }
-        .subtitle { font-size: 11px; color: #9CA3AF; margin: 2px 0 0; }
+        .title { font-size: 15px; font-weight: 700; color: #F2F2F0; margin: 0; }
+        .subtitle { font-size: 11px; color: #9A9A9A; margin: 2px 0 0; }
         .close {
           width: 28px; height: 28px; border-radius: 8px;
           border: 1px solid transparent; background: transparent;
-          color: #9CA3AF; font-size: 18px; line-height: 1; cursor: pointer;
+          color: #9A9A9A; font-size: 18px; line-height: 1; cursor: pointer;
           transition: background .14s ease, color .14s ease;
         }
-        .close:hover { background: #1E2534; color: #FFFFFF; }
-        label { display: block; font-size: 11.5px; font-weight: 600; color: #9CA3AF; margin-bottom: 6px; }
+        .close:hover { background: #242424; color: #F2F2F0; }
+        label { display: block; font-size: 11.5px; font-weight: 600; color: #9A9A9A; margin-bottom: 6px; }
         input {
           width: 100%; padding: 9px 11px;
           border-radius: 8px;
-          background: #0B0E14;
-          border: 1px solid rgba(255, 255, 255, 0.10);
-          color: #FFFFFF;
+          background: #0B0B0B;
+          border: 1px solid #242424;
+          color: #F2F2F0;
           font-size: 13px;
           outline: none;
           transition: border-color .15s ease;
         }
         input:focus {
-          border-color: #5C9DFF;
+          border-color: #F2F2F0;
         }
         .meta {
           margin-top: 10px;
           padding: 9px 11px;
           border-radius: 9px;
-          background: rgba(0, 0, 0, 0.45);
-          border: 1px solid rgba(255, 255, 255, 0.08);
+          background: #0B0B0B;
+          border: 1px solid #242424;
           display: flex; flex-direction: column; gap: 4px;
-          font-size: 11.5px; color: #9CA3AF;
+          font-size: 11.5px; color: #9A9A9A;
         }
         .meta-row { display: flex; justify-content: space-between; gap: 10px; align-items: center; }
         .url {
           direction: ltr; text-align: left;
           overflow: hidden; white-space: nowrap; text-overflow: ellipsis;
-          color: #7BB1FF; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px;
+          color: #F2F2F0; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px;
         }
         .size {
           color: #10B981; font-weight: 700; font-family: ui-monospace, Menlo, Consolas, monospace;
@@ -140,26 +140,26 @@
         button:active { transform: scale(0.96); }
         .btn-primary {
           flex: 1;
-          background: #5C9DFF;
-          border-color: #5C9DFF;
-          color: #060A12;
+          background: #F2F2F0;
+          border-color: #F2F2F0;
+          color: #050505;
           font-weight: 700;
         }
         .btn-primary:hover {
-          background: #7BB1FF;
-          border-color: #7BB1FF;
+          background: #FFFFFF;
+          border-color: #FFFFFF;
         }
         .btn-secondary {
-          background: #171C28;
-          border-color: rgba(255, 255, 255, 0.12);
-          color: #F3F4F6;
+          background: #1B1B1B;
+          border-color: #242424;
+          color: #F2F2F0;
         }
-        .btn-secondary:hover { background: #1E2534; border-color: rgba(255, 255, 255, 0.2); }
+        .btn-secondary:hover { background: #242424; border-color: #333333; }
         .btn-ghost {
-          background: transparent; color: #9CA3AF; padding-inline: 10px;
+          background: transparent; color: #9A9A9A; padding-inline: 10px;
         }
-        .btn-ghost:hover { color: #EF4444; background: rgba(239, 68, 68, 0.10); }
-        .hint { margin-top: 10px; font-size: 10.5px; color: #6B7280; text-align: center; }
+        .btn-ghost:hover { color: #F05B52; background: rgba(240, 91, 82, 0.12); }
+        .hint { margin-top: 10px; font-size: 10.5px; color: #6E6E6E; text-align: center; }
       `;
 
       const backdrop = document.createElement('div');
@@ -248,7 +248,7 @@
       excludeBtn.className = 'btn-ghost';
       excludeBtn.style.padding = '2px 6px';
       excludeBtn.style.fontSize = '10.5px';
-      excludeBtn.style.color = '#9CA3AF';
+      excludeBtn.style.color = '#9A9A9A';
       excludeBtn.textContent = hostname
         ? (ar ? `استثناء ${hostname}` : `Exclude ${hostname}`)
         : (ar ? 'استثناء الموقع' : 'Exclude site');

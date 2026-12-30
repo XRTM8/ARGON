@@ -8,8 +8,8 @@
   justify-content: center;
   padding: 20px;
   background: var(--argon-backdrop);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
   animation: argon-backdrop-enter 0.14s ease-out;
 }
 .flow-dialog {
@@ -19,9 +19,10 @@
   text-align: center;
   border-radius: var(--argon-radius-lg);
   background: var(--argon-panel);
-  border: 1px solid var(--argon-border-active);
+  border: 1px solid var(--argon-border-hover);
   box-shadow: var(--argon-shadow);
-  animation: argon-panel-enter 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  opacity: 1;
+  animation: argon-panel-enter 0.16s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .dialog-symbol {
   width: 48px;
@@ -74,7 +75,8 @@
   border: 1px solid var(--argon-border-hover);
   box-shadow: var(--argon-shadow);
   overflow: hidden;
-  animation: argon-panel-enter 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+  opacity: 1;
+  animation: argon-panel-enter 0.14s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .command-search {
   display: flex;
@@ -262,6 +264,8 @@
   background: var(--argon-panel);
   border: 1px solid var(--argon-border-hover);
   box-shadow: var(--argon-shadow);
+  opacity: 1;
+  animation: argon-panel-enter 0.16s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .cookie-modal-head {
   display: flex;

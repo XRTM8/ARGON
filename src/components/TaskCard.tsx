@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import type { DownloadTask } from '../types/downloader';
 import { formatBytes, formatSpeed, formatEta, humanizeErrorMessage } from '../core/segmentation';
+import { diagnoseDownloadError } from '../core/errorDiagnostics';
 import { downloadHost } from '../core/downloadInput';
 import { downloadManager } from '../core/downloadManager';
 import { isAndroidRuntime } from '../core/safeArea';
@@ -282,22 +283,30 @@ export const TaskCard = memo(function TaskCard({
         </div>
       )}
 
-      {task.errorMessage && (
-        <div className="task-error" role="alert">
-          <AlertCircle size={14} />
-          <span style={{ flex: 1 }}>{humanizeErrorMessage(task.errorMessage, lang)}</span>
-          {!expanded && (
-            <button
-              type="button"
-              className="text-button"
-              style={{ flexShrink: 0, color: 'var(--argon-accent)' }}
-              onClick={() => setExpanded(true)}
-            >
-              {ar ? 'تحديث الرابط / التفاصيل' : 'Update URL / Details'}
-            </button>
-          )}
-        </div>
-      )}
+      {task.errorMessage && (() => {
+        const diag = diagnoseDownloadError(task.errorMessage, lang);
+        return (
+          <div className="task-error" role="alert">
+            <AlertCircle size={14} />
+            <span style={{ flex: 1 }}>
+              <strong>{diag.title}</strong>
+              {diag.code === 'unknown' && diag.detail !== diag.title ? ` — ${diag.detail}` : ''}
+            </span>
+            {!expanded && (
+              <button
+                type="button"
+                className="text-button"
+                style={{ flexShrink: 0, color: 'var(--argon-accent)' }}
+                onClick={() => setExpanded(true)}
+              >
+                {diag.recovery === 'refresh_url'
+                  ? (ar ? 'استبدال الرابط' : 'Replace URL')
+                  : (ar ? 'التفاصيل' : 'Details')}
+              </button>
+            )}
+          </div>
+        );
+      })()}
 
       {task.resumeNotice && (
         <p className="task-resume-notice" role="status">

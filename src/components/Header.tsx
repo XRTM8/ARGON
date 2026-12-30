@@ -4,18 +4,12 @@ import {
   Send,
   History,
   Puzzle,
-  Sliders,
-  Gauge
+  Sliders
 } from 'lucide-react';
-import { ArgonMark } from './ArgonMark';
-import { formatSpeed } from '../core/segmentation';
-import { downloadManager } from '../core/downloadManager';
 import type { DownloadStats } from '../types/downloader';
 
 export type MainViewTab = 'downloads' | 'sharing' | 'clipboard' | 'history' | 'browser' | 'settings';
-export const CURRENT_VERSION = '3.4.5';
-
-const SPEED_PRESETS = [0, 5 * 1024 * 1024, 2 * 1024 * 1024, 1024 * 1024, 512 * 1024];
+export const CURRENT_VERSION = '3.4.6';
 
 interface Props {
   lang: 'ar' | 'en';
@@ -26,17 +20,9 @@ interface Props {
   stats?: DownloadStats;
 }
 
-export const Header = memo(function Header({ lang, activeTab, onTabChange, activeCount, runtime, stats }: Props) {
+export const Header = memo(function Header({ lang, activeTab, onTabChange, activeCount, runtime }: Props) {
   const ar = lang === 'ar';
   const isFlowActive = activeTab === 'sharing' || activeTab === 'clipboard';
-  const currentLimit = stats?.speedLimitBytesPerSec || 0;
-  const showSpeedBlock = (stats?.activeCount ?? 0) > 0 || currentLimit > 0;
-
-  const cycleSpeedLimit = () => {
-    const idx = SPEED_PRESETS.indexOf(currentLimit);
-    const next = SPEED_PRESETS[(idx + 1) % SPEED_PRESETS.length];
-    void downloadManager.updateSettings({ globalSpeedLimitBytes: next });
-  };
 
   const links: Array<{
     id: MainViewTab;
@@ -77,9 +63,6 @@ export const Header = memo(function Header({ lang, activeTab, onTabChange, activ
   return (
     <aside className="argon-sidebar">
       <div className="argon-brand" dir={ar ? 'rtl' : 'ltr'}>
-        <div className="argon-emblem-wrap">
-          <ArgonMark size={20} />
-        </div>
         <div className="argon-brand-text">
           <strong>{ar ? 'آرغون' : 'ARGON'}</strong>
         </div>
@@ -120,27 +103,6 @@ export const Header = memo(function Header({ lang, activeTab, onTabChange, activ
           <Sliders size={17} />
           <span>{ar ? 'الإعدادات' : 'Settings'}</span>
         </button>
-        {showSpeedBlock && stats && (
-          <button
-            type="button"
-            className="engine-status-pill"
-            onClick={cycleSpeedLimit}
-            title={ar ? 'انقر لتغيير سقف السرعة' : 'Click to cycle speed limit'}
-            dir="ltr"
-            style={{ width: '100%', justifyContent: 'space-between', cursor: 'pointer' }}
-          >
-            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: stats.activeCount > 0 ? 'var(--argon-telemetry)' : 'var(--argon-muted)', fontFamily: 'var(--font-mono)', fontSize: 11.5 }}>
-              <ArrowDownToLine size={12} />
-              {formatSpeed(stats.currentTotalSpeed)}
-            </span>
-            {currentLimit > 0 && (
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 4, color: 'var(--argon-accent)', fontFamily: 'var(--font-mono)', fontSize: 10.5 }}>
-                <Gauge size={11} />
-                {formatSpeed(currentLimit)}
-              </span>
-            )}
-          </button>
-        )}
         {runtime !== 'ready' && (
           <div className="engine-status-pill">
             <span className="status-dot offline" />

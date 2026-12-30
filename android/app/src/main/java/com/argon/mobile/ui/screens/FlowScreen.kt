@@ -17,15 +17,13 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AttachFile
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Devices
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.QrCode
 import androidx.compose.material.icons.filled.QrCodeScanner
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.WifiFind
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -47,9 +45,11 @@ import com.argon.mobile.FlowPeerItem
 import com.argon.mobile.ui.AppLang
 import com.argon.mobile.ui.UiStrings
 import com.argon.mobile.ui.components.ArgonBidi
+import com.argon.mobile.ui.components.ArgonShimmerBlock
 import com.argon.mobile.ui.components.QrHelpers
 import com.argon.mobile.ui.components.SlidingCapsuleTabs
 import com.argon.mobile.ui.components.performCrispTick
+import com.argon.mobile.ui.components.rememberArgonShimmerBrush
 import com.argon.mobile.ui.theme.*
 import com.journeyapps.barcodescanner.ScanContract
 import com.journeyapps.barcodescanner.ScanOptions
@@ -208,15 +208,22 @@ fun FlowScreen(
                                 }
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     val trimmedClip = clip.text.trim()
-                                    if (trimmedClip.startsWith("http://", true) || trimmedClip.startsWith("https://", true)) {
-                                        IconButton(
+                                    val isDownloadableUrl = trimmedClip.startsWith("http://", true) ||
+                                        trimmedClip.startsWith("https://", true) ||
+                                        trimmedClip.startsWith("magnet:?", true)
+                                    if (isDownloadableUrl) {
+                                        TextButton(
                                             onClick = {
                                                 view.performCrispTick()
                                                 EngineHolder.addDownload(url = trimmedClip)
-                                            },
-                                            modifier = Modifier.size(34.dp)
+                                                EngineHolder.showInfo(
+                                                    if (isAr) "تمت الإضافة إلى التنزيلات" else "Added to Downloads"
+                                                )
+                                            }
                                         ) {
-                                            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = strings.startDownload, modifier = Modifier.size(16.dp), tint = ArgonAccent)
+                                            Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(16.dp), tint = ArgonAccent)
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(if (isAr) "تنزيل" else "Download", color = ArgonAccent)
                                         }
                                     }
                                     TextButton(onClick = {
@@ -485,13 +492,19 @@ fun FlowScreen(
                             style = MaterialTheme.typography.titleSmall,
                             color = ArgonTextPrimary
                         )
-                        LinearProgressIndicator(
-                            color = ArgonTelemetry,
-                            trackColor = ArgonSurfaceVariant,
+                        Text(
+                            text = if (isAr) "إن لم يظهر الجهاز، استخدم رمز QR أو العنوان اليدوي أعلاه."
+                            else "If a phone restricts discovery, use QR or IP:Port above.",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = ArgonTextSecondary
+                        )
+                        val shimmerBrush = rememberArgonShimmerBrush()
+                        ArgonShimmerBlock(
+                            brush = shimmerBrush,
+                            shape = RoundedCornerShape(10.dp),
                             modifier = Modifier
-                                .width(140.dp)
-                                .height(3.dp)
-                                .clip(RoundedCornerShape(2.dp))
+                                .fillMaxWidth(0.75f)
+                                .height(10.dp)
                         )
                     }
                 }
@@ -626,72 +639,6 @@ fun FlowScreen(
             }
         }
 
-        if (state.flowTransfers.isNotEmpty()) {
-            item {
-                Text(
-                    strings.transfersTitle,
-                    style = MaterialTheme.typography.labelLarge,
-                    color = ArgonTextSecondary,
-                    modifier = Modifier.padding(top = 4.dp)
-                )
-            }
-        }
-
-        items(state.flowTransfers, key = { "tr_${it.id}" }) { tr ->
-            Surface(
-                color = Color.Transparent,
-                shape = RoundedCornerShape(16.dp),
-                border = ArgonObsidianBorder,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(ArgonObsidianCardBrush)
-                        .padding(12.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(tr.name, maxLines = 1, overflow = TextOverflow.Ellipsis, color = ArgonTextPrimary)
-                            Text(
-                                "${tr.direction} • ${tr.peerName} • ${tr.status}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = ArgonTextSecondary
-                            )
-                            tr.exported?.let { exp ->
-                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                    Text(exp.displayPath, style = MaterialTheme.typography.labelSmall, color = ArgonSuccess)
-                                }
-                            }
-                        }
-                        if (tr.status == "active" || tr.status == "pending") {
-                            IconButton(onClick = { EngineHolder.cancelFlowTransfer(tr.id) }) {
-                                Icon(Icons.Default.Close, contentDescription = strings.cancel, tint = ArgonTextSecondary)
-                            }
-                        } else if (tr.exported?.uri != null) {
-                            IconButton(onClick = { EngineHolder.openExported(tr.exported) }) {
-                                Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = strings.openFile, tint = ArgonPrimary)
-                            }
-                            IconButton(onClick = { EngineHolder.shareExported(tr.exported) }) {
-                                Icon(Icons.Default.Share, contentDescription = strings.shareFile, tint = ArgonPrimary)
-                            }
-                        }
-                    }
-                    if (tr.total > 0 && tr.status == "active") {
-                        Spacer(Modifier.height(8.dp))
-                        LinearProgressIndicator(
-                            progress = { (tr.bytes.toFloat() / tr.total.toFloat()).coerceIn(0f, 1f) },
-                            color = ArgonTelemetry,
-                            trackColor = ArgonSurfaceVariant,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(3.dp)
-                                .clip(RoundedCornerShape(2.dp))
-                        )
-                    }
-                }
-            }
-        }
     }
 
     targetPeerForText?.let { peer ->

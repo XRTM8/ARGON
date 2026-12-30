@@ -14,6 +14,7 @@ import { TaskList } from './components/TaskList';
 import { FlowDialogs } from './components/flow/FlowDialogs';
 import { SendDownloadDialog } from './components/flow/SendDownloadDialog';
 import { ClipboardToast } from './components/ClipboardToast';
+import { StatusBanner } from './components/StatusBanner';
 import type { SettingsTab } from './components/SettingsView';
 import { downloadManager } from './core/downloadManager';
 import { haptics } from './core/haptics';
@@ -261,6 +262,12 @@ export function App() {
           onEnterMiniMode={() => void toggleMiniMode(true)}
         />
 
+        <StatusBanner
+          lang={lang}
+          runtime={runtime}
+          onRetry={() => void downloadManager.refreshFromNative()}
+        />
+
         {(update.phase === 'ready' || update.phase === 'available') && activeView !== 'settings' && (
           <div className="update-ready-notice" role="status">
             <span>
@@ -376,13 +383,20 @@ export function App() {
                   </div>
                   )}
 
-                  <TaskList {...taskProps} mode="all" />
+                  <TaskList {...taskProps} flowTransfers={flow.snapshot?.transfers ?? []} mode="all" />
                 </div>
 
                 {inspectedTask && (
                   <div className="desktop-inspector-wrap">
                     <Suspense fallback={null}>
-                      <TaskInspector key={inspectedTask.id} task={inspectedTask} lang={lang} onClose={() => setInspectedId(null)} />
+                      <TaskInspector
+                        key={inspectedTask.id}
+                        task={inspectedTask}
+                        lang={lang}
+                        onClose={() => setInspectedId(null)}
+                        onOpenSharing={() => setActiveView('sharing')}
+                        onOpenSettings={() => openSettingsTab('general')}
+                      />
                     </Suspense>
                   </div>
                 )}
@@ -390,7 +404,7 @@ export function App() {
             </>
           )}
 
-          <Suspense fallback={<div className="view-loading-placeholder" aria-busy="true" aria-label={ar ? 'جارٍ التحميل…' : 'Loading…'} />}>
+          <Suspense fallback={<div className="view-loading-placeholder argon-shimmer" aria-busy="true" aria-label={ar ? 'جارٍ التحميل…' : 'Loading…'} />}>
             {activeView === 'sharing' && <SharingView lang={lang} onSwitchTab={setActiveView} />}
             {activeView === 'clipboard' && <ClipboardView lang={lang} onDownload={(url) => add(url)} onSwitchTab={setActiveView} />}
             {activeView === 'history' && <HistoryView lang={lang} tasks={tasks} />}

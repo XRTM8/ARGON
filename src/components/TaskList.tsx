@@ -1,13 +1,16 @@
 import { memo, useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { Search, X, ArrowDownToLine, CheckCircle2, SlidersHorizontal, Copy, Check, CheckSquare, Rows3 } from 'lucide-react';
+import { Search, X, ArrowDownToLine, CheckCircle2, SlidersHorizontal, Copy, Check, CheckSquare, Rows3, ArrowUpDown, Send } from 'lucide-react';
 import type { DownloadTask } from '../types/downloader';
+import type { FlowTransfer } from '../types/flow';
 import { TaskCard } from './TaskCard';
 import { TaskSelectionBar } from './tasks/TaskSelectionBar';
+import { FlowInlineTransferRow } from './flow/FlowInlineTransferRow';
 import { downloadManager } from '../core/downloadManager';
 import { writeClipboardText } from '../core/clipboard';
 
 interface Props {
   tasks: DownloadTask[];
+  flowTransfers?: FlowTransfer[];
   lang: 'ar' | 'en';
   mode?: 'all' | 'downloads' | 'finished';
   inspectedId?: string | null;
@@ -25,6 +28,7 @@ interface Props {
 
 export const TaskList = memo(function TaskList({
   tasks,
+  flowTransfers = [],
   lang,
   mode = 'all',
   inspectedId,
@@ -43,7 +47,35 @@ export const TaskList = memo(function TaskList({
   const [queue, setQueue] = useState('all');
   const [sort, setSort] = useState('newest');
   const [showFilters, setShowFilters] = useState(false);
+  const [sortOpen, setSortOpen] = useState(false);
+  const sortWrapRef = useRef<HTMLDivElement | null>(null);
   const [selectMode, setSelectMode] = useState(false);
+
+  useEffect(() => {
+    if (!sortOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (sortWrapRef.current && !sortWrapRef.current.contains(e.target as Node)) {
+        setSortOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSortOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [sortOpen]);
+
+  const sortOptions: ReadonlyArray<readonly [string, string]> = [
+    ['newest', ar ? 'الأحدث' : 'Newest'],
+    ['oldest', ar ? 'الأقدم' : 'Oldest'],
+    ['name', ar ? 'الاسم' : 'Name'],
+    ['size', ar ? 'الحجم' : 'Size']
+  ];
+  const activeSortLabel = sortOptions.find(([v]) => v === sort)?.[1] ?? (ar ? 'الأحدث' : 'Newest');
   const [compact, setCompact] = useState(() => {
     try {
       return localStorage.getItem('argon_list_density') === 'compact';
@@ -81,13 +113,21 @@ export const TaskList = memo(function TaskList({
   const hasActiveFilter = status !== 'all' || category !== 'all' || queue !== 'all' || sort !== 'newest';
 
   const statusCounts = useMemo(() => {
-    const counts = { all: inMode.length, downloading: 0, queued: 0, paused: 0, completed: 0, error: 0 };
+    const counts = { all: inMode.length, downloading: 0, queued: 0, paused: 0, completed: 0, error: 0, flow: flowTransfers.length };
     for (let i = 0; i < inMode.length; i++) {
       const s = inMode[i].status;
       if (s in counts) counts[s as keyof typeof counts] += 1;
     }
     return counts;
-  }, [inMode]);
+  }, [inMode, flowTransfers.length]);
+
+  const filteredFlowTransfers = useMemo(() => {
+    if (!flowTransfers.length) return [];
+    const q = query.trim().toLowerCase();
+    return flowTransfers
+      .filter((t) => !q || `${t.name} ${t.peerName}`.toLowerCase().includes(q))
+      .slice(0, status === 'flow' ? 50 : 6);
+  }, [flowTransfers, query, status]);
 
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -114,7 +154,8 @@ export const TaskList = memo(function TaskList({
         queued: 'في الانتظار',
         paused: 'متوقف',
         completed: 'مكتمل',
-        error: 'يحتاج انتباهك'
+        error: 'يحتاج انتباهك',
+        flow: 'Flow'
       }
     : {
         all: 'All statuses',
@@ -122,7 +163,8 @@ export const TaskList = memo(function TaskList({
         queued: 'Queued',
         paused: 'Paused',
         completed: 'Completed',
-        error: 'Needs attention'
+        error: 'Needs attention',
+        flow: 'Flow'
       };
 
   const filtered = useMemo(
@@ -201,7 +243,7 @@ export const TaskList = memo(function TaskList({
     const ro = new ResizeObserver(update);
     ro.observe(container);
     return () => ro.disconnect();
-  }, [status, statusCounts.error, statusCounts.paused, inMode.length, mode, lang]);
+  }, [status, statusCounts.error, statusCounts.paused, statusCounts.flow, inMode.length, mode, lang]);
 
   useEffect(() => {
     if (visibleLimit >= filtered.length) return;
@@ -237,7 +279,7 @@ export const TaskList = memo(function TaskList({
 
   return (
     <section className="download-list" aria-label={ar ? 'قائمة التنزيلات' : 'Download list'}>
-      {inMode.length > 0 && (
+      {(inMode.length > 0 || flowTransfers.length > 0) && (
         <div className="list-tools">
           {(mode === 'all' || mode === 'downloads') && (
             <div
@@ -256,10 +298,11 @@ export const TaskList = memo(function TaskList({
                   }}
                 />
               )}
-              {(['all', 'downloading', 'paused', 'completed', 'error'] as const).map((key) => {
+              {(['all', 'downloading', 'paused', 'completed', 'error', 'flow'] as const).map((key) => {
                 const count = statusCounts[key];
                 if (key === 'error' && count === 0 && status !== 'error') return null;
                 if (key === 'paused' && count === 0 && status !== 'paused') return null;
+                if (key === 'flow' && count === 0 && status !== 'flow') return null;
                 const activePill = status === key;
                 return (
                   <button
@@ -327,9 +370,46 @@ export const TaskList = memo(function TaskList({
               )}
             </div>
 
+            <div className="sort-dropdown-wrap" ref={sortWrapRef}>
+              <button
+                type="button"
+                className={`action-button filter-toggle ${sortOpen || sort !== 'newest' ? 'is-active' : ''}`}
+                aria-haspopup="menu"
+                aria-expanded={sortOpen}
+                onClick={() => setSortOpen((v) => !v)}
+                title={ar ? 'ترتيب التنزيلات' : 'Sort downloads'}
+              >
+                <ArrowUpDown size={14} />
+                <span>{activeSortLabel}</span>
+              </button>
+              {sortOpen && (
+                <div className="sort-dropdown-menu" role="menu" aria-label={ar ? 'ترتيب التنزيلات' : 'Sort downloads'}>
+                  {sortOptions.map(([value, label]) => {
+                    const isSelected = sort === value;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        role="menuitemradio"
+                        aria-checked={isSelected}
+                        className={`sort-dropdown-item ${isSelected ? 'is-selected' : ''}`}
+                        onClick={() => {
+                          setSort(value);
+                          setSortOpen(false);
+                        }}
+                      >
+                        <span>{label}</span>
+                        {isSelected && <Check size={13} />}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+
             <button
               type="button"
-              className={`action-button filter-toggle ${showFilters || hasActiveFilter ? 'is-active' : ''}`}
+              className={`action-button filter-toggle ${showFilters || status !== 'all' || category !== 'all' || queue !== 'all' ? 'is-active' : ''}`}
               aria-expanded={showFilters}
               onClick={() => setShowFilters((v) => !v)}
               title={ar ? 'تصفية وترتيب' : 'Filter & sort'}
@@ -401,18 +481,6 @@ export const TaskList = memo(function TaskList({
                 <option value="night">{ar ? 'ليلي' : 'Night'}</option>
                 <option value="media">{ar ? 'وسائط' : 'Media'}</option>
               </select>
-              <select aria-label={ar ? 'الترتيب' : 'Sort'} value={sort} onChange={(event) => setSort(event.target.value)}>
-                {[
-                  ['newest', ar ? 'الأحدث' : 'Newest'],
-                  ['oldest', ar ? 'الأقدم' : 'Oldest'],
-                  ['name', ar ? 'الاسم' : 'Name'],
-                  ['size', ar ? 'الحجم' : 'Size']
-                ].map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </select>
               <button
                 type="button"
                 className="text-button"
@@ -449,9 +517,9 @@ export const TaskList = memo(function TaskList({
         }}
       />
 
-      {filtered.length > 0 ? (
+      {(status === 'flow' ? filteredFlowTransfers.length > 0 : (filtered.length > 0 || (status === 'all' && filteredFlowTransfers.length > 0))) ? (
         <div className={`download-table ${selectMode ? 'is-select-mode' : ''} ${compact ? 'is-compact' : ''}`.trim()}>
-          {selectMode && (
+          {status !== 'flow' && selectMode && (
             <div className="list-column-head">
               <label>
                 <input
@@ -470,7 +538,7 @@ export const TaskList = memo(function TaskList({
               <span />
             </div>
           )}
-          {visibleTasks.map((task, index) => {
+          {status !== 'flow' && visibleTasks.map((task, index) => {
             const showCompletedDivider =
               mode === 'all' &&
               task.status === 'completed' &&
@@ -502,7 +570,20 @@ export const TaskList = memo(function TaskList({
               </div>
             );
           })}
-          {visibleLimit < filtered.length && (
+          {(status === 'flow' || (status === 'all' && mode === 'all' && filteredFlowTransfers.length > 0)) && (
+            <div style={{ display: 'contents' }}>
+              {status === 'all' && filtered.length > 0 && (
+                <div className="list-section-divider flow-section-divider">
+                  <Send size={12} />
+                  <span>{ar ? 'تحويلات Flow المحلية' : 'Local Flow transfers'}</span>
+                </div>
+              )}
+              {filteredFlowTransfers.map((transfer) => (
+                <FlowInlineTransferRow key={`flow-${transfer.id}`} transfer={transfer} lang={lang} />
+              ))}
+            </div>
+          )}
+          {status !== 'flow' && visibleLimit < filtered.length && (
             <div ref={sentinelRef} style={{ display: 'flex', justifyContent: 'center', padding: '16px' }}>
               <button
                 type="button"
@@ -581,6 +662,7 @@ export const TaskList = memo(function TaskList({
   );
 }, (prev, next) => (
   prev.tasks === next.tasks
+  && prev.flowTransfers === next.flowTransfers
   && prev.lang === next.lang
   && prev.mode === next.mode
   && prev.inspectedId === next.inspectedId

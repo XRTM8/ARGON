@@ -11,12 +11,15 @@ import {
   ExternalLink,
   AlertCircle,
   Magnet,
-  Archive
+  Archive,
+  Send
 } from 'lucide-react';
 import type { DownloadTask, QueueId, RemoteZipEntry } from '../types/downloader';
 import { formatBytes, formatSpeed, formatEta, humanizeErrorMessage } from '../core/segmentation';
+import { diagnoseDownloadError } from '../core/errorDiagnostics';
 import { writeClipboardText } from '../core/clipboard';
 import { downloadManager } from '../core/downloadManager';
+import { useFlow } from '../core/useFlow';
 import { isAndroidRuntime } from '../core/safeArea';
 import { InspectorZipExplorer } from './tasks/InspectorZipExplorer';
 
@@ -24,11 +27,14 @@ interface Props {
   task: DownloadTask;
   lang: 'ar' | 'en';
   onClose: () => void;
+  onOpenSharing?: () => void;
+  onOpenSettings?: () => void;
 }
 
-export function TaskInspector({ task: taskProp, lang, onClose }: Props) {
+export function TaskInspector({ task: taskProp, lang, onClose, onOpenSharing, onOpenSettings }: Props) {
   const ar = lang === 'ar';
   const android = isAndroidRuntime();
+  const flow = useFlow();
   const [liveTask, setLiveTask] = useState<DownloadTask>(taskProp);
   const [copied, setCopied] = useState(false);
   const [hashCopied, setHashCopied] = useState(false);
@@ -39,13 +45,91 @@ export function TaskInspector({ task: taskProp, lang, onClose }: Props) {
   const [zipEntries, setZipEntries] = useState<RemoteZipEntry[] | null>(null);
   const [zipLoading, setZipLoading] = useState(false);
   const [zipStatus, setZipStatus] = useState('');
+  const [peerMenuOpen, setPeerMenuOpen] = useState(false);
+  const [selectedPeerIds, setSelectedPeerIds] = useState<Set<string>>(new Set());
+  const [sendBusy, setSendBusy] = useState(false);
+  const [sendStatus, setSendStatus] = useState('');
+  const refreshInputRef = useRef<HTMLInputElement | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hashTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const sendTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => () => {
     if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
     if (hashTimerRef.current) clearTimeout(hashTimerRef.current);
+    if (sendTimerRef.current) clearTimeout(sendTimerRef.current);
   }, []);
+
+  const readyPeers = (flow.snapshot?.enabled ? flow.snapshot.peers : []).filter(
+    (peer) => peer.trusted && peer.online
+  );
+  const selectedReadyPeers = readyPeers.filter((peer) => selectedPeerIds.has(peer.id));
+
+  useEffect(() => {
+    if (!peerMenuOpen) return;
+    if (readyPeers.length < 2) {
+      setPeerMenuOpen(false);
+      return;
+    }
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setPeerMenuOpen(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [peerMenuOpen, readyPeers.length]);
+
+  const sendToPeers = async (targets: Array<{ id: string; name: string }>) => {
+    if (!targets.length) return;
+    setPeerMenuOpen(false);
+    setSendBusy(true);
+    setActionError('');
+    setSendStatus('');
+    try {
+      const results = await Promise.allSettled(
+        targets.map((peer) => flow.client.sendDownload(taskProp.id, peer.id))
+      );
+      const succeeded: string[] = [];
+      const failed: string[] = [];
+      results.forEach((res, idx) => {
+        if (res.status === 'fulfilled') succeeded.push(targets[idx].name);
+        else failed.push(targets[idx].name);
+      });
+
+      if (succeeded.length === targets.length) {
+        setSelectedPeerIds(new Set());
+        setSendStatus(
+          targets.length === 1
+            ? (ar ? `تم الإرسال إلى ${succeeded[0]}` : `Sent to ${succeeded[0]}`)
+            : (ar ? `تم الإرسال إلى ${succeeded.length}/${targets.length} أجهزة` : `Sent to ${succeeded.length}/${targets.length} devices`)
+        );
+        if (sendTimerRef.current) clearTimeout(sendTimerRef.current);
+        sendTimerRef.current = setTimeout(() => setSendStatus(''), 4000);
+      } else if (succeeded.length > 0) {
+        setSendStatus(
+          ar
+            ? `أُرسل إلى ${succeeded.length}/${targets.length} · تعذّر الإرسال إلى: ${failed.join(', ')}`
+            : `Sent to ${succeeded.length}/${targets.length} · Failed: ${failed.join(', ')}`
+        );
+      } else {
+        setActionError(
+          ar
+            ? `تعذّر إرسال الملف إلى: ${failed.join(', ')}`
+            : `Could not send file to: ${failed.join(', ')}`
+        );
+      }
+    } finally {
+      setSendBusy(false);
+    }
+  };
+
+  const togglePeerSelection = (peerId: string) => {
+    setSelectedPeerIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(peerId)) next.delete(peerId);
+      else next.add(peerId);
+      return next;
+    });
+  };
 
   useEffect(() => {
     setLiveTask(taskProp);
@@ -61,6 +145,7 @@ export function TaskInspector({ task: taskProp, lang, onClose }: Props) {
   }, [taskProp.id]);
 
   const task = liveTask;
+  const diagnosis = task.errorMessage ? diagnoseDownloadError(task.errorMessage, lang) : null;
 
   const known = task.totalBytes > 0;
   const completed = task.status === 'completed';
@@ -86,6 +171,44 @@ export function TaskInspector({ task: taskProp, lang, onClose }: Props) {
           <X size={15} />
         </button>
       </div>
+
+      {/* Actionable Error Diagnosis */}
+      {diagnosis && (
+        <div className="inspector-diagnosis" role="alert">
+          <div className="inspector-diagnosis-head">
+            <AlertCircle size={14} className="status-danger" />
+            <strong>{diagnosis.title}</strong>
+          </div>
+          <p>{diagnosis.detail}</p>
+          {diagnosis.recovery === 'refresh_url' && (
+            <button
+              type="button"
+              className="action-button"
+              onClick={() => refreshInputRef.current?.focus()}
+            >
+              {diagnosis.actionLabel}
+            </button>
+          )}
+          {diagnosis.recovery === 'retry' && (
+            <button
+              type="button"
+              className="action-button"
+              onClick={() => downloadManager.resumeTask(task.id)}
+            >
+              {diagnosis.actionLabel}
+            </button>
+          )}
+          {diagnosis.recovery === 'storage' && onOpenSettings && (
+            <button
+              type="button"
+              className="action-button"
+              onClick={onOpenSettings}
+            >
+              {diagnosis.actionLabel}
+            </button>
+          )}
+        </div>
+      )}
 
       {/* Live Segment Connection Matrix */}
       <div>
@@ -282,6 +405,7 @@ export function TaskInspector({ task: taskProp, lang, onClose }: Props) {
           <label htmlFor={`ins-ref-${task.id}`}>{ar ? 'استبدال رابط منتهٍ' : 'Replace expired URL'}</label>
           <div>
             <input
+              ref={refreshInputRef}
               id={`ins-ref-${task.id}`}
               type="url"
               dir="ltr"
@@ -322,6 +446,38 @@ export function TaskInspector({ task: taskProp, lang, onClose }: Props) {
           </button>
         )}
 
+        {completed && task.savePath && (
+          <button
+            type="button"
+            className="action-button"
+            disabled={sendBusy}
+            onClick={() => {
+              if (readyPeers.length === 0) {
+                onOpenSharing?.();
+              } else if (readyPeers.length === 1) {
+                void sendToPeers([readyPeers[0]]);
+              } else {
+                setPeerMenuOpen((v) => {
+                  const next = !v;
+                  if (next && selectedPeerIds.size === 0) {
+                    setSelectedPeerIds(new Set(readyPeers.map((p) => p.id)));
+                  }
+                  return next;
+                });
+              }
+            }}
+          >
+            <Send size={14} />
+            <span>
+              {sendBusy
+                ? (ar ? 'جارٍ الإرسال…' : 'Sending…')
+                : readyPeers.length === 0
+                  ? (ar ? 'اقتران جهاز' : 'Pair device')
+                  : (ar ? 'إرسال لجهاز' : 'Send to device')}
+            </span>
+          </button>
+        )}
+
         {completed && task.savePath && android && (
           <>
             <button className="action-button" onClick={() => void downloadManager.openFile(task.savePath).catch((e) => setActionError(String(e)))}>
@@ -357,6 +513,44 @@ export function TaskInspector({ task: taskProp, lang, onClose }: Props) {
           </button>
         )}
       </div>
+
+      {peerMenuOpen && readyPeers.length > 1 && (
+        <div className="inspector-peer-menu" role="group" aria-label={ar ? 'اختر الأجهزة المستقبلة' : 'Select recipient devices'}>
+          {readyPeers.map((peer) => {
+            const checked = selectedPeerIds.has(peer.id);
+            return (
+              <label key={peer.id} className="inspector-peer-item">
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 8, minWidth: 0 }}>
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => togglePeerSelection(peer.id)}
+                  />
+                  <span dir="auto">{peer.name}</span>
+                </span>
+              </label>
+            );
+          })}
+          <button
+            type="button"
+            className="action-button primary"
+            style={{ marginTop: 4, minHeight: 32, fontSize: 12 }}
+            disabled={sendBusy || selectedReadyPeers.length === 0}
+            onClick={() => void sendToPeers(selectedReadyPeers)}
+          >
+            <Send size={13} />
+            <span>
+              {ar
+                ? `إرسال إلى المحدد (${selectedReadyPeers.length})`
+                : `Send to selected (${selectedReadyPeers.length})`}
+            </span>
+          </button>
+        </div>
+      )}
+
+      {sendStatus && (
+        <p className="inspector-send-status" role="status">{sendStatus}</p>
+      )}
 
       {zipEntries && (
         <InspectorZipExplorer

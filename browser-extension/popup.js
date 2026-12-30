@@ -79,7 +79,7 @@ async function check(){
   const ping=await connection();online=true;hasFfmpeg=!!ping.capabilities?.includes('ffmpeg-hls');
   needsPairing=!!ping.authRequired&&!ping.authenticated;
   $('pairBox').hidden=!needsPairing;
-  if(needsPairing){$('statusText').textContent=t('بانتظار مفتاح الربط','Pairing required');$('statusDot').className='dot';setTimeout(()=>{try{$('bridgeTokenInput').focus();}catch{}},40);}
+  if(needsPairing){$('statusText').textContent=t('بانتظار مفتاح الربط','Pairing required');$('statusDot').className='dot';setTimeout(()=>{if(!$('pairBox').hidden)try{$('bridgeTokenInput').focus();}catch{}},40);}
   else{$('statusText').textContent=t('متصل بـ ARGON','Connected to ARGON');$('statusDot').className='dot online';}
   $('statusHelp').hidden=true;
  }
@@ -148,6 +148,7 @@ $('grabAllBtn').addEventListener('click',async()=>{
  }
  finally{busy=false;render();void check();}
 });
+$('bridgeTokenInput').addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();$('saveTokenBtn').click();}});
 $('saveTokenBtn').addEventListener('click',async()=>{
  const token=$('bridgeTokenInput').value.trim();
  if(!token){message(t('أدخل مفتاح الربط أولاً.','Enter a Bridge Key first.'),true);return;}
@@ -178,7 +179,7 @@ $('cookiesToggle').addEventListener('change',async()=>{
  settings.forwardCookies=want;await chrome.storage.local.set({forwardCookies:want});
 });
 $('minSize').value=String(settings.minSizeBytes);$('minSize').addEventListener('change',async()=>{settings.minSizeBytes=Number($('minSize').value);await chrome.storage.local.set({minSizeBytes:settings.minSizeBytes});});
-$('excludeSite').addEventListener('click',async()=>{const host=httpUrl(tab?.url)?.hostname;if(!host)return;settings.excludedHosts=excludedHost(tab.url,settings.excludedHosts)?settings.excludedHosts.filter(rule=>!excludedHost(tab.url,[rule])):[...settings.excludedHosts,host];await chrome.storage.local.set({excludedHosts:settings.excludedHosts});labels();});
+$('excludeSite').addEventListener('click',async()=>{const host=httpUrl(tab?.url)?.hostname;if(!host)return;const currentHosts=Array.isArray(settings.excludedHosts)?settings.excludedHosts:[];settings.excludedHosts=excludedHost(tab.url,currentHosts)?currentHosts.filter(rule=>!excludedHost(tab.url,[rule])):[...currentHosts,host];await chrome.storage.local.set({excludedHosts:settings.excludedHosts});labels();});
 $('manualForm').addEventListener('submit',event=>{event.preventDefault();const url=$('manualUrl').value.trim();if(httpUrl(url)||isMagnetUrl(url)){void send({url},()=>{$('manualUrl').value='';});}else if(url){message(t('أدخل رابط HTTP/HTTPS أو Magnet صالحاً.','Enter a valid HTTP/HTTPS or Magnet URL.'),true);}});
 try{[tab]=await chrome.tabs.query({active:true,currentWindow:true});}catch{/* No web tab is available. */}
 labels();void check();void scan();

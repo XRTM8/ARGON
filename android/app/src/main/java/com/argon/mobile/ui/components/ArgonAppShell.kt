@@ -32,15 +32,13 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.argon.mobile.EngineHolder
 import com.argon.mobile.EngineUiState
 import com.argon.mobile.MainActivity
+import com.argon.mobile.ui.AppLang
 import com.argon.mobile.ui.UiStrings
 import com.argon.mobile.ui.screens.DownloadsScreen
 import com.argon.mobile.ui.screens.FlowScreen
@@ -55,6 +53,7 @@ fun ArgonAppShell(state: EngineUiState, shortcutEvent: Pair<Long, String>? = nul
     val strings = remember(state.lang) { stringsFor(state.lang) }
     var currentTab by remember { mutableStateOf(ArgonTab.DOWNLOADS) }
     var urlInput by remember { mutableStateOf("") }
+    var focusUrlSignal by remember { mutableLongStateOf(0L) }
     val coroutineScope = rememberCoroutineScope()
 
     val downloadsListState = rememberLazyListState()
@@ -132,6 +131,11 @@ fun ArgonAppShell(state: EngineUiState, shortcutEvent: Pair<Long, String>? = nul
                     strings = strings
                 )
 
+                ConnectivityStatusPill(
+                    isArabic = state.lang == AppLang.AR,
+                    retryLabel = strings.retry
+                )
+
                 val bannerText = state.error ?: state.infoMessage
                 val bannerIsError = state.error != null
                 AnimatedVisibility(
@@ -163,7 +167,10 @@ fun ArgonAppShell(state: EngineUiState, shortcutEvent: Pair<Long, String>? = nul
                             probingMedia = state.probingMedia,
                             mediaProbe = state.mediaProbe,
                             mediaProbeError = state.mediaProbeError,
+                            flowTransfers = state.flowTransfers,
+                            flowPeers = state.flowPeers,
                             listState = downloadsListState,
+                            focusUrlSignal = focusUrlSignal,
                             onUrlChange = { next ->
                                 urlInput = next
                                 if (next.isBlank()) {
@@ -173,7 +180,9 @@ fun ArgonAppShell(state: EngineUiState, shortcutEvent: Pair<Long, String>? = nul
                             onStartDownload = { url, mediaInfoJson ->
                                 EngineHolder.addDownload(url = url, mediaInfoJson = mediaInfoJson)
                                 urlInput = ""
-                            }
+                            },
+                            onOpenFlow = { currentTab = ArgonTab.FLOW },
+                            onOpenSettings = { currentTab = ArgonTab.SETTINGS }
                         )
                         ArgonTab.FLOW -> FlowScreen(
                             state = state,
@@ -206,6 +215,13 @@ fun ArgonAppShell(state: EngineUiState, shortcutEvent: Pair<Long, String>? = nul
                             target.animateScrollToItem(0)
                         }
                     }
+                },
+                onLongPressDownloads = {
+                    currentTab = ArgonTab.DOWNLOADS
+                    coroutineScope.launch {
+                        downloadsListState.animateScrollToItem(0)
+                    }
+                    focusUrlSignal = System.currentTimeMillis()
                 }
             )
         }
@@ -246,27 +262,12 @@ private fun CompactHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            Surface(
-                color = ArgonAccentSoft,
-                shape = RoundedCornerShape(10.dp),
-                border = BorderStroke(1.dp, ArgonAccent.copy(alpha = 0.28f)),
-                modifier = Modifier.size(32.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    ArgonMark(size = 19.dp)
-                }
-            }
-            Text(
-                text = "ARGON",
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = ArgonTextPrimary
-            )
-        }
+        Text(
+            text = "ARGON",
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = ArgonTextPrimary
+        )
 
         AnimatedVisibility(
             visible = showStatus,
@@ -316,44 +317,6 @@ private fun CompactHeader(
                         color = ArgonTextPrimary
                     )
                 }
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatusBanner(
-    text: String,
-    isError: Boolean,
-    dismissLabel: String,
-    onDismiss: () -> Unit,
-) {
-    Surface(
-        color = Color.Transparent,
-        shape = RoundedCornerShape(14.dp),
-        border = if (isError) BorderStroke(1.dp, ArgonError.copy(alpha = 0.35f)) else ArgonObsidianBorder,
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(bottom = 8.dp)
-            .semantics { liveRegion = LiveRegionMode.Polite }
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(
-                    if (isError) argonTintedCardBrush(ArgonError, 0.06f) else ArgonObsidianCardBrush
-                )
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = text,
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.bodySmall,
-                color = if (isError) ArgonError else ArgonTextPrimary
-            )
-            TextButton(onClick = onDismiss) {
-                Text(dismissLabel, color = ArgonAccent)
             }
         }
     }

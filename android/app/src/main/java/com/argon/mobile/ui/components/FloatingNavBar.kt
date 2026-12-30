@@ -5,8 +5,9 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -66,6 +67,7 @@ fun BoxScope.FloatingNavBar(
     settingsUpdateBadge: Boolean,
     onSelectTab: (ArgonTab) -> Unit,
     onReselectTab: (ArgonTab) -> Unit = {},
+    onLongPressDownloads: () -> Unit = {},
 ) {
     val view = LocalView.current
     val bg = ArgonBackground
@@ -156,6 +158,12 @@ fun BoxScope.FloatingNavBar(
                                     onSelectTab(tab)
                                 }
                             },
+                            onLongClick = if (tab == ArgonTab.DOWNLOADS) {
+                                {
+                                    view.performCrispTick()
+                                    onLongPressDownloads()
+                                }
+                            } else null,
                             modifier = Modifier.weight(1f).fillMaxHeight()
                         )
                     }
@@ -165,6 +173,7 @@ fun BoxScope.FloatingNavBar(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun NavPillItem(
     label: String,
@@ -172,6 +181,7 @@ private fun NavPillItem(
     selected: Boolean,
     showBadge: Boolean = false,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val contentColor by animateColorAsState(
@@ -187,10 +197,11 @@ private fun NavPillItem(
     Row(
         modifier = modifier
             .clip(RoundedCornerShape(20.dp))
-            .clickable(
+            .combinedClickable(
                 interactionSource = interactionSource,
                 indication = null,
-                onClick = onClick
+                onClick = onClick,
+                onLongClick = onLongClick
             )
             .padding(horizontal = 6.dp),
         horizontalArrangement = Arrangement.Center,

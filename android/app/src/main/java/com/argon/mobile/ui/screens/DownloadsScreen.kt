@@ -18,6 +18,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CleaningServices
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
@@ -31,6 +33,8 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalFocusManager
@@ -48,15 +52,19 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.argon.mobile.DownloadItem
 import com.argon.mobile.EngineHolder
+import com.argon.mobile.FlowPeerItem
+import com.argon.mobile.FlowTransferItem
 import com.argon.mobile.MediaProbeResult
 import com.argon.mobile.ui.UiStrings
 import com.argon.mobile.ui.components.InAppBrowserDialog
+import com.argon.mobile.ui.components.MediaProbeSkeletonRow
 import com.argon.mobile.ui.components.SlidingCapsuleTabs
 import com.argon.mobile.ui.components.performCrispTick
 import com.argon.mobile.ui.theme.*
 import kotlinx.coroutines.delay
 
-private enum class DownloadFilter { ALL, ACTIVE, COMPLETED, ERROR }
+private enum class DownloadFilter { ALL, ACTIVE, COMPLETED, ERROR, FLOW }
+private enum class DownloadSort { DEFAULT, NAME, SIZE, PROGRESS }
 internal enum class MediaTab { VIDEO, AUDIO, IMAGE }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -68,22 +76,37 @@ fun DownloadsScreen(
     probingMedia: Boolean,
     mediaProbe: MediaProbeResult?,
     mediaProbeError: String?,
+    flowTransfers: List<FlowTransferItem> = emptyList(),
+    flowPeers: List<FlowPeerItem> = emptyList(),
     listState: LazyListState = rememberLazyListState(),
+    focusUrlSignal: Long = 0L,
     onUrlChange: (String) -> Unit,
     onStartDownload: (String, String?) -> Unit,
+    onOpenFlow: () -> Unit = {},
+    onOpenSettings: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
+    val urlFocusRequester = remember { FocusRequester() }
     val view = LocalView.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var searchQuery by remember { mutableStateOf("") }
     var filter by remember { mutableStateOf(DownloadFilter.ALL) }
+    var sortOrder by remember { mutableStateOf(DownloadSort.DEFAULT) }
+    var showSortMenu by remember { mutableStateOf(false) }
     var categoryFilter by remember { mutableStateOf<String?>(null) }
     var showAdvancedSheet by remember { mutableStateOf(false) }
     var showInAppBrowser by remember { mutableStateOf(false) }
     var showMediaSheet by remember { mutableStateOf(false) }
     var inspectorItem by remember { mutableStateOf<DownloadItem?>(null) }
+    var quickActionItem by remember { mutableStateOf<DownloadItem?>(null) }
     var refreshUrlItem by remember { mutableStateOf<DownloadItem?>(null) }
+
+    LaunchedEffect(focusUrlSignal) {
+        if (focusUrlSignal > 0L) {
+            runCatching { urlFocusRequester.requestFocus() }
+        }
+    }
     var selectionMode by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
     var confirmBatchDelete by remember { mutableStateOf(false) }
@@ -163,14 +186,24 @@ fun DownloadsScreen(
         Triple(items.size - completed - error, completed, error)
     }
 
-    val filtered = remember(items, searchQuery, filter, categoryFilter) {
-        items.filter { item ->
+    LaunchedEffect(statusCounts.third, flowTransfers.size, filter) {
+        if ((filter == DownloadFilter.ERROR && statusCounts.third == 0) ||
+            (filter == DownloadFilter.FLOW && flowTransfers.isEmpty())
+        ) {
+            filter = DownloadFilter.ALL
+        }
+    }
+
+    val filtered = remember(items, searchQuery, filter, categoryFilter, sortOrder) {
+        if (filter == DownloadFilter.FLOW) return@remember emptyList()
+        val base = items.filter { item ->
             val matchesFilter = when (filter) {
                 DownloadFilter.ALL -> true
                 DownloadFilter.ACTIVE -> !item.status.equals("completed", ignoreCase = true) &&
                     !item.status.equals("error", ignoreCase = true)
                 DownloadFilter.COMPLETED -> item.status.equals("completed", ignoreCase = true)
                 DownloadFilter.ERROR -> item.status.equals("error", ignoreCase = true)
+                DownloadFilter.FLOW -> false
             }
             val matchesCategory = categoryFilter == null || item.category.equals(categoryFilter, ignoreCase = true)
             val matchesQuery = searchQuery.isBlank() ||
@@ -178,6 +211,25 @@ fun DownloadsScreen(
                 item.url.contains(searchQuery, ignoreCase = true) ||
                 (item.mediaTitle?.contains(searchQuery, ignoreCase = true) == true)
             matchesFilter && matchesCategory && matchesQuery
+        }
+        when (sortOrder) {
+            DownloadSort.DEFAULT -> base
+            DownloadSort.NAME -> base.sortedBy { it.filename.lowercase() }
+            DownloadSort.SIZE -> base.sortedByDescending { maxOf(it.totalBytes, it.downloadedBytes) }
+            DownloadSort.PROGRESS -> base.sortedByDescending {
+                if (it.status.equals("completed", true)) 1.0f
+                else if (it.totalBytes > 0) (it.downloadedBytes.toFloat() / it.totalBytes.toFloat()).coerceIn(0f, 1f)
+                else 0f
+            }
+        }
+    }
+
+    val filteredFlowTransfers = remember(flowTransfers, searchQuery, filter) {
+        if (filter != DownloadFilter.ALL && filter != DownloadFilter.FLOW) return@remember emptyList()
+        flowTransfers.filter { tr ->
+            searchQuery.isBlank() ||
+                tr.name.contains(searchQuery, ignoreCase = true) ||
+                tr.peerName.contains(searchQuery, ignoreCase = true)
         }
     }
 
@@ -256,11 +308,15 @@ fun DownloadsScreen(
                                 }
                             }
                         } else null,
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(urlFocusRequester)
                     )
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(urlFocusRequester),
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         OmniActionPill(
@@ -344,19 +400,14 @@ fun DownloadsScreen(
                     }
 
                     if (probingMedia) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            modifier = Modifier.padding(horizontal = 4.dp)
+                        Column(
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier.padding(horizontal = 2.dp, vertical = 2.dp)
                         ) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                strokeWidth = 2.dp,
-                                color = ArgonAccent
-                            )
+                            MediaProbeSkeletonRow()
                             Text(
                                 text = strings.probingMedia,
-                                style = MaterialTheme.typography.bodySmall,
+                                style = MaterialTheme.typography.labelSmall,
                                 color = ArgonTextSecondary
                             )
                         }
@@ -422,19 +473,23 @@ fun DownloadsScreen(
             }
         }
 
-        if (items.isNotEmpty()) {
+        if (items.isNotEmpty() || flowTransfers.isNotEmpty()) {
             item(key = "filter_bar", contentType = "filter_bar") {
                 val (activeCount, completedCount, errorCount) = statusCounts
-                val visibleFilters = remember(errorCount) {
-                    DownloadFilter.entries.filter { it != DownloadFilter.ERROR || errorCount > 0 }
+                val visibleFilters = remember(errorCount, flowTransfers.size) {
+                    DownloadFilter.entries.filter {
+                        (it != DownloadFilter.ERROR || errorCount > 0) &&
+                            (it != DownloadFilter.FLOW || flowTransfers.isNotEmpty())
+                    }
                 }
-                val filterLabels = remember(visibleFilters, items.size, activeCount, completedCount, errorCount, strings) {
+                val filterLabels = remember(visibleFilters, items.size, activeCount, completedCount, errorCount, flowTransfers.size, strings) {
                     visibleFilters.map { entry ->
                         when (entry) {
-                            DownloadFilter.ALL -> "${strings.filterAll} (${items.size})"
+                            DownloadFilter.ALL -> "${strings.filterAll} (${items.size + flowTransfers.size})"
                             DownloadFilter.ACTIVE -> if (activeCount > 0) "${strings.filterActive} ($activeCount)" else strings.filterActive
                             DownloadFilter.COMPLETED -> if (completedCount > 0) "${strings.filterCompleted} ($completedCount)" else strings.filterCompleted
                             DownloadFilter.ERROR -> "${strings.statusError} ($errorCount)"
+                            DownloadFilter.FLOW -> "Flow (${flowTransfers.size})"
                         }
                     }
                 }
@@ -443,6 +498,7 @@ fun DownloadsScreen(
                     DownloadFilter.ACTIVE -> ArgonTelemetry
                     DownloadFilter.COMPLETED -> ArgonSuccess
                     DownloadFilter.ERROR -> ArgonError
+                    DownloadFilter.FLOW -> ArgonAccent
                     else -> ArgonAccent
                 }
 
@@ -466,6 +522,46 @@ fun DownloadsScreen(
                     )
 
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (!selectionMode && items.size > 1) {
+                            Box {
+                                IconButton(
+                                    onClick = { showSortMenu = true },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(
+                                        Icons.AutoMirrored.Filled.Sort,
+                                        contentDescription = "Sort",
+                                        tint = if (sortOrder != DownloadSort.DEFAULT) ArgonAccent else ArgonTextSecondary,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                                val isAr = strings.filterAll == "الكل"
+                                DropdownMenu(
+                                    expanded = showSortMenu,
+                                    onDismissRequest = { showSortMenu = false },
+                                    containerColor = ArgonSurfaceElevated
+                                ) {
+                                    listOf(
+                                        DownloadSort.DEFAULT to (if (isAr) "الأحدث" else "Default"),
+                                        DownloadSort.NAME to (if (isAr) "الاسم" else "Name"),
+                                        DownloadSort.SIZE to (if (isAr) "الحجم" else "Size"),
+                                        DownloadSort.PROGRESS to (if (isAr) "التقدم" else "Progress"),
+                                    ).forEach { (option, label) ->
+                                        DropdownMenuItem(
+                                            text = { Text(label, color = ArgonTextPrimary) },
+                                            trailingIcon = if (sortOrder == option) {
+                                                { Icon(Icons.Default.Check, null, tint = ArgonAccent, modifier = Modifier.size(16.dp)) }
+                                            } else null,
+                                            onClick = {
+                                                view.performCrispTick()
+                                                sortOrder = option
+                                                showSortMenu = false
+                                            }
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         val hasDownloading = items.any { it.status.equals("downloading", ignoreCase = true) }
                         if (hasDownloading && !selectionMode) {
                             IconButton(
@@ -598,15 +694,17 @@ fun DownloadsScreen(
                             unfocusedTextColor = ArgonTextPrimary,
                             cursorColor = ArgonAccent
                         ),
-                        modifier = Modifier.fillMaxWidth()
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(urlFocusRequester)
                     )
                 }
             }
         }
 
-        if (filtered.isEmpty()) {
+        if (filtered.isEmpty() && filteredFlowTransfers.isEmpty()) {
             item {
-                if (items.isEmpty()) {
+                if (items.isEmpty() && flowTransfers.isEmpty()) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -697,6 +795,19 @@ fun DownloadsScreen(
                 }
             }
         } else {
+            if (filteredFlowTransfers.isNotEmpty()) {
+                items(
+                    filteredFlowTransfers,
+                    key = { "flow_feed_${it.id}" },
+                    contentType = { "flow_transfer_item" }
+                ) { tr ->
+                    FlowTransferFeedCard(
+                        transfer = tr,
+                        strings = strings,
+                        modifier = Modifier.animateItem()
+                    )
+                }
+            }
             items(filtered, key = { it.id }, contentType = { "download_item" }) { item ->
                 val isSelected = item.id in selectedIds
                 DownloadItemCard(
@@ -709,11 +820,14 @@ fun DownloadsScreen(
                         selectedIds = if (isSelected) selectedIds - item.id else selectedIds + item.id
                     },
                     onLongPress = {
-                        selectionMode = true
-                        selectedIds = selectedIds + item.id
+                        if (selectionMode) {
+                            selectedIds = selectedIds + item.id
+                        } else {
+                            quickActionItem = item
+                        }
                     },
                     onOpenDetails = { inspectorItem = item },
-                    onRequestRefreshUrl = { refreshUrlItem = item }
+                    onOpenQuickActions = { quickActionItem = item }
                 )
             }
         }
@@ -739,15 +853,46 @@ fun DownloadsScreen(
         )
     }
 
+    quickActionItem?.let { current ->
+        val latest = items.find { it.id == current.id } ?: current
+        QuickActionSheet(
+            item = latest,
+            strings = strings,
+            flowPeers = flowPeers,
+            onDismiss = { quickActionItem = null },
+            onOpenDetails = {
+                quickActionItem = null
+                inspectorItem = latest
+            },
+            onRequestRefreshUrl = {
+                quickActionItem = null
+                refreshUrlItem = latest
+            },
+            onOpenFlow = {
+                quickActionItem = null
+                onOpenFlow()
+            }
+        )
+    }
+
     inspectorItem?.let { current ->
         val latest = items.find { it.id == current.id } ?: current
         TaskInspectorSheet(
             item = latest,
             strings = strings,
+            flowPeers = flowPeers,
             onDismiss = { inspectorItem = null },
             onRequestRefreshUrl = {
                 inspectorItem = null
                 refreshUrlItem = latest
+            },
+            onOpenFlow = {
+                inspectorItem = null
+                onOpenFlow()
+            },
+            onOpenSettings = {
+                inspectorItem = null
+                onOpenSettings()
             }
         )
     }

@@ -2,7 +2,7 @@
   "$schema": "../node_modules/@tauri-apps/cli/config.schema.json",
   "productName": "ARGON",
   "mainBinaryName": "ARGON",
-  "version": "3.4.5",
+  "version": "3.4.6",
   "identifier": "com.otium.downloader",
   "build": {
     "frontendDist": "../dist",
@@ -22,7 +22,8 @@
         "minHeight": 600,
         "center": true,
         "resizable": true,
-        "fullscreen": false
+        "fullscreen": false,
+        "backgroundColor": "#050505"
       }
     ],
     "security": {

@@ -16,15 +16,12 @@ import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Android
 import androidx.compose.material.icons.filled.Audiotrack
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.FolderZip
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -44,6 +41,7 @@ import com.argon.mobile.DownloadItem
 import com.argon.mobile.EngineHolder
 import com.argon.mobile.ui.UiStrings
 import com.argon.mobile.ui.components.ArgonBidi
+import com.argon.mobile.ui.components.ErrorDiagnostics
 import com.argon.mobile.ui.components.performCrispTick
 import com.argon.mobile.ui.theme.*
 
@@ -58,7 +56,7 @@ internal fun DownloadItemCard(
     onToggleSelect: () -> Unit,
     onLongPress: () -> Unit,
     onOpenDetails: () -> Unit,
-    onRequestRefreshUrl: () -> Unit,
+    onOpenQuickActions: () -> Unit,
 ) {
     val view = LocalView.current
     val interactionSource = remember { MutableInteractionSource() }
@@ -68,7 +66,6 @@ internal fun DownloadItemCard(
         animationSpec = tween(durationMillis = 100),
         label = "cardPressScale"
     )
-    var menuExpanded by remember { mutableStateOf(false) }
 
     val ext = item.filename.substringAfterLast('.', "FILE").uppercase().take(4)
     val isDownloading = item.status.equals("downloading", ignoreCase = true)
@@ -234,13 +231,17 @@ internal fun DownloadItemCard(
                     }
 
                     if (!item.errorMessage.isNullOrBlank()) {
+                        val isAr = strings.filterAll == "الكل"
+                        val diagnosis = remember(item.errorMessage, isAr) {
+                            ErrorDiagnostics.diagnose(item.errorMessage, isAr)
+                        }
                         Spacer(Modifier.height(4.dp))
                         Surface(
                             color = ArgonError.copy(alpha = 0.10f),
                             shape = RoundedCornerShape(8.dp)
                         ) {
                             Text(
-                                text = item.errorMessage,
+                                text = diagnosis?.title ?: item.errorMessage,
                                 style = MaterialTheme.typography.labelSmall,
                                 color = ArgonError,
                                 maxLines = 2,
@@ -334,61 +335,19 @@ internal fun DownloadItemCard(
                             }
                         }
 
-                        Box {
-                            IconButton(
-                                onClick = { menuExpanded = true },
-                                modifier = Modifier.size(36.dp)
-                            ) {
-                                Icon(
-                                    Icons.Default.MoreVert,
-                                    contentDescription = strings.taskDetails,
-                                    tint = ArgonTextSecondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            DropdownMenu(
-                                expanded = menuExpanded,
-                                onDismissRequest = { menuExpanded = false },
-                                containerColor = ArgonSurfaceElevated
-                            ) {
-                                DropdownMenuItem(
-                                    text = { Text(strings.taskDetails, color = ArgonTextPrimary) },
-                                    leadingIcon = { Icon(Icons.Default.Info, null, tint = ArgonTextSecondary, modifier = Modifier.size(18.dp)) },
-                                    onClick = {
-                                        menuExpanded = false
-                                        onOpenDetails()
-                                    }
-                                )
-                                if (isCompleted && exp?.uri != null) {
-                                    DropdownMenuItem(
-                                        text = { Text(strings.shareFile, color = ArgonTextPrimary) },
-                                        leadingIcon = { Icon(Icons.Default.Share, null, tint = ArgonTextSecondary, modifier = Modifier.size(18.dp)) },
-                                        onClick = {
-                                            menuExpanded = false
-                                            EngineHolder.shareExported(exp)
-                                        }
-                                    )
-                                }
-                                if (!isCompleted) {
-                                    DropdownMenuItem(
-                                        text = { Text(strings.refreshUrl, color = ArgonTextPrimary) },
-                                        leadingIcon = { Icon(Icons.Default.Refresh, null, tint = ArgonTextSecondary, modifier = Modifier.size(18.dp)) },
-                                        onClick = {
-                                            menuExpanded = false
-                                            onRequestRefreshUrl()
-                                        }
-                                    )
-                                }
-                                HorizontalDivider(color = ArgonBorder)
-                                DropdownMenuItem(
-                                    text = { Text(strings.deleteSelected, color = ArgonError) },
-                                    leadingIcon = { Icon(Icons.Default.Delete, null, tint = ArgonError, modifier = Modifier.size(18.dp)) },
-                                    onClick = {
-                                        menuExpanded = false
-                                        EngineHolder.removeDownload(item.id)
-                                    }
-                                )
-                            }
+                        IconButton(
+                            onClick = {
+                                view.performCrispTick()
+                                onOpenQuickActions()
+                            },
+                            modifier = Modifier.size(36.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.MoreVert,
+                                contentDescription = strings.taskDetails,
+                                tint = ArgonTextSecondary,
+                                modifier = Modifier.size(18.dp)
+                            )
                         }
                     }
                 }

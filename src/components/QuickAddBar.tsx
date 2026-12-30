@@ -402,6 +402,23 @@ export const QuickAddBar = memo(function QuickAddBar({ lang, onAdd, detectedClip
           />
         )}
 
+        {probingMedia && !mediaMeta && (
+          <div className="media-probe-skeleton" aria-busy="true" aria-label={ar ? 'جارٍ فحص الوسائط…' : 'Inspecting media…'}>
+            <div className="media-probe-skeleton-head">
+              <div className="media-probe-skeleton-thumb argon-shimmer" />
+              <div className="media-probe-skeleton-lines">
+                <div className="media-probe-skeleton-line argon-shimmer" />
+                <div className="media-probe-skeleton-line is-short argon-shimmer" />
+              </div>
+            </div>
+            <div className="media-probe-skeleton-grid">
+              <div className="media-probe-skeleton-chip argon-shimmer" />
+              <div className="media-probe-skeleton-chip argon-shimmer" />
+              <div className="media-probe-skeleton-chip argon-shimmer" />
+            </div>
+          </div>
+        )}
+
         {mediaMeta && mediaMeta.formats.length > 0 && (
           <MediaProbePanel
             lang={lang}

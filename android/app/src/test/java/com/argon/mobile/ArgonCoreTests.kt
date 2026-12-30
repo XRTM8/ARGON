@@ -2,6 +2,8 @@ package com.argon.mobile
 
 import com.argon.mobile.storage.MediaStoreExporter
 import com.argon.mobile.ui.components.ArgonBidi
+import com.argon.mobile.ui.components.ErrorDiagnostics
+import com.argon.mobile.ui.components.ErrorRecovery
 import com.argon.mobile.ui.components.QrHelpers
 import com.argon.mobile.ui.screens.extractBatchUrls
 import com.argon.mobile.ui.screens.findHdMuxPair
@@ -196,5 +198,26 @@ class ArgonCoreTests {
         assertEquals("الآن", ArgonBidi.formatRelativeTime(100_000L, isArabic = true, nowMs = 130_000L))
         assertEquals("5m ago", ArgonBidi.formatRelativeTime(0L + 1000L, isArabic = false, nowMs = 301_000L))
         assertEquals("منذ 2 س", ArgonBidi.formatRelativeTime(1000L, isArabic = true, nowMs = 7_201_000L))
+    }
+
+    @Test
+    fun errorDiagnosticsClassifiesCommonFailures() {
+        val expired = ErrorDiagnostics.diagnose("HTTP 403 Forbidden (URL expired)", isArabic = false)
+        assertEquals("auth_expired", expired?.code)
+        assertEquals(ErrorRecovery.REFRESH_URL, expired?.recovery)
+
+        val disk = ErrorDiagnostics.diagnose("write failed: ENOSPC no space left on device", isArabic = false)
+        assertEquals("storage_full", disk?.code)
+        assertEquals(ErrorRecovery.STORAGE, disk?.recovery)
+
+        val net = ErrorDiagnostics.diagnose("java.net.UnknownHostException: host", isArabic = true)
+        assertEquals("network", net?.code)
+        assertEquals(ErrorRecovery.RETRY, net?.recovery)
+
+        val rate = ErrorDiagnostics.diagnose("HTTP 429 Too Many Requests", isArabic = false)
+        assertEquals("rate_limited", rate?.code)
+        assertEquals(ErrorRecovery.RETRY, rate?.recovery)
+
+        assertNull(ErrorDiagnostics.diagnose("   ", isArabic = false))
     }
 }

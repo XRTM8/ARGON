@@ -27,13 +27,13 @@
   background: var(--argon-accent-grad);
   border: 1px solid var(--argon-accent-deep);
   font-weight: 600;
-  box-shadow: 0 4px 14px rgba(92, 157, 255, 0.28);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
   transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.15s ease;
 }
 .action-button.primary:hover:not(:disabled) {
   background: var(--argon-accent-grad-hover);
   border-color: var(--argon-accent);
-  box-shadow: 0 6px 18px rgba(92, 157, 255, 0.38);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
 }
 .action-button.primary:active:not(:disabled) {
   transform: scale(0.98);
@@ -50,7 +50,7 @@
   color: var(--argon-accent-contrast);
   background: var(--argon-accent-grad);
   border-color: var(--argon-accent-deep);
-  box-shadow: 0 2px 10px rgba(37, 99, 235, 0.22);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.14);
 }
 :root[data-theme="light"] .action-button.primary:hover:not(:disabled) {
   background: var(--argon-accent-grad-hover);
@@ -208,7 +208,140 @@ kbd {
   border: 1px solid var(--argon-border);
   border-radius: var(--argon-radius);
   background: var(--argon-panel);
-  opacity: 0.55;
+}
+
+/* Unified GPU-composited shimmer skeleton */
+@keyframes argon-shimmer-sweep {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(100%); }
+}
+.argon-shimmer {
+  position: relative;
+  overflow: hidden;
+  background: var(--argon-surface);
+}
+.argon-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(255, 255, 255, 0.055) 50%,
+    transparent 100%
+  );
+  transform: translateX(-100%);
+  animation: argon-shimmer-sweep 1.4s ease-in-out infinite;
+  pointer-events: none;
+}
+:root[data-theme="light"] .argon-shimmer::after {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(15, 16, 20, 0.05) 50%,
+    transparent 100%
+  );
+}
+
+.media-probe-skeleton {
+  margin-top: 10px;
+  padding: 12px;
+  border-radius: var(--argon-radius-sm);
+  border: 1px solid var(--argon-border);
+  background: var(--argon-panel);
+  display: grid;
+  gap: 10px;
+}
+.media-probe-skeleton-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.media-probe-skeleton-thumb {
+  width: 60px;
+  height: 40px;
+  border-radius: 6px;
+  flex-shrink: 0;
+}
+.media-probe-skeleton-lines {
+  flex: 1;
+  display: grid;
+  gap: 6px;
+}
+.media-probe-skeleton-line {
+  height: 11px;
+  border-radius: 5px;
+}
+.media-probe-skeleton-line.is-short {
+  width: 45%;
+  height: 9px;
+}
+.media-probe-skeleton-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 8px;
+}
+.media-probe-skeleton-chip {
+  height: 34px;
+  border-radius: 8px;
+}
+
+/* Transient connectivity / engine status pill */
+.status-banner-pill {
+  position: fixed;
+  top: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 85;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 9999px;
+  font-size: 12px;
+  font-weight: 600;
+  border: 1px solid var(--argon-border-hover);
+  background: var(--argon-panel);
+  color: var(--argon-bright);
+  box-shadow: var(--argon-shadow);
+  animation: argon-status-banner-in 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes argon-status-banner-in {
+  0% { opacity: 0; transform: translate(-50%, -8px); }
+  100% { opacity: 1; transform: translate(-50%, 0); }
+}
+.status-banner-pill.is-offline {
+  border-color: var(--argon-danger-border);
+  background: var(--argon-panel);
+  color: var(--argon-danger-text);
+}
+.status-banner-pill.is-restored {
+  border-color: rgba(16, 185, 129, 0.36);
+  background: var(--argon-panel);
+  color: var(--argon-telemetry);
+}
+.status-banner-icon { flex-shrink: 0; }
+.status-banner-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  margin-inline-start: 2px;
+  border-radius: 9999px;
+  border: 1px solid var(--argon-danger-border);
+  background: var(--argon-danger-bg);
+  color: var(--argon-danger-text);
+  font-size: 11px;
+  font-weight: 600;
+}
+.status-banner-retry:hover {
+  filter: brightness(1.1);
+}
+@media (max-width: 760px) {
+  .status-banner-pill {
+    top: calc(60px + var(--safe-top));
+    max-width: calc(100vw - 28px);
+  }
 }
 
 .url-drop-overlay {
@@ -245,7 +378,7 @@ kbd {
   border-radius: var(--argon-radius);
   background: var(--argon-hero-bg);
   border: 1px solid var(--argon-border-active);
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55), 0 0 0 1px rgba(92, 157, 255, 0.14);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--argon-border-hover);
   backdrop-filter: blur(12px);
   animation: argon-row-enter 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }

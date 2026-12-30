@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import { ArrowDownToLine, Maximize2, Moon, Pause, Play, Sun } from 'lucide-react';
-import { ArgonMark } from './ArgonMark';
 import { ThroughputSparkline } from './ThroughputSparkline';
 import { downloadManager } from '../core/downloadManager';
 import { formatSpeed } from '../core/segmentation';
@@ -58,7 +57,6 @@ export function MiniWidget({
       <div className="mini-widget">
         <div className="mini-widget-header">
           <div className="mini-brand">
-            <ArgonMark size={18} />
             <strong className="mini-title">ARGON</strong>
             {stats.activeCount > 0 && (
               <span className="mini-status-chip">

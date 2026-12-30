@@ -24,6 +24,7 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.argon.mobile.MediaProbeResult
 import com.argon.mobile.ui.UiStrings
+import com.argon.mobile.ui.components.ArgonShimmerBlock
 import com.argon.mobile.ui.theme.*
 
 
@@ -71,6 +72,11 @@ internal fun MediaPickerSheet(
                         modifier = Modifier
                             .size(width = 88.dp, height = 54.dp)
                             .clip(RoundedCornerShape(10.dp))
+                    )
+                } else if (!probe.thumbnail.isNullOrBlank()) {
+                    ArgonShimmerBlock(
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.size(width = 88.dp, height = 54.dp)
                     )
                 }
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {

@@ -22,20 +22,7 @@
 .argon-brand {
   display: flex;
   align-items: center;
-  gap: 11px;
-  padding: 4px 8px 18px;
-}
-.argon-emblem-wrap {
-  position: relative;
-  width: 32px;
-  height: 32px;
-  border-radius: 9px;
-  background: var(--argon-accent-soft);
-  border: 1px solid var(--argon-border-active);
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  color: var(--argon-bright);
+  padding: 6px 11px 18px;
 }
 .argon-brand-text { display: flex; flex-direction: column; }
 .argon-brand-text strong {

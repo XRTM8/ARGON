@@ -136,7 +136,7 @@
     place-items: center;
     background: var(--argon-accent-grad);
     color: var(--argon-accent-contrast);
-    box-shadow: 0 8px 22px rgba(92, 157, 255, 0.36);
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.42);
   }
 
   .integration-notes { grid-template-columns: 1fr; gap: 12px; }

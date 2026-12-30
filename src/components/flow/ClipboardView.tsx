@@ -12,6 +12,8 @@ import { useFlow } from '../../core/useFlow';
 import { nativeRuntime } from '../../core/flowClient';
 import { readClipboardText } from '../../core/clipboard';
 import { formatBytes } from '../../core/segmentation';
+import { extractSharedUrl } from '../../core/downloadInput';
+import { isMagnetUri } from '../../core/torrent';
 import type { MainViewTab } from '../Header';
 import { runFlow, type FlowLang } from './flowHelpers';
 
@@ -53,8 +55,11 @@ export function ClipboardView({
   };
 
   const extractUrl = (value: string) => {
+    const candidate = extractSharedUrl(value);
+    if (!candidate) return null;
+    if (isMagnetUri(candidate)) return candidate;
     try {
-      const parsed = new URL(value.trim());
+      const parsed = new URL(candidate);
       return ['http:', 'https:'].includes(parsed.protocol) ? parsed.toString() : null;
     } catch {
       return null;

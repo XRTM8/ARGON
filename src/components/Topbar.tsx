@@ -1,17 +1,27 @@
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import {
   ArrowDownToLine,
+  Check,
   Command,
   Minimize2,
   Gauge
 } from 'lucide-react';
-import { ArgonMark } from './ArgonMark';
 import { ThroughputSparkline } from './ThroughputSparkline';
 import { formatSpeed } from '../core/segmentation';
 import { downloadManager } from '../core/downloadManager';
 import type { DownloadStats } from '../types/downloader';
 import type { MainViewTab } from './Header';
 
-const SPEED_PRESETS = [0, 5 * 1024 * 1024, 2 * 1024 * 1024, 1024 * 1024, 512 * 1024];
+const SPEED_PRESETS = [
+  0,
+  500 * 1024,
+  1024 * 1024,
+  2 * 1024 * 1024,
+  5 * 1024 * 1024,
+  10 * 1024 * 1024,
+  25 * 1024 * 1024,
+  50 * 1024 * 1024
+];
 
 interface Props {
   lang: 'ar' | 'en';
@@ -36,11 +46,60 @@ export function Topbar({
 }: Props) {
   const ar = lang === 'ar';
   const currentLimit = stats.speedLimitBytesPerSec || 0;
-  const cycleSpeedLimit = () => {
-    const idx = SPEED_PRESETS.indexOf(currentLimit);
-    const next = SPEED_PRESETS[(idx + 1) % SPEED_PRESETS.length];
-    void downloadManager.updateSettings({ globalSpeedLimitBytes: next });
+  const [limitOpen, setLimitOpen] = useState(false);
+  const [customValue, setCustomValue] = useState('');
+  const [customUnit, setCustomUnit] = useState<'KB' | 'MB'>('MB');
+  const wrapRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!limitOpen) return;
+    if (currentLimit > 0) {
+      if (currentLimit >= 1024 * 1024 && currentLimit % (1024 * 1024) === 0) {
+        setCustomUnit('MB');
+        setCustomValue(String(currentLimit / (1024 * 1024)));
+      } else {
+        setCustomUnit('KB');
+        setCustomValue(String(Math.round(currentLimit / 1024)));
+      }
+    } else {
+      setCustomValue('');
+    }
+    const timer = setTimeout(() => inputRef.current?.focus(), 20);
+    const onPointerDown = (e: MouseEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) {
+        setLimitOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setLimitOpen(false);
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKeyDown);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKeyDown);
+    };
+  }, [limitOpen, currentLimit]);
+
+  const applyLimit = (bytesPerSec: number) => {
+    const safe = Number.isFinite(bytesPerSec) && bytesPerSec > 0 ? Math.floor(bytesPerSec) : 0;
+    void downloadManager.updateSettings({ globalSpeedLimitBytes: safe });
+    setLimitOpen(false);
   };
+
+  const submitCustom = (e: FormEvent) => {
+    e.preventDefault();
+    const num = Number(customValue.trim());
+    if (!customValue.trim() || !Number.isFinite(num) || num <= 0) {
+      applyLimit(0);
+      return;
+    }
+    const multiplier = customUnit === 'MB' ? 1024 * 1024 : 1024;
+    applyLimit(num * multiplier);
+  };
+
   const limitLabel =
     currentLimit > 0
       ? formatSpeed(currentLimit)
@@ -52,7 +111,6 @@ export function Topbar({
     <header className="argon-topbar">
       <div className="topbar-leading">
         <div className="mobile-brand-pill" dir={ar ? 'rtl' : 'ltr'}>
-          <ArgonMark size={22} />
           <span className="brand-title">{ar ? 'آرغون' : 'ARGON'}</span>
         </div>
         <div className="breadcrumb">
@@ -84,18 +142,78 @@ export function Topbar({
           )}
         </div>
 
-        <button
-          type="button"
-          className={`topbar-chip hide-on-mobile ${currentLimit > 0 ? 'is-active' : ''}`}
-          onClick={cycleSpeedLimit}
-          aria-label={ar ? 'حد السرعة العام' : 'Global speed limit'}
-          title={ar ? 'حد السرعة العام (انقر للتغيير)' : 'Global speed limit (click to cycle)'}
-          dir="ltr"
-          style={currentLimit > 0 ? { borderColor: 'var(--argon-border-active)', color: 'var(--argon-accent)' } : undefined}
-        >
-          <Gauge size={13} />
-          <span className="tabular-nums">{limitLabel}</span>
-        </button>
+        <div className="speed-limit-wrap hide-on-mobile" ref={wrapRef}>
+          <button
+            type="button"
+            className={`topbar-chip ${currentLimit > 0 || limitOpen ? 'is-active' : ''}`}
+            onClick={() => setLimitOpen((v) => !v)}
+            aria-haspopup="dialog"
+            aria-expanded={limitOpen}
+            aria-label={ar ? 'حد السرعة العام' : 'Global speed limit'}
+            title={ar ? 'حد السرعة العام' : 'Global speed limit'}
+            dir="ltr"
+          >
+            <Gauge size={13} />
+            <span className="tabular-nums">{limitLabel}</span>
+          </button>
+
+          {limitOpen && (
+            <div
+              className="speed-limit-popover"
+              role="dialog"
+              aria-label={ar ? 'تحديد سقف السرعة' : 'Set speed limit'}
+            >
+              <strong className="speed-limit-title">
+                {ar ? 'سقف السرعة العام' : 'Global speed limit'}
+              </strong>
+
+              <form className="speed-limit-form" onSubmit={submitCustom} dir="ltr">
+                <input
+                  ref={inputRef}
+                  type="number"
+                  min={0}
+                  step="any"
+                  inputMode="decimal"
+                  value={customValue}
+                  onChange={(e) => setCustomValue(e.target.value)}
+                  placeholder="0 = ∞"
+                  aria-label={ar ? 'قيمة سقف السرعة' : 'Custom speed limit value'}
+                />
+                <select
+                  value={customUnit}
+                  onChange={(e) => setCustomUnit(e.target.value === 'KB' ? 'KB' : 'MB')}
+                  aria-label={ar ? 'وحدة السرعة' : 'Speed limit unit'}
+                >
+                  <option value="KB">KB/s</option>
+                  <option value="MB">MB/s</option>
+                </select>
+                <button type="submit" className="action-button primary speed-limit-apply">
+                  {ar ? 'تطبيق' : 'Apply'}
+                </button>
+              </form>
+
+              <div className="speed-limit-presets" role="menu">
+                {SPEED_PRESETS.map((preset) => {
+                  const selected = currentLimit === preset;
+                  const label = preset === 0 ? (ar ? 'غير محدود' : 'Unlimited') : formatSpeed(preset);
+                  return (
+                    <button
+                      key={preset}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={selected}
+                      className={`speed-limit-preset ${selected ? 'is-selected' : ''}`}
+                      onClick={() => applyLimit(preset)}
+                    >
+                      <span dir={preset === 0 ? undefined : 'ltr'}>{label}</span>
+                      {selected && <Check size={13} />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+        </div>
 
         <button
           type="button"

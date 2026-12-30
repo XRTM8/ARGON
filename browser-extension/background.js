@@ -116,7 +116,7 @@ function updateTab(id, operation) {
     }
     const count = list?.filter((item) => item.supported || item.playlist).length || 0;
     await chrome.action.setBadgeText({ tabId: id, text: count ? String(count) : '' }).catch(() => {});
-    await chrome.action.setBadgeBackgroundColor({ tabId: id, color: '#2563EB' }).catch(() => {});
+    await chrome.action.setBadgeBackgroundColor({ tabId: id, color: '#242424' }).catch(() => {});
     if (list !== null) scheduleMediaChanged(id);
   });
   writes.set(id, next);
@@ -161,7 +161,9 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
     await sendDownload(url, undefined, info.frameUrl || tab?.url, headers, undefined, undefined, allowPlaylists);
   })().then(
     () => notify(['تمت إضافة الرابط إلى ARGON.', 'Link added to ARGON.']),
-    () => notify(['تعذّر تسليم الرابط. افتح ARGON وتحقق من دعم نوع الرابط.', 'Could not hand off this link. Open ARGON and check that the URL type is supported.'])
+    (err) => err?.message === 'unauthorized_client'
+      ? notify(['مفتاح الربط مطلوب. افتح أيقونة ARGON وأدخل مفتاح الربط.', 'Pairing required. Open the ARGON extension and enter your Bridge Key.'])
+      : notify(['تعذّر تسليم الرابط. افتح ARGON وتحقق من دعم نوع الرابط.', 'Could not hand off this link. Open ARGON and check that the URL type is supported.'])
   );
 });
 

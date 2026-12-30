@@ -44,14 +44,14 @@ export const ThroughputSparkline: React.FC<ThroughputSparklineProps> = memo(({
     >
       <defs>
         <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor="var(--argon-accent, #5C9DFF)" stopOpacity="0.35" />
-          <stop offset="100%" stopColor="var(--argon-accent, #5C9DFF)" stopOpacity="0.0" />
+          <stop offset="0%" stopColor="var(--argon-accent, #F2F2F0)" stopOpacity="0.30" />
+          <stop offset="100%" stopColor="var(--argon-accent, #F2F2F0)" stopOpacity="0.0" />
         </linearGradient>
       </defs>
       <path d={areaD} fill={`url(#${gradId})`} />
       <path
         d={pathD}
-        stroke="var(--argon-accent, #5C9DFF)"
+        stroke="var(--argon-accent, #F2F2F0)"
         strokeWidth="1.6"
         strokeLinecap="round"
         strokeLinejoin="round"

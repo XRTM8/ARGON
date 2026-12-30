@@ -1,0 +1,131 @@
+import { ArrowDownLeft, ArrowUpRight, Clipboard, FolderOpen, RotateCcw, ShieldCheck, X } from 'lucide-react';
+import { downloadManager } from '../../core/downloadManager';
+import { useFlow } from '../../core/useFlow';
+import { formatBytes, formatSpeed } from '../../core/segmentation';
+import type { FlowTransfer } from '../../types/flow';
+import { flowStatus, isAndroidClient, runFlow } from './flowHelpers';
+
+interface Props {
+  transfer: FlowTransfer;
+  lang: 'ar' | 'en';
+}
+
+export function FlowInlineTransferRow({ transfer: t, lang }: Props) {
+  const { client } = useFlow();
+  const ar = lang === 'ar';
+  const active = !['completed', 'error', 'cancelled'].includes(t.status);
+  const completed = t.status === 'completed';
+  const ratio = completed ? 1 : t.total > 0 ? Math.min(1, Math.max(0, t.bytes / t.total)) : 0;
+  const statusAttr = completed ? 'completed' : t.status === 'error' ? 'error' : t.status === 'cancelled' ? 'paused' : 'downloading';
+
+  return (
+    <article className="download-row flow-inline-row" data-status={statusAttr}>
+      <div className="download-row-main">
+        <div className="file-tile is-flow-tile" aria-hidden="true">
+          {t.kind === 'text' ? (
+            <Clipboard size={15} />
+          ) : t.direction === 'send' ? (
+            <ArrowUpRight size={15} />
+          ) : (
+            <ArrowDownLeft size={15} />
+          )}
+        </div>
+
+        <div className="download-identity">
+          <h3 dir={t.kind === 'file' ? 'auto' : undefined}>
+            {t.kind === 'text' ? (ar ? 'نص الحافظة' : 'Clipboard text') : t.name}
+          </h3>
+          <div className="download-source">
+            <span className="queue-pill is-flow">Flow</span>
+            <span dir="auto">
+              {t.direction === 'send' ? (ar ? 'إلى' : 'To') : (ar ? 'من' : 'From')} {t.peerName}
+            </span>
+          </div>
+        </div>
+
+        <div className="download-transfer">
+          <span className="task-status"><i />{flowStatus(t.status, lang)}</span>
+          <bdi className="transfer-numbers" dir="ltr">
+            {formatBytes(t.bytes)}{t.total > 0 ? ` / ${formatBytes(t.total)}` : ''}
+          </bdi>
+        </div>
+
+        <div className="download-rate" dir="ltr">
+          <strong>
+            {active && t.speed > 0
+              ? formatSpeed(t.speed)
+              : completed
+                ? '100%'
+                : t.total > 0
+                  ? `${Math.round(ratio * 100)}%`
+                  : '—'}
+          </strong>
+          {completed && t.sha256 ? (
+            <span className="flow-verified-label">
+              <ShieldCheck size={11} /> SHA-256
+            </span>
+          ) : <span />}
+        </div>
+
+        <div className="row-actions">
+          {active ? (
+            <button
+              type="button"
+              className="icon-button"
+              onClick={() => runFlow(client.execute('flow_cancel_transfer', { transferId: t.id }))}
+              aria-label={ar ? 'إلغاء النقل' : 'Cancel transfer'}
+              title={ar ? 'إلغاء النقل' : 'Cancel transfer'}
+            >
+              <X size={15} />
+            </button>
+          ) : completed && t.path ? (
+            <button
+              type="button"
+              className="icon-button"
+              onClick={() =>
+                runFlow(
+                  t.direction === 'receive'
+                    ? client.execute('flow_open_received', { transferId: t.id })
+                    : isAndroidClient()
+                      ? downloadManager.openFile(t.path!)
+                      : downloadManager.openFolder(t.path!)
+                )
+              }
+              aria-label={isAndroidClient() ? (ar ? 'فتح الملف' : 'Open file') : (ar ? 'فتح مجلد الملف' : 'Open file folder')}
+              title={isAndroidClient() ? (ar ? 'فتح الملف' : 'Open file') : (ar ? 'فتح مجلد الملف' : 'Open file folder')}
+            >
+              <FolderOpen size={15} />
+            </button>
+          ) : (t.status === 'error' || t.status === 'cancelled') && t.direction === 'send' && t.path ? (
+            <button
+              type="button"
+              className="icon-button"
+              onClick={() => runFlow(client.retryTransfer(t.id))}
+              aria-label={ar ? 'إعادة المحاولة' : 'Retry'}
+              title={ar ? 'إعادة المحاولة' : 'Retry'}
+            >
+              <RotateCcw size={15} />
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      {active && t.kind === 'file' && (
+        <div
+          className="row-progress"
+          role="progressbar"
+          aria-label={ar ? 'تقدم نقل Flow' : 'Flow transfer progress'}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={Math.round(ratio * 100)}
+        >
+          <span style={{ transform: `scaleX(${ratio})` }} />
+        </div>
+      )}
+
+      {t.error && (
+        <p className="task-error" dir="auto">{t.error}</p>
+      )}
+    </article>
+  );
+}
