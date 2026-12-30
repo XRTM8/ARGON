@@ -88,15 +88,26 @@ export async function connection(allowWake = true) {
 export async function buildAuthHeaders(url, referer, settings, incognito = false) {
   const headers = {};
   if (httpUrl(referer)) headers.Referer = referer;
+  if (!incognito && typeof navigator !== 'undefined' && typeof navigator.userAgent === 'string') {
+    const ua = navigator.userAgent.replace(/[\r\n]/g, '').trim();
+    if (ua) headers['User-Agent'] = ua;
+  }
   if (!incognito && settings?.forwardCookies && typeof chrome !== 'undefined' && chrome.cookies?.getAll) {
     try {
-      const cookies = await chrome.cookies.getAll({ url });
-      if (Array.isArray(cookies) && cookies.length > 0) {
-        const pair = cookies
-          .filter((c) => c?.name && !/[\r\n]/.test(c.name) && !/[\r\n]/.test(c.value ?? ''))
-          .map((c) => `${c.name}=${c.value ?? ''}`)
-          .join('; ');
-        if (pair) headers.Cookie = pair;
+      const seen = new Map();
+      const urls = [url];
+      // Include parent/referer cookies for multi-host CDNs (e.g. node41.datanodes.to:8443 <- datanodes.to).
+      if (httpUrl(referer) && referer !== url) urls.push(referer);
+      for (const candidate of urls) {
+        const cookies = await chrome.cookies.getAll({ url: candidate }).catch(() => []);
+        if (!Array.isArray(cookies)) continue;
+        for (const c of cookies) {
+          if (!c?.name || /[\r\n]/.test(c.name) || /[\r\n]/.test(c.value ?? '')) continue;
+          if (!seen.has(c.name)) seen.set(c.name, c.value ?? '');
+        }
+      }
+      if (seen.size > 0) {
+        headers.Cookie = [...seen.entries()].map(([k, v]) => `${k}=${v}`).join('; ');
       }
     } catch {
       // Optional cookies permission not granted yet.

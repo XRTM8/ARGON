@@ -18,7 +18,7 @@ beforeEach(() => {
     contextMenus: { onClicked: event('context'), removeAll: vi.fn(), create: vi.fn() },
     action: { setBadgeText: vi.fn(async () => {}), setBadgeBackgroundColor: vi.fn(async () => {}) },
     notifications: { create: vi.fn(async () => {}) },
-    downloads: { onCreated: event('created'), search: vi.fn(async () => [item]), pause: vi.fn(async () => { item.paused = true; }), resume: vi.fn(async () => { item.paused = false; }), cancel: vi.fn(async () => { item.state = 'interrupted'; }) },
+    downloads: { onCreated: event('created'), onDeterminingFilename: event('filename'), search: vi.fn(async () => [item]), pause: vi.fn(async () => { item.paused = true; }), resume: vi.fn(async () => { item.paused = false; }), cancel: vi.fn(async () => { item.state = 'interrupted'; }) },
     webRequest: { onHeadersReceived: event('headers') }, tabs: { onRemoved: event('removed'), onUpdated: event('updated') }
   };
   fetchMock = vi.fn(async (url) => response(url.endsWith('/ping') ? { status: 'ok', app: 'ARGON', capabilities: ['persisted-handoff'] } : { status: 'accepted' }));
@@ -158,5 +158,16 @@ describe('confirmed browser handoff', () => {
     vi.resetModules(); await import('../../browser-extension/background.js');
     const respond = vi.fn(); listeners.message({ type: 'GET_TAB_MEDIA', tabId: 7 }, { id: 'test-extension' }, respond);
     await vi.waitFor(() => expect(respond).toHaveBeenCalledWith({ media: [expect.objectContaining({ type: 'MP4', supported: true })] }));
+  });
+  it('intercepts via onDeterminingFilename before Save As and notifies honestly when unpaired', async () => {
+    fetchMock.mockResolvedValue(response({ status: 'ok', app: 'ARGON', capabilities: ['persisted-handoff'], authRequired: true, authenticated: false }));
+    await import('../../browser-extension/background.js');
+    const suggest = vi.fn();
+    listeners.filename({ ...item, finalUrl: 'https://node41.datanodes.to:8443/file.rar', filename: 'Dyson-Sphere-Program.rar' }, suggest);
+    expect(suggest).toHaveBeenCalled();
+    await vi.waitFor(() => expect(chromeMock.downloads.resume).toHaveBeenCalledWith(42));
+    await vi.waitFor(() => expect(chromeMock.notifications.create).toHaveBeenCalled());
+    const msg = chromeMock.notifications.create.mock.calls[0][0].message;
+    expect(msg).toMatch(/Bridge Key|مفتاح الربط/);
   });
 });

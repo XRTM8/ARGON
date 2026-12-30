@@ -168,6 +168,20 @@ chrome.contextMenus.onClicked.addListener((info, tab) => {
 });
 
 chrome.downloads.onCreated.addListener((item) => { void capture(item).catch(() => {}); });
+// Intercept before Chrome/Brave opens the "Save As" dialog when server filename/finalUrl arrive.
+chrome.downloads.onDeterminingFilename?.addListener((item, suggest) => {
+  try { suggest(); } catch { /* noop */ }
+  void capture(item).catch(() => {});
+});
+
+const lastFallbackNotify = new Map();
+function notifyFallbackOnce(code, message) {
+  const now = Date.now();
+  const prev = lastFallbackNotify.get(code) || 0;
+  if (now - prev < 15000) return;
+  lastFallbackNotify.set(code, now);
+  void notify(message);
+}
 
 async function capture(item) {
   if (item.state !== 'in_progress' || item.paused || item.incognito || item.byExtensionId) return;
@@ -189,6 +203,11 @@ async function capture(item) {
     const ping = await wakeAndConnect();
     if (!ping || !ping.capabilities?.includes('persisted-handoff') || (ping.authRequired && !ping.authenticated)) {
       if (pausedEarly) await chrome.downloads.resume(item.id).catch(() => {});
+      if (ping?.authRequired && !ping.authenticated) {
+        notifyFallbackOnce('unpaired', ['مفتاح الربط مطلوب: افتح إضافة ARGON وأدخل Bridge Key.', 'Pairing required: open the ARGON extension and enter your Bridge Key.']);
+      } else {
+        notifyFallbackOnce('offline', ['تم إكمال التحميل في المتصفح لأن ARGON غير متصل أو يحتاج تحديثاً.', 'Continuing in browser because ARGON is offline or needs an update.']);
+      }
       return;
     }
     const [current] = await chrome.downloads.search({ id: item.id });

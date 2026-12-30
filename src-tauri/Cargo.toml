@@ -1,6 +1,6 @@
 [package]
 name = "otium_downloader"
-version = "3.4.6"
+version = "3.4.7"
 description = "ARGON — File downloader and encrypted local sharing desktop app"
 authors = ["XRTM8"]
 edition = "2021"

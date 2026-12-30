@@ -41,17 +41,19 @@ describe('browser-extension bridge-client', () => {
 
   it('forwards cookies only when opt-in enabled and non-incognito', async () => {
     const disabled = await buildAuthHeaders('https://cdn.example.com/a.zip', 'https://example.com/', { forwardCookies: false }, false);
-    expect(disabled).toEqual({ Referer: 'https://example.com/' });
+    expect(disabled).toMatchObject({ Referer: 'https://example.com/' });
+    expect(disabled.Cookie).toBeUndefined();
     expect(globalThis.chrome.cookies.getAll).not.toHaveBeenCalled();
 
     const incognito = await buildAuthHeaders('https://cdn.example.com/a.zip', 'https://example.com/', { forwardCookies: true }, true);
     expect(incognito).toEqual({ Referer: 'https://example.com/' });
 
     const enabled = await buildAuthHeaders('https://cdn.example.com/a.zip', 'https://example.com/', { forwardCookies: true }, false);
-    expect(enabled).toEqual({
+    expect(enabled).toMatchObject({
       Referer: 'https://example.com/',
       Cookie: 'session=abc123; cf_clearance=xyz'
     });
+    expect(enabled['User-Agent']).toBeTruthy();
   });
 
   it('gates HLS/DASH playlists behind allowPlaylists and forwards POST/method metadata', async () => {
