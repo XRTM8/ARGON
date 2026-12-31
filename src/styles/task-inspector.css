@@ -67,7 +67,8 @@
   color: var(--argon-bright);
 }
 .summary-speed-value {
-  font-size: 22px;
+  display: block;
+  font-size: 24px;
   font-weight: 700;
   line-height: 1.15;
   color: var(--argon-bright);
@@ -94,19 +95,21 @@
   gap: 7px;
 }
 .summary-kpi-tile {
-  padding: 8px 11px;
+  padding: 10px 12px;
   border-radius: var(--argon-radius-sm);
   border: 1px solid var(--argon-border);
   background: var(--argon-surface);
   display: grid;
-  gap: 2px;
+  gap: 4px;
+  text-align: start;
 }
 .summary-kpi-tile span {
   font-size: 11.5px;
   color: var(--argon-subtle);
 }
 .summary-kpi-tile b {
-  font-size: 17px;
+  display: block;
+  font-size: 18px;
   font-weight: 700;
   color: var(--argon-bright);
   font-family: var(--font-mono);
