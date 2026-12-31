@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   AlertCircle,
   X,
@@ -15,19 +15,17 @@ import { FlowDialogs } from './components/flow/FlowDialogs';
 import { SendDownloadDialog } from './components/flow/SendDownloadDialog';
 import { ClipboardToast } from './components/ClipboardToast';
 import { StatusBanner } from './components/StatusBanner';
-import type { SettingsTab } from './components/SettingsView';
+import { TaskInspector } from './components/TaskInspector';
+import { CommandPalette } from './components/CommandPalette';
+import { SettingsView, type SettingsTab } from './components/SettingsView';
+import { BrowserView } from './components/BrowserView';
+import { HistoryView } from './components/HistoryView';
+import { MiniWidget } from './components/MiniWidget';
+import { SharingView } from './components/flow/SharingView';
+import { ClipboardView } from './components/flow/ClipboardView';
 import { downloadManager } from './core/downloadManager';
 import { haptics } from './core/haptics';
 import { soundEngine } from './core/sound';
-
-const TaskInspector = lazy(() => import('./components/TaskInspector').then((m) => ({ default: m.TaskInspector })));
-const CommandPalette = lazy(() => import('./components/CommandPalette').then((m) => ({ default: m.CommandPalette })));
-const SettingsView = lazy(() => import('./components/SettingsView').then((m) => ({ default: m.SettingsView })));
-const BrowserView = lazy(() => import('./components/BrowserView').then((m) => ({ default: m.BrowserView })));
-const HistoryView = lazy(() => import('./components/HistoryView').then((m) => ({ default: m.HistoryView })));
-const MiniWidget = lazy(() => import('./components/MiniWidget').then((m) => ({ default: m.MiniWidget })));
-const SharingView = lazy(() => import('./components/flow/SharingView').then((m) => ({ default: m.SharingView })));
-const ClipboardView = lazy(() => import('./components/flow/ClipboardView').then((m) => ({ default: m.ClipboardView })));
 import { updateManager } from './core/updates/updateManager';
 import { useFlow } from './core/useFlow';
 import { useAppEvents } from './core/useAppEvents';
@@ -230,17 +228,15 @@ export function App() {
   if (miniMode) {
     return (
       <>
-        <Suspense fallback={null}>
-          <MiniWidget
-            lang={lang}
-            theme={theme}
-            tasks={tasks}
-            stats={stats}
-            speedHistory={speedHistory}
-            onToggleTheme={toggleTheme}
-            onRestore={() => void toggleMiniMode(false)}
-          />
-        </Suspense>
+        <MiniWidget
+          lang={lang}
+          theme={theme}
+          tasks={tasks}
+          stats={stats}
+          speedHistory={speedHistory}
+          onToggleTheme={toggleTheme}
+          onRestore={() => void toggleMiniMode(false)}
+        />
         <FlowDialogs lang={lang} />
       </>
     );
@@ -388,35 +384,31 @@ export function App() {
 
                 {inspectedTask && (
                   <div className="desktop-inspector-wrap">
-                    <Suspense fallback={null}>
-                      <TaskInspector
-                        key={inspectedTask.id}
-                        task={inspectedTask}
-                        lang={lang}
-                        onClose={() => setInspectedId(null)}
-                        onOpenSharing={() => setActiveView('sharing')}
-                        onOpenSettings={() => openSettingsTab('general')}
-                      />
-                    </Suspense>
+                    <TaskInspector
+                      key={inspectedTask.id}
+                      task={inspectedTask}
+                      lang={lang}
+                      onClose={() => setInspectedId(null)}
+                      onOpenSharing={() => setActiveView('sharing')}
+                      onOpenSettings={() => openSettingsTab('general')}
+                    />
                   </div>
                 )}
               </div>
             </>
           )}
 
-          <Suspense fallback={<div className="view-loading-placeholder argon-shimmer" aria-busy="true" aria-label={ar ? 'جارٍ التحميل…' : 'Loading…'} />}>
-            {activeView === 'sharing' && <SharingView lang={lang} onSwitchTab={setActiveView} />}
-            {activeView === 'clipboard' && <ClipboardView lang={lang} onDownload={(url) => add(url)} onSwitchTab={setActiveView} />}
-            {activeView === 'history' && <HistoryView lang={lang} tasks={tasks} />}
-            {activeView === 'browser' && <BrowserView lang={lang} />}
-            {activeView === 'settings' && (
-              <SettingsView
-                lang={lang}
-                requestedTab={settingsTabRequest}
-                onToggleLang={() => setLang(ar ? 'en' : 'ar')}
-              />
-            )}
-          </Suspense>
+          {activeView === 'sharing' && <SharingView lang={lang} onSwitchTab={setActiveView} />}
+          {activeView === 'clipboard' && <ClipboardView lang={lang} onDownload={(url) => add(url)} onSwitchTab={setActiveView} />}
+          {activeView === 'history' && <HistoryView lang={lang} tasks={tasks} />}
+          {activeView === 'browser' && <BrowserView lang={lang} />}
+          {activeView === 'settings' && (
+            <SettingsView
+              lang={lang}
+              requestedTab={settingsTabRequest}
+              onToggleLang={() => setLang(ar ? 'en' : 'ar')}
+            />
+          )}
         </main>
       </div>
 
@@ -432,22 +424,20 @@ export function App() {
       )}
 
       {paletteOpen && (
-        <Suspense fallback={null}>
-          <CommandPalette
-            open={paletteOpen}
-            onClose={() => setPaletteOpen(false)}
-            lang={lang}
-            theme={theme}
-            onNavigate={setActiveView}
-            onPauseAll={() => downloadManager.pauseAll()}
-            onResumeAll={() => downloadManager.resumeAll()}
-            onToggleTheme={toggleTheme}
-            onToggleLang={() => setLang(ar ? 'en' : 'ar')}
-            onSetSpeedLimit={(limit) => void downloadManager.updateSettings({ globalSpeedLimitBytes: limit })}
-            onFocusIntake={() => setTimeout(() => document.getElementById('download-url')?.focus(), 40)}
-            onEnterMiniMode={() => void toggleMiniMode(true)}
-          />
-        </Suspense>
+        <CommandPalette
+          open={paletteOpen}
+          onClose={() => setPaletteOpen(false)}
+          lang={lang}
+          theme={theme}
+          onNavigate={setActiveView}
+          onPauseAll={() => downloadManager.pauseAll()}
+          onResumeAll={() => downloadManager.resumeAll()}
+          onToggleTheme={toggleTheme}
+          onToggleLang={() => setLang(ar ? 'en' : 'ar')}
+          onSetSpeedLimit={(limit) => void downloadManager.updateSettings({ globalSpeedLimitBytes: limit })}
+          onFocusIntake={() => setTimeout(() => document.getElementById('download-url')?.focus(), 40)}
+          onEnterMiniMode={() => void toggleMiniMode(true)}
+        />
       )}
 
       {clipboardUrl && activeView !== 'downloads' && (
