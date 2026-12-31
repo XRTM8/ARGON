@@ -16,8 +16,10 @@
   animation: argon-inspector-enter 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .downloads-summary-rail {
-  padding: 14px;
-  gap: 11px;
+  padding: 16px;
+  gap: 14px;
+  display: flex;
+  flex-direction: column;
 }
 .downloads-summary-rail .action-button {
   min-height: 36px;
@@ -26,10 +28,15 @@
 }
 .summary-rail-section {
   display: grid;
-  gap: 8px;
+  gap: 10px;
+}
+.summary-rail-flow {
+  margin-top: auto;
+  padding-top: 14px;
+  border-top: 1px solid var(--argon-border);
 }
 .summary-rail-divider {
-  padding-bottom: 11px;
+  padding-bottom: 14px;
   border-bottom: 1px solid var(--argon-border);
 }
 .summary-rail-head {

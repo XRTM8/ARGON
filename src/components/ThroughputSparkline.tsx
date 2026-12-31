@@ -26,7 +26,7 @@ export const ThroughputSparkline: React.FC<ThroughputSparklineProps> = memo(({
 
   if (len < 2 || max === 0) {
     if (!showBaseline) return null;
-    const baseY = Math.max(2, height - 6);
+    const baseY = Math.max(2, height - 4);
     return (
       <svg
         viewBox={`0 0 ${width} ${height}`}
@@ -40,9 +40,9 @@ export const ThroughputSparkline: React.FC<ThroughputSparklineProps> = memo(({
           y1={baseY}
           x2={width}
           y2={baseY}
-          stroke="var(--argon-border-hover, #333333)"
+          stroke="var(--argon-border-hover, #2A2A2A)"
           strokeWidth="1"
-          strokeDasharray="4 4"
+          strokeLinecap="round"
         />
       </svg>
     );

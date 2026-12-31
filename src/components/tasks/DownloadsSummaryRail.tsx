@@ -4,8 +4,7 @@ import {
   Pause,
   Play,
   Power,
-  Send,
-  Sliders
+  Send
 } from 'lucide-react';
 import { ThroughputSparkline } from '../ThroughputSparkline';
 import { formatSpeed } from '../../core/segmentation';
@@ -34,7 +33,6 @@ export const DownloadsSummaryRail = memo(function DownloadsSummaryRail({
   flowSnapshot,
   onToggleFlow,
   onOpenSharing,
-  onOpenSettings,
   onPauseAll,
   onResumeAll
 }: Props) {
@@ -80,7 +78,7 @@ export const DownloadsSummaryRail = memo(function DownloadsSummaryRail({
       </section>
 
       {/* 2. Queue Breakdown */}
-      <section className="summary-rail-section summary-rail-divider">
+      <section className="summary-rail-section">
         <div className="summary-section-label">{ar ? 'حالة الطابور' : 'Queue breakdown'}</div>
         <div className="summary-kpi-grid">
           <div className="summary-kpi-tile">
@@ -106,7 +104,7 @@ export const DownloadsSummaryRail = memo(function DownloadsSummaryRail({
       </section>
 
       {/* 3. Flow LAN Status */}
-      <section className="summary-rail-section">
+      <section className="summary-rail-section summary-rail-flow">
         <div className="summary-rail-head">
           <span className="summary-flow-title">
             <span className={`summary-flow-dot ${flowEnabled ? 'is-online' : ''}`} aria-hidden="true" />
@@ -156,11 +154,6 @@ export const DownloadsSummaryRail = memo(function DownloadsSummaryRail({
             <span>{ar ? 'استئناف الكل' : 'Resume all'}</span>
           </button>
         ) : null}
-
-        <button type="button" className="action-button" onClick={onOpenSettings}>
-          <Sliders size={14} />
-          <span>{ar ? 'الإعدادات' : 'Settings'}</span>
-        </button>
       </section>
     </aside>
   );
