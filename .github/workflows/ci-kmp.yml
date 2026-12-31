@@ -1,0 +1,81 @@
+name: CI (KMP)
+
+permissions:
+  contents: read
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'kmp/**'
+      - 'mobile-core/**'
+      - 'downloader-core/**'
+      - 'flow-core/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/ci-kmp.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'kmp/**'
+      - 'mobile-core/**'
+      - 'downloader-core/**'
+      - 'flow-core/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.github/workflows/ci-kmp.yml'
+
+jobs:
+  rust-core:
+    name: Rust Core (flow-core & mobile-core · ${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+      - name: Test argon-flow-core
+        run: cargo test --locked -p argon-flow-core -- --test-threads=1
+      - name: Check argon-mobile-core
+        run: cargo check --locked -p argon-mobile-core
+      - name: Build argon-mobile-core shared library (Windows)
+        if: runner.os == 'Windows'
+        run: cargo build --locked --release -p argon-mobile-core
+      - name: Build argon-mobile-core shared library (Linux)
+        if: runner.os == 'Linux'
+        run: cargo build --locked --release -p argon-mobile-core
+
+  kmp-tests:
+    name: KMP (shared-core & desktopApp)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Run shared-core tests and desktopApp check
+        run: |
+          chmod +x kmp/gradlew
+          cd kmp
+          ./gradlew :shared-core:allTests :desktopApp:check --no-daemon
+
+  desktop-package-windows:
+    name: KMP Desktop Package (Windows check)
+    needs: kmp-tests
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Compile and test desktopApp on Windows
+        run: |
+          cd kmp
+          .\gradlew.bat :desktopApp:check --no-daemon

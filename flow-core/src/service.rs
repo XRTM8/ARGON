@@ -516,6 +516,37 @@ impl FlowService {
         active.notify.notify_waiters();
         Ok(())
     }
+    pub async fn remove_transfer(&self, id: &str) -> Result<()> {
+        let removed = {
+            let mut state = self.state.write().await;
+            if state.active.contains_key(id) {
+                return Err("Cannot remove an active transfer; cancel it first".into());
+            }
+            let before = state.transfers.len();
+            state.transfers.retain(|t| t.id != id);
+            state.transfers.len() < before
+        };
+        if !removed {
+            return Err("Transfer not found".into());
+        }
+        let _ = self.save_history().await;
+        self.changed();
+        Ok(())
+    }
+    pub async fn clear_finished(&self) -> Result<usize> {
+        let removed = {
+            let mut state = self.state.write().await;
+            let active: HashSet<String> = state.active.keys().cloned().collect();
+            let before = state.transfers.len();
+            state.transfers.retain(|t| active.contains(&t.id));
+            before.saturating_sub(state.transfers.len())
+        };
+        if removed > 0 {
+            let _ = self.save_history().await;
+            self.changed();
+        }
+        Ok(removed)
+    }
     pub async fn send_files(
         self: &Arc<Self>,
         peer_id: &str,
