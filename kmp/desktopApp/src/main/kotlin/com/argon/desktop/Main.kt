@@ -59,8 +59,13 @@ import androidx.compose.ui.window.WindowPosition
 import androidx.compose.ui.window.WindowScope
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
+import com.argon.core.bridge.ArgonEngineBridge
 import com.argon.core.bridge.FakeArgonEngineBridge
 import com.argon.core.bridge.FakeBridgePreset
+import com.argon.core.bridge.RealArgonEngineBridge
+import com.argon.core.bridge.UniffiEngineAdapter
+import java.io.File
+import java.net.InetAddress
 import com.argon.core.i18n.argonStrings
 import com.argon.core.model.AppLanguage
 import com.argon.core.model.AppThemeMode
@@ -103,7 +108,29 @@ fun main(args: Array<String>) {
     }
 
     val bridgeToken = DesktopPlatformAdapter.loadOrCreateBridgeToken()
-    val engineBridge = FakeArgonEngineBridge(preset = FakeBridgePreset.ACTIVE_SHOWCASE)
+    val engineBridge: ArgonEngineBridge = runCatching {
+        UniffiEngineAdapter.configureNativeLibraryPath()
+        val appData = File(
+            System.getenv("APPDATA")?.takeIf { it.isNotBlank() } ?: System.getProperty("user.home"),
+            "ARGON"
+        )
+        val downloads = File(System.getProperty("user.home"), "Downloads/ARGON")
+        val deviceName = runCatching { InetAddress.getLocalHost().hostName }.getOrDefault("ARGON Desktop")
+        var bridgeRef: RealArgonEngineBridge? = null
+        val adapter = UniffiEngineAdapter(
+            stateDir = File(appData, "state"),
+            downloadDir = downloads,
+            flowStorageDir = File(appData, "flow"),
+            flowReceiveDir = File(downloads, "Flow"),
+            deviceName = deviceName,
+            onDownloadsChanged = { bridgeRef?.refreshAllSync() },
+            onFlowChanged = { bridgeRef?.refreshAllSync() },
+        )
+        RealArgonEngineBridge(adapter).also { bridgeRef = it }
+    }.getOrElse { err ->
+        System.err.println("[ARGON] Falling back to FakeArgonEngineBridge: ${err.message}")
+        FakeArgonEngineBridge(preset = FakeBridgePreset.ACTIVE_SHOWCASE)
+    }
     val appStore = ArgonAppStore(bridge = engineBridge)
 
     val bridgeServer = BrowserBridgeServer(
