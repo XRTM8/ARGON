@@ -44,9 +44,32 @@ jobs:
       - name: Build argon-mobile-core shared library (Windows)
         if: runner.os == 'Windows'
         run: cargo build --locked --release -p argon-mobile-core
+      - name: Upload argon_mobile_core.dll artifact (Windows)
+        if: runner.os == 'Windows'
+        uses: actions/upload-artifact@v4
+        with:
+          name: argon-mobile-core-windows-x64
+          path: target/release/argon_mobile_core.dll
+          if-no-files-found: error
       - name: Build argon-mobile-core shared library (Linux)
         if: runner.os == 'Linux'
         run: cargo build --locked --release -p argon-mobile-core
+      - name: Generate UniFFI Kotlin bindings (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          cargo run --locked -p argon-mobile-core --bin uniffi-bindgen -- generate \
+            --library target/release/libargon_mobile_core.so \
+            --language kotlin \
+            --out-dir target/uniffi-kotlin
+      - name: Upload Linux library & UniFFI Kotlin bindings
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: argon-mobile-core-linux-and-bindings
+          path: |
+            target/release/libargon_mobile_core.so
+            target/uniffi-kotlin/**
+          if-no-files-found: error
 
   kmp-tests:
     name: KMP (shared-core & desktopApp)

@@ -81,6 +81,7 @@ import com.argon.ui.theme.ArgonSurface
 import com.argon.ui.theme.ArgonText
 import com.argon.ui.theme.ArgonTheme
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
 import java.awt.Color as AwtColor
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.system.exitProcess
@@ -109,14 +110,21 @@ fun main(args: Array<String>) {
         expectedToken = { bridgeToken },
         handler = object : BrowserBridgeHandler {
             override fun onAddDownload(payload: BrowserDownloadPayload): Result<BridgeAddResult> {
-                val id = "br_${System.currentTimeMillis()}"
-                appStore.postNotice("Captured from browser: ${payload.filename ?: payload.url}")
-                return Result.success(
+                val segments = appStore.settings.settings.value.defaultSegments
+                val result = runBlocking {
+                    appStore.downloads.addDownload(
+                        url = payload.url,
+                        filename = payload.filename,
+                        segments = segments,
+                    )
+                }
+                return result.map { taskId ->
+                    appStore.postNotice("Captured from browser: ${payload.filename ?: payload.url}")
                     BridgeAddResult(
-                        taskId = id,
+                        taskId = taskId,
                         awaitingBrowserCommit = payload.requestId != null
                     )
-                )
+                }
             }
 
             override fun onHandoff(requestId: String, action: String): Result<BridgeAddResult?> {
