@@ -249,6 +249,9 @@
 }
 
 @media (max-width: 1000px) {
+  .argon-app { grid-template-columns: 196px minmax(0, 1fr); }
+  .argon-main { padding: 16px 16px 28px; }
+  .argon-topbar { padding-inline: 16px; gap: 10px; }
   .download-row-main { grid-template-columns: 42px minmax(0, 1fr) 156px auto; gap: 12px; }
   .download-table.is-select-mode .download-row-main { grid-template-columns: 16px 42px minmax(0, 1fr) 156px auto; }
   .download-table.is-compact .download-row-main { grid-template-columns: 34px minmax(0, 1fr) 156px auto; }
@@ -259,6 +262,9 @@
   .list-column-head { grid-template-columns: minmax(0, 1fr) 156px minmax(72px, auto); gap: 12px; }
   .list-column-head > span:nth-child(3) { display: none; }
   .topbar-sparkline-pill { display: none; }
+}
+@media (max-width: 900px) {
+  .command-trigger kbd { display: none; }
 }
 
 

@@ -63,11 +63,11 @@ progress {
   transform: scale(0.98);
 }
 .action-button.primary:disabled {
-  background: var(--argon-disabled-bg) !important;
-  color: var(--argon-disabled-text) !important;
-  border-color: var(--argon-disabled-border) !important;
+  background: var(--argon-surface) !important;
+  color: var(--argon-muted) !important;
+  border-color: var(--argon-border-hover) !important;
   box-shadow: none !important;
-  opacity: 0.85;
+  opacity: 0.72;
   cursor: not-allowed;
 }
 :root[data-theme="light"] .action-button.primary {
@@ -160,10 +160,10 @@ progress {
 
 /* Empty States */
 .download-empty {
-  min-height: 300px;
+  min-height: 220px;
   border: 1px solid var(--argon-border);
   border-radius: var(--argon-radius-lg);
-  padding: 44px 24px 32px;
+  padding: 36px 24px 28px;
   text-align: center;
   background: var(--argon-panel);
   display: flex;
@@ -173,7 +173,7 @@ progress {
 }
 @media (min-width: 1180px) {
   .download-empty {
-    min-height: 412px;
+    min-height: 340px;
   }
 }
 .empty-file {

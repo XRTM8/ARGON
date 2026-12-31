@@ -1,12 +1,12 @@
 import { memo, useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { Search, X, ArrowDownToLine, CheckCircle2, SlidersHorizontal, Copy, Check, CheckSquare, Rows3, ArrowUpDown, Send, Trash2 } from 'lucide-react';
+import { Search, X, ArrowDownToLine, CheckCircle2, SlidersHorizontal, Copy, Check, CheckSquare, Rows3, ArrowUpDown, Send, Trash2, ClipboardPaste } from 'lucide-react';
 import type { DownloadTask } from '../types/downloader';
 import type { FlowTransfer } from '../types/flow';
 import { TaskCard } from './TaskCard';
 import { TaskSelectionBar } from './tasks/TaskSelectionBar';
 import { FlowInlineTransferRow } from './flow/FlowInlineTransferRow';
 import { downloadManager } from '../core/downloadManager';
-import { writeClipboardText } from '../core/clipboard';
+import { readClipboardText, writeClipboardText } from '../core/clipboard';
 
 interface Props {
   tasks: DownloadTask[];
@@ -723,10 +723,24 @@ export const TaskList = memo(function TaskList({
                     type="button"
                     className="action-button primary"
                     style={{ marginTop: 14 }}
-                    onClick={() => document.getElementById('download-url')?.focus()}
+                    onClick={() => {
+                      const input = document.getElementById('download-url') as HTMLInputElement | HTMLTextAreaElement | null;
+                      void readClipboardText().then((text) => {
+                        const clean = text?.trim();
+                        if (clean && input) {
+                          const proto = input instanceof HTMLTextAreaElement
+                            ? HTMLTextAreaElement.prototype
+                            : HTMLInputElement.prototype;
+                          const setter = Object.getOwnPropertyDescriptor(proto, 'value')?.set;
+                          setter?.call(input, clean);
+                          input.dispatchEvent(new Event('input', { bubbles: true }));
+                        }
+                        input?.focus();
+                      }).catch(() => input?.focus());
+                    }}
                   >
-                    <ArrowDownToLine size={15} />
-                    <span>{ar ? 'إضافة رابط' : 'Add link'}</span>
+                    <ClipboardPaste size={15} />
+                    <span>{ar ? 'لصق من الحافظة' : 'Paste from clipboard'}</span>
                   </button>
                   <div className="empty-shortcuts" aria-hidden="true">
                     <span><kbd dir="ltr">Ctrl+V</kbd> {ar ? 'لصق' : 'Paste'}</span>

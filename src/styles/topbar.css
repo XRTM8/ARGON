@@ -1,6 +1,7 @@
 /* Main Content Area */
 .argon-content {
   min-width: 0;
+  overflow-x: hidden;
   display: flex;
   flex-direction: column;
 }
