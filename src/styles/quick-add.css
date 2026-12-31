@@ -1,6 +1,6 @@
 /* Quick Add / Intake Console (Hero Card Pattern from DESIGN) */
 .quick-add {
-  padding: 12px 14px;
+  padding: 14px 16px;
   border: 1px solid var(--argon-hero-border);
   border-radius: var(--argon-radius-lg);
   background: var(--argon-hero-bg);
@@ -50,16 +50,16 @@
   font-weight: 600;
 }
 
-.quick-add-row { display: flex; gap: 8px; align-items: stretch; }
-.quick-add-row > .primary { padding-inline: 18px; align-self: flex-end; min-height: 40px; }
+.quick-add-row { display: flex; gap: 10px; align-items: stretch; }
+.quick-add-row > .primary { padding-inline: 22px; align-self: flex-end; min-height: 44px; font-size: 13.5px; }
 .url-field { position: relative; flex: 1; min-width: 0; }
 .url-field textarea, .url-field input {
   display: block;
   width: 100%;
-  min-height: 40px;
-  padding: 9px 40px 9px 12px;
+  min-height: 44px;
+  padding: 11px 44px 11px 14px;
   resize: none;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 20px;
   background: var(--argon-input-bg);
   color: var(--argon-bright);
@@ -73,8 +73,8 @@
   box-shadow: var(--argon-input-shadow), 0 0 0 3px var(--argon-focus-ring);
   outline: none;
 }
-.url-field > button { position: absolute; inset-inline-end: 5px; top: 5px; }
-:dir(rtl) .url-field textarea, :dir(rtl) .url-field input { padding: 10px 12px 10px 44px; }
+.url-field > button { position: absolute; inset-inline-end: 6px; top: 5px; }
+:dir(rtl) .url-field textarea, :dir(rtl) .url-field input { padding: 11px 14px 11px 44px; }
 
 .quick-add-foot {
   display: flex;
@@ -82,7 +82,7 @@
   align-items: center;
   flex-wrap: wrap;
   gap: 10px;
-  margin-top: 9px;
+  margin-top: 10px;
 }
 .quick-add-foot > span { color: var(--argon-subtle); font-size: 11px; }
 
