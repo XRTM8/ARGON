@@ -10,7 +10,7 @@ import {
 } from 'lucide-react';
 import { useFlow } from '../../core/useFlow';
 import { downloadManager } from '../../core/downloadManager';
-import { formatBytes, formatSpeed } from '../../core/segmentation';
+import { formatBytes, formatDisplayFilename, formatSpeed } from '../../core/segmentation';
 import type { FlowTransfer } from '../../types/flow';
 import { flowStatus, isAndroidClient, runFlow, type FlowLang } from './flowHelpers';
 
@@ -68,8 +68,8 @@ function TransferRow({
 
       <div className="transfer-detail">
         <div className="row-between">
-          <strong dir={t.kind === 'file' ? 'auto' : undefined}>
-            {t.kind === 'text' ? (ar ? 'نص الحافظة' : 'Clipboard text') : t.name}
+          <strong title={t.kind === 'file' ? t.name : undefined} dir={t.kind === 'file' ? 'auto' : undefined}>
+            {t.kind === 'text' ? (ar ? 'نص الحافظة' : 'Clipboard text') : formatDisplayFilename(t.name, 42)}
           </strong>
           <span className={`transfer-state state-${t.status}`}>{flowStatus(t.status, lang)}</span>
         </div>

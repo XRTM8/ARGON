@@ -15,7 +15,7 @@ import {
   ArrowDown
 } from 'lucide-react';
 import type { DownloadTask } from '../types/downloader';
-import { formatBytes, formatSpeed, formatEta, humanizeErrorMessage } from '../core/segmentation';
+import { formatBytes, formatSpeed, formatEta, formatDisplayFilename, humanizeErrorMessage } from '../core/segmentation';
 import { diagnoseDownloadError } from '../core/errorDiagnostics';
 import { downloadHost } from '../core/downloadInput';
 import { downloadManager } from '../core/downloadManager';
@@ -156,7 +156,7 @@ export const TaskCard = memo(function TaskCard({
             }
           }}
         >
-          <h3 title={task.filename} dir="auto">{task.filename}</h3>
+          <h3 title={task.filename} dir="auto">{formatDisplayFilename(task.filename, 42)}</h3>
           <div className="download-source">
             <bdi dir="ltr">{downloadHost(task.originalUrl || task.url)}</bdi>
             {(task.torrentInfo || task.category === 'torrents') && (

@@ -17,6 +17,22 @@ object ArgonBidi {
         return "$LRI$value$PDI"
     }
 
+    /**
+     * Middle-truncates long filenames while keeping start, tail, and extension intact.
+     */
+    fun middleEllipsizeFilename(name: String, maxChars: Int = 30): String {
+        val clean = name.trim()
+        if (clean.length <= maxChars || maxChars < 12) return clean
+        val dot = clean.lastIndexOf('.')
+        val hasExt = dot > 0 && (clean.length - dot) <= 10
+        val ext = if (hasExt) clean.substring(dot) else ""
+        val stem = if (hasExt) clean.substring(0, dot) else clean
+        val tailLen = ((maxChars - ext.length - 1) * 0.28).toInt().coerceIn(4, 8)
+        val headLen = (maxChars - ext.length - tailLen - 1).coerceAtLeast(6)
+        if (stem.length <= headLen + tailLen + 1) return clean
+        return stem.take(headLen).trimEnd() + "…" + stem.takeLast(tailLen).trimStart() + ext
+    }
+
     fun formatRelativeTime(timestampMs: Long, isArabic: Boolean, nowMs: Long = System.currentTimeMillis()): String {
         if (timestampMs <= 0L) return ""
         val diffSec = ((nowMs - timestampMs) / 1000L).coerceAtLeast(0L)

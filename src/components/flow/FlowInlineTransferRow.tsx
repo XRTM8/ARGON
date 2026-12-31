@@ -1,7 +1,7 @@
 import { ArrowDownLeft, ArrowUpRight, Clipboard, FolderOpen, RotateCcw, ShieldCheck, Trash2, X } from 'lucide-react';
 import { downloadManager } from '../../core/downloadManager';
 import { useFlow } from '../../core/useFlow';
-import { formatBytes, formatSpeed } from '../../core/segmentation';
+import { formatBytes, formatDisplayFilename, formatSpeed } from '../../core/segmentation';
 import type { FlowTransfer } from '../../types/flow';
 import { flowErrorMessage, flowStatus, isAndroidClient, runFlow } from './flowHelpers';
 
@@ -49,8 +49,8 @@ export function FlowInlineTransferRow({
         </div>
 
         <div className="download-identity">
-          <h3 dir={t.kind === 'file' ? 'auto' : undefined}>
-            {t.kind === 'text' ? (ar ? 'نص الحافظة' : 'Clipboard text') : t.name}
+          <h3 title={t.kind === 'file' ? t.name : undefined} dir={t.kind === 'file' ? 'auto' : undefined}>
+            {t.kind === 'text' ? (ar ? 'نص الحافظة' : 'Clipboard text') : formatDisplayFilename(t.name, 42)}
           </h3>
           <div className="download-source">
             <span className="queue-pill is-flow">Flow</span>

@@ -181,7 +181,7 @@ internal fun DownloadItemCard(
 
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = item.filename,
+                        text = ArgonBidi.middleEllipsizeFilename(item.filename, 30),
                         style = MaterialTheme.typography.titleSmall,
                         color = ArgonTextPrimary,
                         maxLines = 1,

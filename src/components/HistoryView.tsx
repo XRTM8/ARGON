@@ -9,7 +9,7 @@ import {
 } from 'lucide-react';
 import { useFlow } from '../core/useFlow';
 import { downloadManager } from '../core/downloadManager';
-import { formatBytes } from '../core/segmentation';
+import { formatBytes, formatDisplayFilename } from '../core/segmentation';
 import { flowStatus } from './FlowPanels';
 import type { DownloadTask } from '../types/downloader';
 
@@ -112,7 +112,7 @@ export function HistoryView({ lang, tasks }: { lang: 'ar' | 'en'; tasks: Downloa
                     </div>
 
                     <div>
-                      <strong dir="auto">{entry.name}</strong>
+                      <strong title={entry.name} dir="auto">{formatDisplayFilename(entry.name, 46)}</strong>
                       <span style={{ color: 'var(--argon-muted)' }}>
                         {entry.kind === 'download'
                           ? ar ? 'تنزيل' : 'Download'

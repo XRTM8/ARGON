@@ -85,6 +85,23 @@ export function formatSpeed(bytesPerSec: number): string {
 }
 
 /**
+ * Middle-truncates long filenames while preserving the start, unique tail,
+ * and file extension (e.g. "Screenshot_2026-12…athar.jpg").
+ */
+export function formatDisplayFilename(name: string, maxLen = 40): string {
+  const clean = (name || '').trim();
+  if (clean.length <= maxLen || maxLen < 12) return clean;
+  const dot = clean.lastIndexOf('.');
+  const hasExt = dot > 0 && clean.length - dot <= 10;
+  const ext = hasExt ? clean.slice(dot) : '';
+  const stem = hasExt ? clean.slice(0, dot) : clean;
+  const tailLen = Math.min(8, Math.max(4, Math.floor((maxLen - ext.length - 1) * 0.28)));
+  const headLen = Math.max(6, maxLen - ext.length - tailLen - 1);
+  if (stem.length <= headLen + tailLen + 1) return clean;
+  return `${stem.slice(0, headLen).trimEnd()}…${stem.slice(-tailLen).trimStart()}${ext}`;
+}
+
+/**
  * Formats remaining ETA in minutes / seconds.
  */
 export function formatEta(seconds: number): string {

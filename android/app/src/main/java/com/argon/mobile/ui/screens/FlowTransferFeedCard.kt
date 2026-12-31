@@ -143,7 +143,7 @@ internal fun FlowTransferFeedCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = transfer.name,
+                            text = ArgonBidi.middleEllipsizeFilename(transfer.name, 26),
                             style = MaterialTheme.typography.titleSmall,
                             color = ArgonTextPrimary,
                             maxLines = 1,
