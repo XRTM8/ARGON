@@ -23,7 +23,6 @@ import { writeClipboardText } from '../../core/clipboard';
 import { formatBytes } from '../../core/segmentation';
 import type { MainViewTab } from '../Header';
 import { PairingQr } from './PairingQr';
-import { FlowTransferList } from './FlowTransferList';
 import { runFlow, type FlowLang } from './flowHelpers';
 
 export function SharingView({ lang, onSwitchTab }: { lang: FlowLang; onSwitchTab?: (tab: MainViewTab) => void }) {
@@ -82,14 +81,21 @@ export function SharingView({ lang, onSwitchTab }: { lang: FlowLang; onSwitchTab
         </div>
       )}
 
-      <div className="view-header">
-        <div className="view-header-title">
-          <h1>{ar ? 'المشاركة المحلية' : 'Local Sharing'}</h1>
-          {Boolean(snapshot?.peers.length) && (
-            <span className="count-badge" dir="ltr">
-              {snapshot?.peers.length}
-            </span>
-          )}
+      <div className="sharing-hero-header">
+        <div className="sharing-hero-meta">
+          <div className="view-header-title">
+            <h1>{ar ? 'المشاركة المحلية' : 'Local Sharing'}</h1>
+            {Boolean(snapshot?.peers.length) && (
+              <span className="count-badge" dir="ltr">
+                {snapshot?.peers.length}
+              </span>
+            )}
+          </div>
+          <p>
+            {enabled
+              ? ar ? 'المشاركة مفعّلة — الأجهزة القريبة على نفس الشبكة يمكنها الاقتران والإرسال.' : 'Sharing is active — nearby devices on this LAN can pair and send.'
+              : ar ? 'فعّل المشاركة لاكتشاف الأجهزة القريبة وإرسال الملفات مشفرةً مباشرة.' : 'Enable sharing to discover nearby devices and send files directly.'}
+          </p>
         </div>
 
         <button
@@ -98,7 +104,7 @@ export function SharingView({ lang, onSwitchTab }: { lang: FlowLang; onSwitchTab
           onClick={toggle}
         >
           <Power size={15} />
-          <span>{enabled ? (ar ? 'إيقاف' : 'Turn off') : ar ? 'تشغيل المشاركة' : 'Enable sharing'}</span>
+          <span>{enabled ? (ar ? 'إيقاف المشاركة' : 'Turn off') : ar ? 'تشغيل المشاركة' : 'Enable sharing'}</span>
         </button>
       </div>
 
@@ -337,15 +343,19 @@ export function SharingView({ lang, onSwitchTab }: { lang: FlowLang; onSwitchTab
             </div>
           )}
 
-          {(enabled || (snapshot?.transfers.length ?? 0) > 0) && (
-            <>
-              <div className="section-title" style={{ marginTop: 18 }}>
-                <h2>{ar ? 'عمليات النقل' : 'Transfers'}</h2>
-              </div>
-              <div className="glass-panel">
-                <FlowTransferList lang={lang} />
-              </div>
-            </>
+          {(snapshot?.transfers.length ?? 0) > 0 && (
+            <div className="sharing-transfers-note">
+              <span>
+                {ar
+                  ? `عمليات نقل Flow (${snapshot?.transfers.length}) تُعرض الآن مباشرةً داخل قائمة التنزيلات مع خيارات التحديد والتنظيف.`
+                  : `Flow transfers (${snapshot?.transfers.length}) appear directly inside Downloads with selection and cleanup.`}
+              </span>
+              {onSwitchTab && (
+                <button type="button" className="action-button" onClick={() => onSwitchTab('downloads')}>
+                  {ar ? 'فتح التنزيلات' : 'Open Downloads'}
+                </button>
+              )}
+            </div>
           )}
 
           <p className="privacy-caption" style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 18 }}>

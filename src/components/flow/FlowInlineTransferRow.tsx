@@ -1,16 +1,25 @@
-import { ArrowDownLeft, ArrowUpRight, Clipboard, FolderOpen, RotateCcw, ShieldCheck, X } from 'lucide-react';
+import { ArrowDownLeft, ArrowUpRight, Clipboard, FolderOpen, RotateCcw, ShieldCheck, Trash2, X } from 'lucide-react';
 import { downloadManager } from '../../core/downloadManager';
 import { useFlow } from '../../core/useFlow';
 import { formatBytes, formatSpeed } from '../../core/segmentation';
 import type { FlowTransfer } from '../../types/flow';
-import { flowStatus, isAndroidClient, runFlow } from './flowHelpers';
+import { flowErrorMessage, flowStatus, isAndroidClient, runFlow } from './flowHelpers';
 
 interface Props {
   transfer: FlowTransfer;
   lang: 'ar' | 'en';
+  isSelected?: boolean;
+  onToggleSelect?: (id: string) => void;
+  onDismiss?: (id: string) => void;
 }
 
-export function FlowInlineTransferRow({ transfer: t, lang }: Props) {
+export function FlowInlineTransferRow({
+  transfer: t,
+  lang,
+  isSelected = false,
+  onToggleSelect,
+  onDismiss
+}: Props) {
   const { client } = useFlow();
   const ar = lang === 'ar';
   const active = !['completed', 'error', 'cancelled'].includes(t.status);
@@ -19,8 +28,16 @@ export function FlowInlineTransferRow({ transfer: t, lang }: Props) {
   const statusAttr = completed ? 'completed' : t.status === 'error' ? 'error' : t.status === 'cancelled' ? 'paused' : 'downloading';
 
   return (
-    <article className="download-row flow-inline-row" data-status={statusAttr}>
+    <article className={`download-row flow-inline-row ${isSelected ? 'is-selected' : ''}`} data-status={statusAttr}>
       <div className="download-row-main">
+        <input
+          type="checkbox"
+          className="task-check"
+          checked={isSelected}
+          onChange={() => onToggleSelect?.(t.id)}
+          aria-label={ar ? `تحديد ${t.name}` : `Select ${t.name}`}
+        />
+
         <div className="file-tile is-flow-tile" aria-hidden="true">
           {t.kind === 'text' ? (
             <Clipboard size={15} />
@@ -78,35 +95,51 @@ export function FlowInlineTransferRow({ transfer: t, lang }: Props) {
             >
               <X size={15} />
             </button>
-          ) : completed && t.path ? (
-            <button
-              type="button"
-              className="icon-button"
-              onClick={() =>
-                runFlow(
-                  t.direction === 'receive'
-                    ? client.execute('flow_open_received', { transferId: t.id })
-                    : isAndroidClient()
-                      ? downloadManager.openFile(t.path!)
-                      : downloadManager.openFolder(t.path!)
-                )
-              }
-              aria-label={isAndroidClient() ? (ar ? 'فتح الملف' : 'Open file') : (ar ? 'فتح مجلد الملف' : 'Open file folder')}
-              title={isAndroidClient() ? (ar ? 'فتح الملف' : 'Open file') : (ar ? 'فتح مجلد الملف' : 'Open file folder')}
-            >
-              <FolderOpen size={15} />
-            </button>
-          ) : (t.status === 'error' || t.status === 'cancelled') && t.direction === 'send' && t.path ? (
-            <button
-              type="button"
-              className="icon-button"
-              onClick={() => runFlow(client.retryTransfer(t.id))}
-              aria-label={ar ? 'إعادة المحاولة' : 'Retry'}
-              title={ar ? 'إعادة المحاولة' : 'Retry'}
-            >
-              <RotateCcw size={15} />
-            </button>
-          ) : null}
+          ) : (
+            <>
+              {completed && t.path && (
+                <button
+                  type="button"
+                  className="icon-button"
+                  onClick={() =>
+                    runFlow(
+                      t.direction === 'receive'
+                        ? client.execute('flow_open_received', { transferId: t.id })
+                        : isAndroidClient()
+                          ? downloadManager.openFile(t.path!)
+                          : downloadManager.openFolder(t.path!)
+                    )
+                  }
+                  aria-label={isAndroidClient() ? (ar ? 'فتح الملف' : 'Open file') : (ar ? 'فتح مجلد الملف' : 'Open file folder')}
+                  title={isAndroidClient() ? (ar ? 'فتح الملف' : 'Open file') : (ar ? 'فتح مجلد الملف' : 'Open file folder')}
+                >
+                  <FolderOpen size={15} />
+                </button>
+              )}
+              {(t.status === 'error' || t.status === 'cancelled') && t.direction === 'send' && t.path && (
+                <button
+                  type="button"
+                  className="icon-button"
+                  onClick={() => runFlow(client.retryTransfer(t.id))}
+                  aria-label={ar ? 'إعادة المحاولة' : 'Retry'}
+                  title={ar ? 'إعادة المحاولة' : 'Retry'}
+                >
+                  <RotateCcw size={15} />
+                </button>
+              )}
+              {onDismiss && (
+                <button
+                  type="button"
+                  className="icon-button"
+                  onClick={() => onDismiss(t.id)}
+                  aria-label={ar ? 'إزالة من القائمة' : 'Remove from list'}
+                  title={ar ? 'إزالة من القائمة' : 'Remove from list'}
+                >
+                  <Trash2 size={15} />
+                </button>
+              )}
+            </>
+          )}
         </div>
       </div>
 
@@ -124,7 +157,7 @@ export function FlowInlineTransferRow({ transfer: t, lang }: Props) {
       )}
 
       {t.error && (
-        <p className="task-error" dir="auto">{t.error}</p>
+        <p className="task-error" dir="auto">{flowErrorMessage(t.error, lang)}</p>
       )}
     </article>
   );

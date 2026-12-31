@@ -133,20 +133,24 @@
 }
 
 .list-tools {
-  display: grid;
-  gap: 10px;
-  padding: 12px 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  padding: 14px 0;
 }
 .quick-status-pills {
   position: relative;
   display: inline-flex;
+  align-self: flex-start;
   align-items: center;
   flex-wrap: nowrap;
+  width: fit-content;
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
   gap: 2px;
-  padding: 3px;
+  padding: 4px;
   border-radius: 9999px;
   border: 1px solid var(--argon-border);
   background: var(--argon-surface-recessed);
@@ -175,12 +179,12 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 11px;
+  padding: 6px 13px;
   border-radius: 9999px;
   border: 1px solid transparent;
   background: transparent;
   color: var(--argon-muted);
-  font-size: 11.5px;
+  font-size: var(--text-sm, 13px);
   font-weight: 500;
   white-space: nowrap;
   transition: color .14s ease, background-color .14s ease, border-color .14s ease;
@@ -214,6 +218,26 @@
   color: var(--argon-accent);
 }
 .list-search-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.list-selection-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 10px 14px;
+  border-radius: var(--argon-radius-sm);
+  border: 1px solid var(--argon-border-active);
+  background: var(--argon-accent-soft);
+  color: var(--argon-bright);
+  font-size: var(--text-sm, 13px);
+}
+.list-selection-bar-actions {
   display: flex;
   align-items: center;
   gap: 8px;

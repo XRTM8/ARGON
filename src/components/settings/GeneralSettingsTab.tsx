@@ -156,18 +156,24 @@ export function GeneralSettingsTab({
 
         {sound && (
           <div className="settings-row">
-            <span style={{ fontSize: 12, color: 'var(--argon-muted)', fontFamily: 'monospace', minWidth: 42 }}>
-              {Math.round(soundVolume * 100)}%
-            </span>
-            <input
-              type="range"
-              min="0"
-              max="1"
-              step="0.05"
-              value={soundVolume}
-              onChange={(e) => void patch({ soundVolume: parseFloat(e.target.value) })}
-              style={{ flex: 1, accentColor: 'var(--argon-accent)' }}
-            />
+            <div className="settings-label">
+              <strong>{ar ? 'مستوى الصوت' : 'Sound Volume'}</strong>
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 12, width: 'min(260px, 100%)' }}>
+              <input
+                type="range"
+                min="0"
+                max="1"
+                step="0.05"
+                value={soundVolume}
+                onChange={(e) => void patch({ soundVolume: parseFloat(e.target.value) })}
+                aria-label={ar ? 'مستوى الصوت' : 'Sound volume'}
+                style={{ flex: 1, accentColor: 'var(--argon-accent)' }}
+              />
+              <span dir="ltr" style={{ fontSize: 12.5, color: 'var(--argon-muted)', fontFamily: 'var(--font-mono)', minWidth: 38, textAlign: 'end' }}>
+                {Math.round(soundVolume * 100)}%
+              </span>
+            </div>
           </div>
         )}
 

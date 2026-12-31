@@ -114,8 +114,10 @@ fun SettingsScreen(
 
     LazyColumn(
         state = listState,
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(top = 4.dp, bottom = 108.dp),
+        modifier = Modifier
+            .fillMaxSize()
+            .navigationBarsPadding(),
+        contentPadding = PaddingValues(top = 4.dp, bottom = 148.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // 1. General: Language & Updates

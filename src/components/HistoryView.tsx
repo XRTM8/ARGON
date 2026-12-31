@@ -113,10 +113,10 @@ export function HistoryView({ lang, tasks }: { lang: 'ar' | 'en'; tasks: Downloa
 
                     <div>
                       <strong dir="auto">{entry.name}</strong>
-                      <span>
+                      <span style={{ color: 'var(--argon-muted)' }}>
                         {entry.kind === 'download'
                           ? ar ? 'تنزيل' : 'Download'
-                          : `${entry.kind === 'send' ? (ar ? 'إلى' : 'To') : ar ? 'من' : 'From'} ${entry.peer}`}{' '}
+                          : <>{entry.kind === 'send' ? (ar ? 'إلى ' : 'To ') : ar ? 'من ' : 'From '}<bdi dir="auto">{entry.peer}</bdi></>}{' '}
                         · <bdi dir="ltr">{formatBytes(entry.size)}</bdi> ·{' '}
                         <bdi dir="ltr">
                           {new Date(entry.date).toLocaleString(ar ? 'ar-IQ' : 'en', {

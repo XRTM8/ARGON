@@ -131,7 +131,7 @@ data class EngineSettingsUi(
 
 data class EngineUiState(
     val initialized: Boolean = false,
-    val appVersion: String = "3.4.7",
+    val appVersion: String = "3.4.8",
     val lang: AppLang = AppLang.AR,
     val isDarkTheme: Boolean = true,
     val error: String? = null,
@@ -173,6 +173,7 @@ object EngineHolder : MobileEventListener {
     private const val KEY_EXPORTED_FLOW_IDS = "exported_flow_ids"
     private const val KEY_EXPORTED_DOWNLOAD_MAP = "exported_download_map"
     private const val KEY_EXPORTED_FLOW_MAP = "exported_flow_map"
+    private const val KEY_DISMISSED_FLOW_IDS = "dismissed_flow_ids"
     private const val KEY_PENDING_MUX_JOBS = "pending_mux_jobs"
     private const val KEY_LAST_UPDATE_CHECK = "last_update_check"
     private const val KEY_IGNORED_UPDATE_VERSION = "ignored_update_version"
@@ -196,6 +197,7 @@ object EngineHolder : MobileEventListener {
     private val probeSeq = java.util.concurrent.atomic.AtomicLong(0L)
     private val activeMuxingIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val failedExportIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
+    private val dismissedFlowIds = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
     private val activeFlowStagingFiles = java.util.concurrent.CopyOnWriteArrayList<String>()
 
     private data class PendingMuxJob(
@@ -220,6 +222,7 @@ object EngineHolder : MobileEventListener {
         prefs = sp
         loadExportedMap(sp, KEY_EXPORTED_DOWNLOAD_MAP, exportedDownloadMap)
         loadExportedMap(sp, KEY_EXPORTED_FLOW_MAP, exportedFlowMap)
+        sp.getStringSet(KEY_DISMISSED_FLOW_IDS, emptySet())?.let { dismissedFlowIds.addAll(it) }
         loadPendingMuxJobs(sp)
 
         val wifiOnly = sp.getBoolean(KEY_WIFI_ONLY, false)
@@ -353,7 +356,9 @@ object EngineHolder : MobileEventListener {
     }
 
     fun showInfo(msg: String) {
-        _uiState.value = _uiState.value.copy(infoMessage = msg)
+        val cleaned = msg.trim()
+        if (cleaned.isEmpty() || cleaned == "✓") return
+        _uiState.value = _uiState.value.copy(infoMessage = cleaned)
     }
 
     fun cleanUrl(raw: String): String {
@@ -702,8 +707,35 @@ object EngineHolder : MobileEventListener {
         }
     }
 
+    fun dismissFlowTransfer(transferId: String) {
+        dismissFlowTransfers(listOf(transferId))
+    }
+
+    fun dismissFlowTransfers(ids: Collection<String>) {
+        if (ids.isEmpty()) return
+        dismissedFlowIds.addAll(ids)
+        val trimmed = dismissedFlowIds.toList().takeLast(200)
+        prefs?.edit()?.putStringSet(KEY_DISMISSED_FLOW_IDS, trimmed.toSet())?.apply()
+        val idSet = ids.toSet()
+        _uiState.update { state ->
+            state.copy(flowTransfers = state.flowTransfers.filterNot { it.id in idSet })
+        }
+    }
+
     fun clearCompletedDownloads() {
         val eng = engine ?: return
+        val cleanableFlow = _uiState.value.flowTransfers
+            .filter {
+                it.status.equals("completed", true) ||
+                    it.status.equals("error", true) ||
+                    it.status.equals("failed", true) ||
+                    it.status.equals("cancelled", true) ||
+                    it.status.equals("canceled", true)
+            }
+            .map { it.id }
+        if (cleanableFlow.isNotEmpty()) {
+            dismissFlowTransfers(cleanableFlow)
+        }
         scope.launch {
             runCatching { eng.clearCompleted() }
                 .onFailure { _uiState.value = _uiState.value.copy(error = it.message) }
@@ -723,7 +755,6 @@ object EngineHolder : MobileEventListener {
             runCatching { eng.updateSettingsJson(patch.toString()) }
                 .onSuccess {
                     refreshEngineSettings()
-                    _uiState.value = _uiState.value.copy(infoMessage = "✓")
                 }
                 .onFailure { _uiState.value = _uiState.value.copy(error = it.message) }
         }
@@ -740,7 +771,6 @@ object EngineHolder : MobileEventListener {
             runCatching { eng.updateSettingsJson(patch.toString()) }
                 .onSuccess {
                     refreshEngineSettings()
-                    _uiState.value = _uiState.value.copy(infoMessage = "✓")
                 }
                 .onFailure { _uiState.value = _uiState.value.copy(error = it.message) }
         }
@@ -1288,7 +1318,7 @@ object EngineHolder : MobileEventListener {
                     flowPeers = peers,
                     flowPairings = pairings,
                     flowIncoming = incoming,
-                    flowTransfers = transfers,
+                    flowTransfers = transfers.filterNot { it.id in dismissedFlowIds },
                     flowClipboard = clipboard,
                 )
             }

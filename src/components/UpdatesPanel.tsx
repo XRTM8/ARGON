@@ -138,7 +138,7 @@ export function UpdatesPanel({ lang }: { lang: 'ar' | 'en' }) {
       </div>
     )}
     {state.phase === 'ready' && <><button className="action-button primary" disabled={active > 0 || sharing} onClick={() => void updateManager.install()}>{ar ? 'تثبيت وإعادة فتح ARGON' : 'Install and restart ARGON'}</button>{(active > 0 || sharing) && <p className="update-description">{ar ? 'التثبيت ينتظر انتهاء التنزيلات والمشاركة.' : 'Installation waits for downloads and sharing to finish.'}</p>}</>}
-    {state.lastChecked && <small className="update-last-check">{ar ? 'آخر فحص: ' : 'Last checked: '}{new Date(state.lastChecked).toLocaleString(ar ? 'ar-IQ' : 'en')}</small>}
+    {state.lastChecked && <small className="update-last-check" style={{ color: 'var(--argon-muted)' }}>{ar ? 'آخر فحص: ' : 'Last checked: '}<bdi dir="ltr">{new Date(state.lastChecked).toLocaleString(ar ? 'ar-IQ' : 'en')}</bdi></small>}
     {displayError && <p className="inline-error" role="alert">{updateError(displayError, ar, android)}</p>}
   </section>;
 }

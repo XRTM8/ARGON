@@ -32,7 +32,7 @@ export function BrowserExtensionSteps({
             <h3>{ar ? 'افتح مجلد الإضافة' : 'Find the extension folder'}</h3>
             <p>
               {ar
-                ? 'المجلد مرفق مع التطبيق ويحتوي manifest.json لـ Chrome/Edge و manifest.firefox.json لـ Firefox.'
+                ? <>المجلد مرفق مع التطبيق ويحتوي <bdi dir="ltr">manifest.json</bdi> لـ <bdi dir="ltr">Chrome/Edge</bdi> و<bdi dir="ltr">manifest.firefox.json</bdi> لـ <bdi dir="ltr">Firefox</bdi>.</>
                 : 'The folder ships with ARGON containing manifest.json (Chrome/Edge) and manifest.firefox.json (Firefox).'}
             </p>
             <button
@@ -72,7 +72,7 @@ export function BrowserExtensionSteps({
             <h3>{ar ? 'حمّل الإضافة وثبّتها ثم الصق مفتاح الربط' : 'Load the extension and pair with the Bridge Key'}</h3>
             <p>
               {ar
-                ? 'فعّل وضع المطوّر، اختر «تحميل إضافة غير مضغوطة»، حدد مجلد browser-extension، ثم افتح الإضافة والصق مفتاح الربط أعلاه.'
+                ? <>فعّل وضع المطوّر، اختر «تحميل إضافة غير مضغوطة»، حدد مجلد <bdi dir="ltr">browser-extension</bdi>، ثم افتح الإضافة والصق مفتاح الربط أعلاه.</>
                 : 'Enable Developer mode, choose Load unpacked, select browser-extension, then paste the Bridge Key above into the extension popup.'}
             </p>
           </div>
@@ -83,7 +83,7 @@ export function BrowserExtensionSteps({
             <h3>{ar ? 'جرّب أول تنزيل' : 'Try your first download'}</h3>
             <p>
               {ar
-                ? 'فعّل الالتقاط التلقائي في الإضافة ثم افتح ملف الاختبار. ابحث عن argon-browser-test.txt في قائمة تنزيلات ARGON.'
+                ? <>فعّل الالتقاط التلقائي في الإضافة ثم افتح ملف الاختبار. ابحث عن <bdi dir="ltr">argon-browser-test.txt</bdi> في قائمة تنزيلات ARGON.</>
                 : 'Enable browser capture in the extension, then open the test file. Look for argon-browser-test.txt in ARGON.'}
             </p>
             <button className="action-button" disabled={status !== 'ready'} onClick={() => void onOpenTest()}>

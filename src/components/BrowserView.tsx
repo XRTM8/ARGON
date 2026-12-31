@@ -144,7 +144,6 @@ export function BrowserView({ lang }: { lang: 'ar' | 'en' }) {
         <div className="view-heading">
           <h1>{isAndroid ? (ar ? 'متصفح اقتناص الوسائط' : 'Media Sniffer Browser') : ar ? 'إضافة المتصفح والوسائط' : 'Browser Extension & Media'}</h1>
         </div>
-        <Compass size={24} className="accent-text" />
       </div>
 
       {isAndroid && (

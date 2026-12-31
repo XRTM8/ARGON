@@ -1,5 +1,5 @@
 import { memo, useState, useEffect, useLayoutEffect, useMemo, useRef } from 'react';
-import { Search, X, ArrowDownToLine, CheckCircle2, SlidersHorizontal, Copy, Check, CheckSquare, Rows3, ArrowUpDown, Send } from 'lucide-react';
+import { Search, X, ArrowDownToLine, CheckCircle2, SlidersHorizontal, Copy, Check, CheckSquare, Rows3, ArrowUpDown, Send, Trash2 } from 'lucide-react';
 import type { DownloadTask } from '../types/downloader';
 import type { FlowTransfer } from '../types/flow';
 import { TaskCard } from './TaskCard';
@@ -36,6 +36,7 @@ export const TaskList = memo(function TaskList({
   onPause,
   onResume,
   onRemove,
+  onClearCompleted,
   onStartImmediately,
   onRestart,
   onShare
@@ -93,6 +94,41 @@ export const TaskList = memo(function TaskList({
     });
   };
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [selectedFlowIds, setSelectedFlowIds] = useState<Set<string>>(new Set());
+  const [dismissedFlowIds, setDismissedFlowIds] = useState<Set<string>>(() => {
+    try {
+      const raw = localStorage.getItem('argon_dismissed_flow_ids');
+      const parsed = raw ? JSON.parse(raw) : [];
+      return new Set(Array.isArray(parsed) ? parsed.filter((x): x is string => typeof x === 'string') : []);
+    } catch {
+      return new Set();
+    }
+  });
+  const persistDismissedFlow = (next: Set<string>) => {
+    setDismissedFlowIds(next);
+    try {
+      localStorage.setItem('argon_dismissed_flow_ids', JSON.stringify([...next].slice(-200)));
+    } catch {}
+  };
+  const dismissFlowIds = (ids: string[]) => {
+    if (!ids.length) return;
+    const next = new Set(dismissedFlowIds);
+    for (const id of ids) next.add(id);
+    persistDismissedFlow(next);
+    setSelectedFlowIds((prev) => {
+      const updated = new Set(prev);
+      for (const id of ids) updated.delete(id);
+      return updated;
+    });
+  };
+  const toggleFlowSelect = (id: string) => {
+    setSelectedFlowIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  };
   const [confirmRemove, setConfirmRemove] = useState(false);
   const [exported, setExported] = useState(false);
   const exportedTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -112,22 +148,33 @@ export const TaskList = memo(function TaskList({
   );
   const hasActiveFilter = status !== 'all' || category !== 'all' || queue !== 'all' || sort !== 'newest';
 
+  const visibleFlowTransfers = useMemo(
+    () => flowTransfers.filter((t) => !dismissedFlowIds.has(t.id)),
+    [flowTransfers, dismissedFlowIds]
+  );
+
   const statusCounts = useMemo(() => {
-    const counts = { all: inMode.length, downloading: 0, queued: 0, paused: 0, completed: 0, error: 0, flow: flowTransfers.length };
+    const counts = { all: inMode.length, downloading: 0, queued: 0, paused: 0, completed: 0, error: 0, flow: visibleFlowTransfers.length };
     for (let i = 0; i < inMode.length; i++) {
       const s = inMode[i].status;
       if (s in counts) counts[s as keyof typeof counts] += 1;
     }
     return counts;
-  }, [inMode, flowTransfers.length]);
+  }, [inMode, visibleFlowTransfers.length]);
+
+  const cleanableFlowIds = useMemo(
+    () => visibleFlowTransfers.filter((t) => ['completed', 'error', 'cancelled'].includes(t.status)).map((t) => t.id),
+    [visibleFlowTransfers]
+  );
+  const canCleanup = statusCounts.completed > 0 || cleanableFlowIds.length > 0;
 
   const filteredFlowTransfers = useMemo(() => {
-    if (!flowTransfers.length) return [];
+    if (!visibleFlowTransfers.length) return [];
     const q = query.trim().toLowerCase();
-    return flowTransfers
+    return visibleFlowTransfers
       .filter((t) => !q || `${t.name} ${t.peerName}`.toLowerCase().includes(q))
-      .slice(0, status === 'flow' ? 50 : 6);
-  }, [flowTransfers, query, status]);
+      .slice(0, status === 'flow' ? 50 : 10);
+  }, [visibleFlowTransfers, query, status]);
 
   const categoryCounts = useMemo(() => {
     const counts: Record<string, number> = {};
@@ -279,7 +326,7 @@ export const TaskList = memo(function TaskList({
 
   return (
     <section className="download-list" aria-label={ar ? 'قائمة التنزيلات' : 'Download list'}>
-      {(inMode.length > 0 || flowTransfers.length > 0) && (
+      {(inMode.length > 0 || visibleFlowTransfers.length > 0) && (
         <div className="list-tools">
           {(mode === 'all' || mode === 'downloads') && (
             <div
@@ -429,6 +476,21 @@ export const TaskList = memo(function TaskList({
               <Rows3 size={14} />
             </button>
 
+            {canCleanup && !selectMode && (
+              <button
+                type="button"
+                className="action-button"
+                onClick={() => {
+                  if (statusCounts.completed > 0) onClearCompleted();
+                  if (cleanableFlowIds.length > 0) dismissFlowIds(cleanableFlowIds);
+                }}
+                title={ar ? 'تنظيف التنزيلات المكتملة وتحويلات Flow الفاشلة/الملغاة/المكتملة' : 'Clean up completed downloads and finished/failed Flow transfers'}
+              >
+                <Trash2 size={14} />
+                <span>{ar ? 'تنظيف' : 'Clean up'}</span>
+              </button>
+            )}
+
             <button
               type="button"
               className={`action-button filter-toggle ${selectMode ? 'is-active' : ''}`}
@@ -437,6 +499,7 @@ export const TaskList = memo(function TaskList({
                 setSelectMode((v) => {
                   if (v) {
                     setSelected(new Set());
+                    setSelectedFlowIds(new Set());
                     setConfirmRemove(false);
                   }
                   return !v;
@@ -517,6 +580,33 @@ export const TaskList = memo(function TaskList({
         }}
       />
 
+      {selectMode && selectedFlowIds.size > 0 && (
+        <div className="list-selection-bar" role="status">
+          <span>
+            {ar
+              ? `تم تحديد ${selectedFlowIds.size} من تحويلات Flow`
+              : `${selectedFlowIds.size} Flow transfer(s) selected`}
+          </span>
+          <div className="list-selection-bar-actions">
+            <button
+              type="button"
+              className="action-button text-danger"
+              onClick={() => dismissFlowIds([...selectedFlowIds])}
+            >
+              <Trash2 size={14} />
+              <span>{ar ? 'إزالة المحدد' : 'Remove selected'}</span>
+            </button>
+            <button
+              type="button"
+              className="action-button"
+              onClick={() => setSelectedFlowIds(new Set())}
+            >
+              {ar ? 'إلغاء' : 'Clear'}
+            </button>
+          </div>
+        </div>
+      )}
+
       {(status === 'flow' ? filteredFlowTransfers.length > 0 : (filtered.length > 0 || (status === 'all' && filteredFlowTransfers.length > 0))) ? (
         <div className={`download-table ${selectMode ? 'is-select-mode' : ''} ${compact ? 'is-compact' : ''}`.trim()}>
           {status !== 'flow' && selectMode && (
@@ -579,7 +669,14 @@ export const TaskList = memo(function TaskList({
                 </div>
               )}
               {filteredFlowTransfers.map((transfer) => (
-                <FlowInlineTransferRow key={`flow-${transfer.id}`} transfer={transfer} lang={lang} />
+                <FlowInlineTransferRow
+                  key={`flow-${transfer.id}`}
+                  transfer={transfer}
+                  lang={lang}
+                  isSelected={selectedFlowIds.has(transfer.id)}
+                  onToggleSelect={toggleFlowSelect}
+                  onDismiss={(id) => dismissFlowIds([id])}
+                />
               ))}
             </div>
           )}

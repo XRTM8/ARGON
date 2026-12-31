@@ -209,6 +209,7 @@ fun StatusBanner(
     dismissLabel: String,
     onDismiss: () -> Unit,
 ) {
+    if (text.isBlank() || text.trim() == "✓") return
     Surface(
         color = Color.Transparent,
         shape = RoundedCornerShape(14.dp),

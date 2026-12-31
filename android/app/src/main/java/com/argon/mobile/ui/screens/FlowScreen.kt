@@ -349,29 +349,14 @@ fun FlowScreen(
 
         if (!state.flowEnabled && state.flowPairings.isEmpty() && state.flowIncoming.isEmpty()) {
             item {
-                Column(
+                Text(
+                    text = strings.flowGuideSteps,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = ArgonTextSecondary,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 48.dp, horizontal = 20.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    Text(
-                        text = strings.flowGuideSteps,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = ArgonTextSecondary
-                    )
-                    Button(
-                        onClick = { EngineHolder.toggleFlow(true) },
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = ArgonAccent,
-                            contentColor = ArgonOnAccent
-                        ),
-                        shape = RoundedCornerShape(10.dp)
-                    ) {
-                        Text(strings.enableFlowNow, fontWeight = FontWeight.SemiBold)
-                    }
-                }
+                        .padding(vertical = 20.dp, horizontal = 8.dp)
+                )
             }
         }
 
@@ -557,37 +542,60 @@ fun FlowScreen(
                                 modifier = Modifier.size(20.dp)
                             )
                         }
-                        Column(modifier = Modifier.weight(1f)) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Box(
                                     modifier = Modifier
-                                        .size(7.dp)
+                                        .size(8.dp)
                                         .clip(CircleShape)
                                         .background(if (peer.online) ArgonSuccess else ArgonTextMuted)
                                 )
-                                Text(peer.name, style = MaterialTheme.typography.titleMedium, color = ArgonTextPrimary)
-                            }
-                            Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                    Text(
-                                        text = ArgonBidi.isolateLtr(peer.address),
-                                        style = MaterialTheme.typography.bodySmall,
-                                        color = if (peer.online) ArgonSuccess else ArgonTextSecondary
-                                    )
-                                }
                                 Text(
-                                    text = "• ${if (peer.trusted) strings.trusted else strings.untrusted} • ${if (peer.online) strings.online else strings.offline}",
+                                    text = peer.name,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    color = ArgonTextPrimary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                if (peer.trusted) {
+                                    TextButton(
+                                        onClick = { EngineHolder.revokePeer(peer.id) },
+                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = strings.revokeTrust,
+                                            color = ArgonError,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            maxLines = 1,
+                                            softWrap = false
+                                        )
+                                    }
+                                }
+                            }
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = "${if (peer.trusted) strings.trusted else strings.untrusted} • ${if (peer.online) strings.online else strings.offline}",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = if (peer.online) ArgonSuccess else ArgonTextSecondary
+                                    color = if (peer.online) ArgonSuccess else ArgonTextSecondary,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
                                 )
                             }
-                        }
-                        if (peer.trusted) {
-                            TextButton(onClick = { EngineHolder.revokePeer(peer.id) }) {
-                                Text(strings.revokeTrust, color = ArgonError, style = MaterialTheme.typography.labelSmall)
+                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                Text(
+                                    text = ArgonBidi.isolateLtr(peer.address),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = ArgonTextMuted,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
                         }
                     }

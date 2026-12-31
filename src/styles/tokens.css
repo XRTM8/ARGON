@@ -30,8 +30,8 @@
   --argon-progress-track: rgba(255, 255, 255, 0.08);
   --argon-text: #F2F2F0;
   --argon-bright: #F2F2F0;
-  --argon-muted: #9A9A9A;
-  --argon-subtle: #6E6E6E;
+  --argon-muted: #A8A8A4;
+  --argon-subtle: #8A8A86;
   --argon-accent: #F2F2F0;
   --argon-accent-hover: #FFFFFF;
   --argon-accent-deep: #D8D8D4;
@@ -55,6 +55,13 @@
   --argon-radius: 12px;
   --argon-radius-lg: 14px;
   --argon-radius-sm: 8px;
+  --argon-topbar-height: 56px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-base: 14.5px;
+  --text-md: 16px;
+  --text-lg: 20px;
+  --text-xl: 26px;
   --argon-shadow: 0 14px 36px -10px rgba(0, 0, 0, 0.82);
   --argon-topbar-glass: rgba(5, 5, 5, 0.86);
   --safe-top: max(var(--native-sat, 0px), env(safe-area-inset-top, 0px));
@@ -165,8 +172,8 @@ body {
   background: var(--argon-bg);
   color: var(--argon-text);
   font-family: var(--font-sans);
-  font-size: 14px;
-  line-height: 1.55;
+  font-size: var(--text-base);
+  line-height: 1.58;
   user-select: none;
   -webkit-tap-highlight-color: transparent;
 }
@@ -175,7 +182,7 @@ body {
 }
 :lang(ar) body {
   font-family: 'Tajawal', 'Plus Jakarta Sans Variable', system-ui, sans-serif;
-  font-size: 14.5px;
+  font-size: 15px;
 }
 button, input, textarea, select { font: inherit; }
 button { cursor: pointer; color: inherit; background: transparent; border: 0; }

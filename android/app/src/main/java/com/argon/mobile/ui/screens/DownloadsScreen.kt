@@ -109,6 +109,7 @@ fun DownloadsScreen(
     }
     var selectionMode by remember { mutableStateOf(false) }
     var selectedIds by remember { mutableStateOf(setOf<String>()) }
+    var selectedFlowIds by remember { mutableStateOf(setOf<String>()) }
     var confirmBatchDelete by remember { mutableStateOf(false) }
     var confirmClearCompleted by remember { mutableStateOf(false) }
     var clipboardCandidate by remember { mutableStateOf<String?>(null) }
@@ -579,7 +580,14 @@ fun DownloadsScreen(
                                 )
                             }
                         }
-                        if (completedCount > 0 && !selectionMode) {
+                        val hasCleanableFlow = flowTransfers.any {
+                            it.status.equals("completed", true) ||
+                                it.status.equals("error", true) ||
+                                it.status.equals("failed", true) ||
+                                it.status.equals("cancelled", true) ||
+                                it.status.equals("canceled", true)
+                        }
+                        if ((completedCount > 0 || hasCleanableFlow) && !selectionMode) {
                             IconButton(
                                 onClick = { confirmClearCompleted = true },
                                 modifier = Modifier.size(36.dp)
@@ -594,7 +602,10 @@ fun DownloadsScreen(
                         }
                         TextButton(onClick = {
                             selectionMode = !selectionMode
-                            if (!selectionMode) selectedIds = emptySet()
+                            if (!selectionMode) {
+                                selectedIds = emptySet()
+                                selectedFlowIds = emptySet()
+                            }
                         }) {
                             Text(
                                 text = if (selectionMode) strings.cancelSelect else strings.selectMode,
@@ -607,7 +618,7 @@ fun DownloadsScreen(
             }
         }
 
-        if (selectionMode && selectedIds.isNotEmpty()) {
+        if (selectionMode && (selectedIds.isNotEmpty() || selectedFlowIds.isNotEmpty())) {
             item {
                 Surface(
                     color = ArgonSurfaceVariant,
@@ -621,20 +632,27 @@ fun DownloadsScreen(
                             .padding(horizontal = 12.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly
                     ) {
-                        TextButton(onClick = {
-                            EngineHolder.batchPause(selectedIds)
-                            selectionMode = false
-                            selectedIds = emptySet()
-                        }) { Text(strings.pauseSelected, color = ArgonPrimary) }
+                        if (selectedIds.isNotEmpty()) {
+                            TextButton(onClick = {
+                                EngineHolder.batchPause(selectedIds)
+                                selectionMode = false
+                                selectedIds = emptySet()
+                                selectedFlowIds = emptySet()
+                            }) { Text(strings.pauseSelected, color = ArgonPrimary) }
 
-                        TextButton(onClick = {
-                            EngineHolder.batchResume(selectedIds)
-                            selectionMode = false
-                            selectedIds = emptySet()
-                        }) { Text(strings.resumeSelected, color = ArgonPrimary) }
+                            TextButton(onClick = {
+                                EngineHolder.batchResume(selectedIds)
+                                selectionMode = false
+                                selectedIds = emptySet()
+                                selectedFlowIds = emptySet()
+                            }) { Text(strings.resumeSelected, color = ArgonPrimary) }
+                        }
 
                         TextButton(onClick = { confirmBatchDelete = true }) {
-                            Text(strings.deleteSelected, color = ArgonError)
+                            Text(
+                                "${strings.deleteSelected} (${selectedIds.size + selectedFlowIds.size})",
+                                color = ArgonError
+                            )
                         }
                     }
                 }
@@ -801,9 +819,16 @@ fun DownloadsScreen(
                     key = { "flow_feed_${it.id}" },
                     contentType = { "flow_transfer_item" }
                 ) { tr ->
+                    val flowSelected = tr.id in selectedFlowIds
                     FlowTransferFeedCard(
                         transfer = tr,
                         strings = strings,
+                        selectionMode = selectionMode,
+                        selected = flowSelected,
+                        onToggleSelect = {
+                            selectedFlowIds = if (flowSelected) selectedFlowIds - tr.id else selectedFlowIds + tr.id
+                        },
+                        onDismiss = { EngineHolder.dismissFlowTransfer(tr.id) },
                         modifier = Modifier.animateItem()
                     )
                 }
@@ -930,13 +955,15 @@ fun DownloadsScreen(
         AlertDialog(
             onDismissRequest = { confirmBatchDelete = false },
             containerColor = ArgonSurface,
-            title = { Text("${strings.deleteSelected} (${selectedIds.size})", color = ArgonTextPrimary) },
+            title = { Text("${strings.deleteSelected} (${selectedIds.size + selectedFlowIds.size})", color = ArgonTextPrimary) },
             confirmButton = {
                 Button(
                     onClick = {
-                        EngineHolder.batchRemove(selectedIds)
+                        if (selectedIds.isNotEmpty()) EngineHolder.batchRemove(selectedIds)
+                        if (selectedFlowIds.isNotEmpty()) EngineHolder.dismissFlowTransfers(selectedFlowIds)
                         selectionMode = false
                         selectedIds = emptySet()
+                        selectedFlowIds = emptySet()
                         confirmBatchDelete = false
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = ArgonError, contentColor = ArgonTextPrimary)

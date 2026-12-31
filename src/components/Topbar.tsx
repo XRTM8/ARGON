@@ -3,7 +3,6 @@ import {
   ArrowDownToLine,
   Check,
   Command,
-  Minimize2,
   Gauge
 } from 'lucide-react';
 import { ThroughputSparkline } from './ThroughputSparkline';
@@ -31,7 +30,7 @@ interface Props {
   stats: DownloadStats;
   speedHistory: number[];
   onOpenPalette: () => void;
-  onEnterMiniMode: () => void;
+  onEnterMiniMode?: () => void;
 }
 
 export function Topbar({
@@ -41,8 +40,7 @@ export function Topbar({
   taskCount,
   stats,
   speedHistory,
-  onOpenPalette,
-  onEnterMiniMode
+  onOpenPalette
 }: Props) {
   const ar = lang === 'ar';
   const currentLimit = stats.speedLimitBytesPerSec || 0;
@@ -224,17 +222,6 @@ export function Topbar({
           <Command size={13} />
           <span>{ar ? 'أوامر' : 'Commands'}</span>
           <kbd dir="ltr">Ctrl+K</kbd>
-        </button>
-
-        <button
-          type="button"
-          className="topbar-chip hide-on-mobile"
-          onClick={onEnterMiniMode}
-          aria-label={ar ? 'الوضع المصغر' : 'Mini Mode'}
-          title={ar ? 'الوضع المصغر' : 'Mini Mode'}
-        >
-          <Minimize2 size={13} />
-          <span>{ar ? 'مصغر' : 'Mini'}</span>
         </button>
       </div>
     </header>

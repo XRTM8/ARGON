@@ -136,8 +136,15 @@ fun ArgonAppShell(state: EngineUiState, shortcutEvent: Pair<Long, String>? = nul
                     retryLabel = strings.retry
                 )
 
-                val bannerText = state.error ?: state.infoMessage
+                val rawBanner = state.error ?: state.infoMessage
+                val bannerText = rawBanner?.trim()?.takeIf { it.isNotEmpty() && it != "✓" }
                 val bannerIsError = state.error != null
+                LaunchedEffect(state.infoMessage, state.error) {
+                    if (state.error == null && !state.infoMessage.isNullOrBlank()) {
+                        kotlinx.coroutines.delay(3000L)
+                        EngineHolder.clearMessages()
+                    }
+                }
                 AnimatedVisibility(
                     visible = bannerText != null,
                     enter = fadeIn(tween(180)) + expandVertically(),

@@ -39,7 +39,7 @@ export function MediaToolsSettingsBlock({
           </strong>
           <span>
             {mediaTools
-              ? `yt-dlp: ${mediaTools.hasYtdlp ? '✓' : '✗'} · Node: ${mediaTools.hasNode ? '✓' : '✗'} · FFmpeg: ${mediaTools.hasFfmpeg ? '✓' : '✗'}`
+              ? <bdi dir="ltr">{`yt-dlp: ${mediaTools.hasYtdlp ? '✓' : '✗'} · Node: ${mediaTools.hasNode ? '✓' : '✗'} · FFmpeg: ${mediaTools.hasFfmpeg ? '✓' : '✗'}`}</bdi>
               : ar
                 ? 'تفعيل دمج الصوت والصورة للجودات العالية وقوائم البث'
                 : 'Enable audio/video muxing for high resolutions and HLS/DASH playlists'}

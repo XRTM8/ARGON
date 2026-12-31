@@ -11,6 +11,7 @@ import androidx.compose.material.icons.automirrored.filled.CallMade
 import androidx.compose.material.icons.automirrored.filled.CallReceived
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteOutline
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.WifiTethering
 import androidx.compose.material3.*
@@ -38,21 +39,34 @@ import com.argon.mobile.ui.theme.*
 internal fun FlowTransferFeedCard(
     transfer: FlowTransferItem,
     strings: UiStrings,
+    selectionMode: Boolean = false,
+    selected: Boolean = false,
+    onToggleSelect: () -> Unit = {},
+    onDismiss: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val view = LocalView.current
+    val isAr = strings.filterAll == "الكل"
     val isIncoming = transfer.direction.equals("receive", true) ||
         transfer.direction.equals("in", true) ||
         transfer.direction.equals("incoming", true)
     val isActive = transfer.status.equals("active", true) || transfer.status.equals("pending", true)
     val isCompleted = transfer.status.equals("completed", true)
+    val isCancelled = transfer.status.equals("cancelled", true) || transfer.status.equals("canceled", true)
     val isFailed = transfer.status.equals("error", true) || transfer.status.equals("failed", true)
 
     val statusColor = when {
         isCompleted -> ArgonSuccess
         isFailed -> ArgonError
+        isCancelled -> ArgonWarning
         isActive -> ArgonTelemetry
         else -> ArgonTextSecondary
+    }
+    val statusBadge = when {
+        isCompleted -> if (isAr) "مكتمل" else "Done"
+        isFailed -> if (isAr) "فشل" else "Failed"
+        isCancelled -> if (isAr) "ملغى" else "Cancelled"
+        else -> null
     }
     val rawProgress = if (transfer.total > 0L) {
         (transfer.bytes.toFloat() / transfer.total.toFloat()).coerceIn(0f, 1f)
@@ -66,10 +80,11 @@ internal fun FlowTransferFeedCard(
     Surface(
         color = Color.Transparent,
         shape = RoundedCornerShape(16.dp),
-        border = if (isActive) {
-            BorderStroke(1.dp, ArgonTelemetry.copy(alpha = 0.30f))
-        } else {
-            ArgonObsidianBorder
+        border = when {
+            selected -> BorderStroke(1.5.dp, ArgonAccent)
+            isActive -> BorderStroke(1.dp, ArgonTelemetry.copy(alpha = 0.30f))
+            isFailed -> BorderStroke(1.dp, ArgonError.copy(alpha = 0.28f))
+            else -> ArgonObsidianBorder
         },
         modifier = modifier.fillMaxWidth()
     ) {
@@ -87,6 +102,19 @@ internal fun FlowTransferFeedCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
+                if (selectionMode) {
+                    Checkbox(
+                        checked = selected,
+                        onCheckedChange = { onToggleSelect() },
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = ArgonAccent,
+                            checkmarkColor = ArgonOnAccent,
+                            uncheckedColor = ArgonTextMuted
+                        ),
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+
                 Surface(
                     color = ArgonAccentSoft,
                     shape = RoundedCornerShape(12.dp),
@@ -122,7 +150,20 @@ internal fun FlowTransferFeedCard(
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
-                        Surface(
+                        if (selectionMode) {
+                    Checkbox(
+                        checked = selected,
+                        onCheckedChange = { onToggleSelect() },
+                        colors = CheckboxDefaults.colors(
+                            checkedColor = ArgonAccent,
+                            checkmarkColor = ArgonOnAccent,
+                            uncheckedColor = ArgonTextMuted
+                        ),
+                        modifier = Modifier.size(28.dp)
+                    )
+                }
+
+                Surface(
                             color = ArgonAccentSoft,
                             shape = RoundedCornerShape(6.dp),
                             border = BorderStroke(1.dp, ArgonAccent.copy(alpha = 0.25f))
@@ -174,6 +215,15 @@ internal fun FlowTransferFeedCard(
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
+                        if (statusBadge != null) {
+                            Text("•", style = MaterialTheme.typography.bodySmall, color = ArgonTextMuted)
+                            Text(
+                                text = statusBadge,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = statusColor,
+                                maxLines = 1
+                            )
+                        }
                         if (metaLtr.isNotBlank()) {
                             Text("•", style = MaterialTheme.typography.bodySmall, color = ArgonTextMuted)
                             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
@@ -228,7 +278,7 @@ internal fun FlowTransferFeedCard(
                                     view.performCrispTick()
                                     EngineHolder.openExported(transfer.exported)
                                 },
-                                modifier = Modifier.size(36.dp)
+                                modifier = Modifier.size(34.dp)
                             ) {
                                 Icon(
                                     Icons.AutoMirrored.Filled.OpenInNew,
@@ -242,13 +292,47 @@ internal fun FlowTransferFeedCard(
                                     view.performCrispTick()
                                     EngineHolder.shareExported(transfer.exported)
                                 },
-                                modifier = Modifier.size(36.dp)
+                                modifier = Modifier.size(34.dp)
                             ) {
                                 Icon(
                                     Icons.Default.Share,
                                     contentDescription = strings.shareFile,
                                     tint = ArgonTextSecondary,
                                     modifier = Modifier.size(17.dp)
+                                )
+                            }
+                            if (!selectionMode) {
+                                IconButton(
+                                    onClick = {
+                                        view.performCrispTick()
+                                        onDismiss()
+                                    },
+                                    modifier = Modifier.size(34.dp)
+                                ) {
+                                    Icon(
+                                        Icons.Default.DeleteOutline,
+                                        contentDescription = if (isAr) "إزالة" else "Remove",
+                                        tint = ArgonTextMuted,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                    else -> {
+                        if (!selectionMode) {
+                            IconButton(
+                                onClick = {
+                                    view.performCrispTick()
+                                    onDismiss()
+                                },
+                                modifier = Modifier.size(34.dp)
+                            ) {
+                                Icon(
+                                    Icons.Default.DeleteOutline,
+                                    contentDescription = if (isAr) "إزالة" else "Remove",
+                                    tint = ArgonTextMuted,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
                         }
