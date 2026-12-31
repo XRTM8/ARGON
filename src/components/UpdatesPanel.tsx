@@ -99,17 +99,58 @@ export function UpdatesPanel({ lang }: { lang: 'ar' | 'en' }) {
       </button>
     </div>
     <p className="update-description" role="status">{state.mode === 'preview' ? (ar ? 'هذه معاينة للواجهة؛ التحديث يتطلب تطبيق سطح المكتب.' : 'Interface preview. Updates require the desktop app.') : descriptions[state.phase]}</p>
-    {state.phase === 'downloading' && <div className="update-progress"><progress value={state.total ? state.downloaded : undefined} max={state.total || undefined} aria-label={ar ? 'تقدم تنزيل التحديث' : 'Update download progress'} /><span dir="ltr">{formatBytes(state.downloaded)}{state.total ? ` / ${formatBytes(state.total)}` : ''}</span></div>}
-    {state.phase === 'queued' && queuedTask && queuedTask.status !== 'completed' && (
-      <div className="update-progress">
-        <progress value={queuedTask.totalBytes > 0 ? queuedTask.downloadedBytes : undefined} max={queuedTask.totalBytes > 0 ? queuedTask.totalBytes : undefined} aria-label={ar ? 'تقدم تنزيل حزمة التحديث' : 'Update package download progress'} />
-        <span dir="ltr">
-          {formatBytes(queuedTask.downloadedBytes)}
-          {queuedTask.totalBytes > 0 ? ` / ${formatBytes(queuedTask.totalBytes)}` : ''}
-          {queuedTask.speedBytesPerSec > 0 ? ` · ${formatSpeed(queuedTask.speedBytesPerSec)}` : ''}
-        </span>
-      </div>
-    )}
+    {state.phase === 'downloading' && (() => {
+      const pct = state.total && state.total > 0 ? Math.min(1, Math.max(0, state.downloaded / state.total)) : null;
+      return (
+        <div className="update-progress">
+          <div
+            className="update-progress-track"
+            role="progressbar"
+            aria-label={ar ? 'تقدم تنزيل التحديث' : 'Update download progress'}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={pct !== null ? Math.round(pct * 100) : undefined}
+          >
+            <span
+              className={`update-progress-fill ${pct === null ? 'is-indeterminate' : ''}`}
+              style={pct !== null ? { transform: `scaleX(${pct})` } : undefined}
+            />
+          </div>
+          <div className="update-progress-meta" dir="ltr">
+            <span>{formatBytes(state.downloaded)}{state.total ? ` / ${formatBytes(state.total)}` : ''}</span>
+            {pct !== null && <span>{Math.round(pct * 100)}%</span>}
+          </div>
+        </div>
+      );
+    })()}
+    {state.phase === 'queued' && queuedTask && queuedTask.status !== 'completed' && (() => {
+      const pct = queuedTask.totalBytes > 0 ? Math.min(1, Math.max(0, queuedTask.downloadedBytes / queuedTask.totalBytes)) : null;
+      return (
+        <div className="update-progress">
+          <div
+            className="update-progress-track"
+            role="progressbar"
+            aria-label={ar ? 'تقدم تنزيل حزمة التحديث' : 'Update package download progress'}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={pct !== null ? Math.round(pct * 100) : undefined}
+          >
+            <span
+              className={`update-progress-fill ${pct === null ? 'is-indeterminate' : ''}`}
+              style={pct !== null ? { transform: `scaleX(${pct})` } : undefined}
+            />
+          </div>
+          <div className="update-progress-meta" dir="ltr">
+            <span>
+              {formatBytes(queuedTask.downloadedBytes)}
+              {queuedTask.totalBytes > 0 ? ` / ${formatBytes(queuedTask.totalBytes)}` : ''}
+              {queuedTask.speedBytesPerSec > 0 ? ` · ${formatSpeed(queuedTask.speedBytesPerSec)}` : ''}
+            </span>
+            {pct !== null && <span>{Math.round(pct * 100)}%</span>}
+          </div>
+        </div>
+      );
+    })()}
     {state.phase === 'available' && <button className="action-button primary" onClick={() => { setLocalError(null); void updateManager.download(); }}><ArrowDownToLine size={15} />{installed ? (ar ? 'تنزيل التحديث الموقّع' : 'Download signed update') : (ar ? 'تنزيل التحديث' : 'Download update')}</button>}
     {state.phase === 'queued' && queuedTask?.status === 'paused' && (
       <button className="action-button primary" onClick={() => downloadManager.resumeTask(queuedTask.id)}>
