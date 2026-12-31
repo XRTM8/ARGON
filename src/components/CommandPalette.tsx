@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   Search,
   Pause,
@@ -12,7 +12,8 @@ import {
   Sliders,
   History,
   Puzzle,
-  Minimize2
+  Minimize2,
+  CornerDownLeft
 } from 'lucide-react';
 import type { MainViewTab } from './Header';
 
@@ -22,6 +23,7 @@ interface CommandItem {
   id: string;
   group: CommandGroup;
   label: string;
+  displayLabel?: ReactNode;
   hint?: string;
   icon: typeof Search;
   run: () => void;
@@ -97,6 +99,11 @@ export function CommandPalette({
         id: 'speed-2m',
         group: 'actions',
         label: ar ? 'تقييد السرعة إلى 2 MB/s' : 'Throttle speed to 2 MB/s',
+        displayLabel: ar ? (
+          <>تقييد السرعة إلى <bdi dir="ltr">2 MB/s</bdi></>
+        ) : (
+          'Throttle speed to 2 MB/s'
+        ),
         icon: Gauge,
         run: () => onSetSpeedLimit(2 * 1024 * 1024)
       },
@@ -104,6 +111,11 @@ export function CommandPalette({
         id: 'speed-5m',
         group: 'actions',
         label: ar ? 'تقييد السرعة إلى 5 MB/s' : 'Throttle speed to 5 MB/s',
+        displayLabel: ar ? (
+          <>تقييد السرعة إلى <bdi dir="ltr">5 MB/s</bdi></>
+        ) : (
+          'Throttle speed to 5 MB/s'
+        ),
         icon: Gauge,
         run: () => onSetSpeedLimit(5 * 1024 * 1024)
       },
@@ -204,7 +216,7 @@ export function CommandPalette({
   if (!open) return null;
 
   return (
-    <div className="dialog-backdrop" onClick={onClose}>
+    <div className="dialog-backdrop command-backdrop" onClick={onClose}>
       <div
         className="command-palette"
         role="dialog"
@@ -241,13 +253,14 @@ export function CommandPalette({
             }}
             placeholder={ar ? 'اكتب أمراً أو انتقل إلى قسم…' : 'Type a command or jump to a view…'}
           />
-          <kbd>ESC</kbd>
+          <kbd dir="ltr">ESC</kbd>
         </div>
 
         <div className="command-list" id="command-palette-listbox" role="listbox" aria-label={ar ? 'الأوامر' : 'Commands'} ref={listRef}>
           {filtered.length > 0 ? (
             filtered.map((item, idx) => {
               const Icon = item.icon;
+              const isFocused = idx === activeIndex;
               const showGroupHeader = idx === 0 || filtered[idx - 1].group !== item.group;
               return (
                 <div key={item.id} role="presentation">
@@ -260,9 +273,9 @@ export function CommandPalette({
                     type="button"
                     id={`cmd-opt-${item.id}`}
                     role="option"
-                    aria-selected={idx === activeIndex}
+                    aria-selected={isFocused}
                     data-cmd-index={idx}
-                    className={`command-item ${idx === activeIndex ? 'is-focused' : ''}`}
+                    className={`command-item ${isFocused ? 'is-focused' : ''}`}
                     onMouseEnter={() => setActiveIndex(idx)}
                     onClick={() => {
                       item.run();
@@ -271,18 +284,33 @@ export function CommandPalette({
                   >
                     <span className="command-item-meta">
                       <Icon size={15} className="accent-text" />
-                      <span>{item.label}</span>
+                      <span>{item.displayLabel ?? item.label}</span>
                     </span>
-                    {item.hint && <kbd dir="ltr">{item.hint}</kbd>}
+                    <span className="command-item-trailing">
+                      {item.hint && <kbd dir="ltr">{item.hint}</kbd>}
+                      {isFocused && <CornerDownLeft size={13} className="command-enter-icon" aria-hidden="true" />}
+                    </span>
                   </button>
                 </div>
               );
             })
           ) : (
-            <div className="quiet-empty" style={{ padding: 24 }}>
+            <div className="quiet-empty" style={{ padding: 28 }}>
               <p>{ar ? 'لا توجد أوامر مطابقة.' : 'No matching commands.'}</p>
             </div>
           )}
+        </div>
+
+        <div className="command-footer" aria-hidden="true">
+          <span>
+            <kbd dir="ltr">↑↓</kbd> {ar ? 'للتنقل' : 'Navigate'}
+          </span>
+          <span>
+            <kbd dir="ltr">Enter</kbd> {ar ? 'للتنفيذ' : 'Run'}
+          </span>
+          <span>
+            <kbd dir="ltr">Esc</kbd> {ar ? 'للإغلاق' : 'Close'}
+          </span>
         </div>
       </div>
     </div>
