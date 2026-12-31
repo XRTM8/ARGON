@@ -15,6 +15,15 @@
   gap: 14px;
   animation: argon-inspector-enter 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
+.downloads-summary-rail {
+  padding: 14px;
+  gap: 11px;
+}
+.downloads-summary-rail .action-button {
+  min-height: 36px;
+  padding: 6px 12px;
+  font-size: 12.5px;
+}
 :dir(rtl) .task-inspector {
   animation-name: argon-inspector-enter-rtl;
 }

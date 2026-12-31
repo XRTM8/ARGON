@@ -129,6 +129,9 @@
   color: var(--argon-bright);
   background: var(--argon-surface-hover);
 }
+.topbar-chip:active:not(:disabled) {
+  transform: scale(0.985);
+}
 .topbar-chip.is-active {
   border-color: var(--argon-border-active);
   color: var(--argon-accent);

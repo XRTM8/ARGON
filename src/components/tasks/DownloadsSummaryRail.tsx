@@ -59,7 +59,7 @@ export const DownloadsSummaryRail = memo(function DownloadsSummaryRail({
       aria-label={ar ? 'ملخص التنزيلات والشبكة' : 'Downloads & network summary'}
     >
       {/* 1. Live Throughput Card */}
-      <section className="summary-rail-section" style={{ display: 'grid', gap: 10, paddingBottom: 14, borderBottom: '1px solid var(--argon-border)' }}>
+      <section className="summary-rail-section" style={{ display: 'grid', gap: 7, paddingBottom: 11, borderBottom: '1px solid var(--argon-border)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, fontWeight: 600, color: 'var(--argon-muted)' }}>
             <Activity size={13} />
@@ -86,7 +86,7 @@ export const DownloadsSummaryRail = memo(function DownloadsSummaryRail({
           className="tabular-nums"
           dir="ltr"
           style={{
-            fontSize: 24,
+            fontSize: 22,
             fontWeight: 700,
             lineHeight: 1.15,
             color: 'var(--argon-bright)',
@@ -97,11 +97,11 @@ export const DownloadsSummaryRail = memo(function DownloadsSummaryRail({
           {formatSpeed(stats.currentTotalSpeed)}
         </strong>
 
-        <div style={{ width: '100%', height: 52 }}>
+        <div style={{ width: '100%', height: 34 }}>
           <ThroughputSparkline
             history={speedHistory}
             width={280}
-            height={52}
+            height={34}
             className="summary-sparkline"
             showBaseline
           />
@@ -109,67 +109,67 @@ export const DownloadsSummaryRail = memo(function DownloadsSummaryRail({
       </section>
 
       {/* 2. Queue & Transfer Breakdown (2x2) */}
-      <section className="summary-rail-section" style={{ display: 'grid', gap: 8, paddingBottom: 14, borderBottom: '1px solid var(--argon-border)' }}>
+      <section className="summary-rail-section" style={{ display: 'grid', gap: 7, paddingBottom: 11, borderBottom: '1px solid var(--argon-border)' }}>
         <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--argon-muted)' }}>
           {ar ? 'حالة الطابور' : 'Queue breakdown'}
         </div>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 8 }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 7 }}>
           <div
             style={{
-              padding: '10px 12px',
+              padding: '8px 11px',
               borderRadius: 'var(--argon-radius-sm)',
               border: '1px solid var(--argon-border)',
               background: 'var(--argon-surface)',
               display: 'grid',
-              gap: 3
+              gap: 2
             }}
           >
             <span style={{ fontSize: 11.5, color: 'var(--argon-subtle)' }}>{ar ? 'نشط' : 'Active'}</span>
-            <b className="tabular-nums" dir="ltr" style={{ fontSize: 18, fontWeight: 700, color: 'var(--argon-bright)', fontFamily: 'var(--font-mono)', textAlign: 'start' }}>
+            <b className="tabular-nums" dir="ltr" style={{ fontSize: 17, fontWeight: 700, color: 'var(--argon-bright)', fontFamily: 'var(--font-mono)', textAlign: 'start' }}>
               {stats.activeCount}
             </b>
           </div>
 
           <div
             style={{
-              padding: '10px 12px',
+              padding: '8px 11px',
               borderRadius: 'var(--argon-radius-sm)',
               border: '1px solid var(--argon-border)',
               background: 'var(--argon-surface)',
               display: 'grid',
-              gap: 3
+              gap: 2
             }}
           >
             <span style={{ fontSize: 11.5, color: 'var(--argon-subtle)' }}>{ar ? 'بالانتظار' : 'Queued'}</span>
-            <b className="tabular-nums" dir="ltr" style={{ fontSize: 18, fontWeight: 700, color: 'var(--argon-bright)', fontFamily: 'var(--font-mono)', textAlign: 'start' }}>
+            <b className="tabular-nums" dir="ltr" style={{ fontSize: 17, fontWeight: 700, color: 'var(--argon-bright)', fontFamily: 'var(--font-mono)', textAlign: 'start' }}>
               {stats.queuedCount}
             </b>
           </div>
 
           <div
             style={{
-              padding: '10px 12px',
+              padding: '8px 11px',
               borderRadius: 'var(--argon-radius-sm)',
               border: '1px solid var(--argon-border)',
               background: 'var(--argon-surface)',
               display: 'grid',
-              gap: 3
+              gap: 2
             }}
           >
             <span style={{ fontSize: 11.5, color: 'var(--argon-subtle)' }}>{ar ? 'مكتمل' : 'Completed'}</span>
-            <b className="tabular-nums" dir="ltr" style={{ fontSize: 18, fontWeight: 700, color: 'var(--argon-bright)', fontFamily: 'var(--font-mono)', textAlign: 'start' }}>
+            <b className="tabular-nums" dir="ltr" style={{ fontSize: 17, fontWeight: 700, color: 'var(--argon-bright)', fontFamily: 'var(--font-mono)', textAlign: 'start' }}>
               {stats.completedCount}
             </b>
           </div>
 
           <div
             style={{
-              padding: '10px 12px',
+              padding: '8px 11px',
               borderRadius: 'var(--argon-radius-sm)',
               border: `1px solid ${errorCount > 0 ? 'var(--argon-danger-border)' : 'var(--argon-border)'}`,
               background: errorCount > 0 ? 'var(--argon-danger-bg)' : 'var(--argon-surface)',
               display: 'grid',
-              gap: 3
+              gap: 2
             }}
           >
             <span style={{ fontSize: 11.5, color: errorCount > 0 ? 'var(--argon-danger-text)' : 'var(--argon-subtle)' }}>
@@ -179,7 +179,7 @@ export const DownloadsSummaryRail = memo(function DownloadsSummaryRail({
               className="tabular-nums"
               dir="ltr"
               style={{
-                fontSize: 18,
+                fontSize: 17,
                 fontWeight: 700,
                 color: errorCount > 0 ? 'var(--argon-danger-text)' : 'var(--argon-bright)',
                 fontFamily: 'var(--font-mono)',
@@ -193,7 +193,7 @@ export const DownloadsSummaryRail = memo(function DownloadsSummaryRail({
       </section>
 
       {/* 3. Flow LAN & Devices Status */}
-      <section className="summary-rail-section" style={{ display: 'grid', gap: 10, paddingBottom: 14, borderBottom: '1px solid var(--argon-border)' }}>
+      <section className="summary-rail-section" style={{ display: 'grid', gap: 8, paddingBottom: 11, borderBottom: '1px solid var(--argon-border)' }}>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
           <span style={{ display: 'inline-flex', alignItems: 'center', gap: 7, fontSize: 12.5, fontWeight: 600, color: 'var(--argon-bright)' }}>
             <span
@@ -260,13 +260,13 @@ export const DownloadsSummaryRail = memo(function DownloadsSummaryRail({
       </section>
 
       {/* 4. Quick Actions & Keyboard Legend */}
-      <section className="summary-rail-section" style={{ display: 'grid', gap: 10 }}>
+      <section className="summary-rail-section" style={{ display: 'grid', gap: 8 }}>
         <div style={{ fontSize: 12, fontWeight: 600, color: 'var(--argon-muted)' }}>
           {ar ? 'إجراءات سريعة' : 'Quick actions'}
         </div>
 
         <div style={{ display: 'grid', gap: 6 }}>
-          <button type="button" className="action-button primary" style={{ width: '100%', justifyContent: 'center' }} onClick={onFocusNewLink}>
+          <button type="button" className="action-button" style={{ width: '100%', justifyContent: 'center' }} onClick={onFocusNewLink}>
             <ArrowDownToLine size={14} />
             <span>{ar ? 'إضافة رابط جديد' : 'New link'}</span>
           </button>

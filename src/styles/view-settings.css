@@ -199,18 +199,17 @@
   border-color: var(--argon-accent);
 }
 .argon-switch-thumb {
+  position: relative;
+  inset-inline-start: 0;
   width: 18px;
   height: 18px;
   border-radius: 50%;
   background: var(--argon-muted);
-  transition: transform .15s ease, background-color .15s ease;
+  transition: inset-inline-start .15s ease, background-color .15s ease;
 }
 .argon-switch[aria-checked="true"] .argon-switch-thumb {
   background: var(--argon-accent-contrast);
-  transform: translateX(20px);
-}
-:dir(rtl) .argon-switch[aria-checked="true"] .argon-switch-thumb {
-  transform: translateX(-20px);
+  inset-inline-start: 20px;
 }
 .settings-advanced {
   border: 1px solid var(--argon-border);
