@@ -61,14 +61,19 @@ jobs:
             --library target/release/libargon_mobile_core.so \
             --language kotlin \
             --out-dir target/uniffi-kotlin
-      - name: Upload Linux library & UniFFI Kotlin bindings
+      - name: Upload Linux library
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
-          name: argon-mobile-core-linux-and-bindings
-          path: |
-            target/release/libargon_mobile_core.so
-            target/uniffi-kotlin/**
+          name: argon-mobile-core-linux-x64
+          path: target/release/libargon_mobile_core.so
+          if-no-files-found: error
+      - name: Upload UniFFI Kotlin bindings
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: argon-uniffi-kotlin-bindings
+          path: target/uniffi-kotlin
           if-no-files-found: error
 
   kmp-tests:

@@ -4,3 +4,6 @@ build/
 local.properties
 *.iml
 .idea/
+desktopApp/appResources/**/*.dll
+desktopApp/appResources/**/*.so
+desktopApp/appResources/**/*.dylib
