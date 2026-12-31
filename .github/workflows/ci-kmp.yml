@@ -57,10 +57,12 @@ jobs:
       - name: Generate UniFFI Kotlin bindings (Linux)
         if: runner.os == 'Linux'
         run: |
+          cargo build --locked -p argon-mobile-core
           cargo run --locked -p argon-mobile-core --bin uniffi-bindgen -- generate \
-            --library target/release/libargon_mobile_core.so \
+            --library target/debug/libargon_mobile_core.so \
             --language kotlin \
             --out-dir target/uniffi-kotlin
+          find target/uniffi-kotlin -type f
       - name: Upload Linux library
         if: runner.os == 'Linux'
         uses: actions/upload-artifact@v4
