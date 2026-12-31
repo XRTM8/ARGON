@@ -9,7 +9,7 @@ import {
 import type { DownloadStats } from '../types/downloader';
 
 export type MainViewTab = 'downloads' | 'sharing' | 'clipboard' | 'history' | 'browser' | 'settings';
-export const CURRENT_VERSION = '3.4.8';
+export const CURRENT_VERSION = '3.5.0';
 
 interface Props {
   lang: 'ar' | 'en';
