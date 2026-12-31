@@ -1,19 +1,21 @@
 @import "tailwindcss" source(".");
 @source "../index.html";
 @import "@fontsource-variable/plus-jakarta-sans";
-@import "@fontsource/tajawal";
+@import "@fontsource/ibm-plex-sans-arabic/400.css";
+@import "@fontsource/ibm-plex-sans-arabic/500.css";
+@import "@fontsource/ibm-plex-sans-arabic/600.css";
+@import "@fontsource/ibm-plex-sans-arabic/700.css";
 
 @layer base {
   *, ::before, ::after {
-    border-color: var(--argon-border, rgba(255, 255, 255, 0.08));
+    border-color: var(--argon-border, #242424);
   }
 
   html, body {
     margin: 0;
     padding: 0;
-    background-color: var(--argon-bg, #000000);
-    color: var(--argon-text, #F5F6F8);
-    font-family: 'Tajawal', 'Plus Jakarta Sans Variable', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    background-color: var(--argon-bg, #050505);
+    color: var(--argon-text, #F2F2F0);
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     overflow-x: hidden;
@@ -36,11 +38,17 @@
     background: transparent;
   }
   ::-webkit-scrollbar-thumb {
-    background: rgba(148, 163, 184, 0.22);
+    background: rgba(242, 242, 240, 0.16);
     border-radius: 9999px;
   }
   ::-webkit-scrollbar-thumb:hover {
-    background: rgba(148, 163, 184, 0.38);
+    background: rgba(242, 242, 240, 0.28);
+  }
+  :root[data-theme="light"] ::-webkit-scrollbar-thumb {
+    background: rgba(20, 20, 20, 0.18);
+  }
+  :root[data-theme="light"] ::-webkit-scrollbar-thumb:hover {
+    background: rgba(20, 20, 20, 0.32);
   }
 }
 

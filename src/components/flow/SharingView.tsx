@@ -68,6 +68,8 @@ export function SharingView({ lang, onSwitchTab }: { lang: FlowLang; onSwitchTab
     runFlow(client.execute('flow_connect', { address: value.includes(':') ? value : `${value}:54127` }));
   };
 
+  const hasRailContent = enabled || selectedFiles.length > 0 || (snapshot?.transfers.length ?? 0) > 0;
+
   return (
     <div className="sharing-view">
       {onSwitchTab && (
@@ -163,79 +165,79 @@ export function SharingView({ lang, onSwitchTab }: { lang: FlowLang; onSwitchTab
         </div>
       )}
 
-      <div className="sharing-grid">
-        <section className="sharing-workspace">
-          {enabled && (
-            <div className="section-title">
-              <h2>{ar ? 'الأجهزة القريبة' : 'Nearby Devices'}</h2>
-              <span>{ar ? 'Wi-Fi محلي' : 'Local Wi-Fi'}</span>
-            </div>
-          )}
+      <div className="sharing-grid" style={hasRailContent ? undefined : { gridTemplateColumns: 'minmax(0, 1fr)' }}>
+        <div className="sharing-primary">
+          <section className="sharing-workspace">
+            {enabled && (
+              <div className="section-title">
+                <h2>{ar ? 'الأجهزة القريبة' : 'Nearby Devices'}</h2>
+                <span>{ar ? 'Wi-Fi محلي' : 'Local Wi-Fi'}</span>
+              </div>
+            )}
 
-          {snapshot?.peers.length ? (
-            <div className="peer-grid">
-              {snapshot.peers.map((device) => (
-                <article key={device.id} className={`peer-card ${device.id === selectedPeerId ? 'is-selected' : ''}`}>
-                  <button
-                    className="peer-select"
-                    aria-pressed={device.id === selectedPeerId}
-                    onClick={() => client.selectPeer(device.id)}
-                  >
-                    <span className="peer-icon">
-                      {device.name.toLowerCase().includes('phone') || device.name.includes('هاتف') ? (
-                        <Smartphone size={20} />
-                      ) : (
-                        <Monitor size={20} />
-                      )}
-                    </span>
-                    <strong dir="auto">{device.name}</strong>
-                    <span className="peer-status">
-                      {device.trusted ? (
-                        <ShieldCheck size={13} className="status-ok" />
-                      ) : (
-                        <ShieldQuestion size={13} className="status-warn" />
-                      )}
-                      <span>
-                        {device.trusted
-                          ? ar ? 'مقترن' : 'Paired'
-                          : ar ? 'غير مقترن' : 'Not paired'}
+            {snapshot?.peers.length ? (
+              <div className="peer-grid">
+                {snapshot.peers.map((device) => (
+                  <article key={device.id} className={`peer-card ${device.id === selectedPeerId ? 'is-selected' : ''}`}>
+                    <button
+                      className="peer-select"
+                      aria-pressed={device.id === selectedPeerId}
+                      onClick={() => client.selectPeer(device.id)}
+                    >
+                      <span className="peer-icon">
+                        {device.name.toLowerCase().includes('phone') || device.name.includes('هاتف') ? (
+                          <Smartphone size={20} />
+                        ) : (
+                          <Monitor size={20} />
+                        )}
                       </span>
-                      <i className={`presence ${device.online ? 'online' : ''}`} />
-                    </span>
-                    <code dir="ltr">{device.address}</code>
-                  </button>
+                      <strong dir="auto">{device.name}</strong>
+                      <span className="peer-status">
+                        {device.trusted ? (
+                          <ShieldCheck size={13} className="status-ok" />
+                        ) : (
+                          <ShieldQuestion size={13} className="status-warn" />
+                        )}
+                        <span>
+                          {device.trusted
+                            ? ar ? 'مقترن' : 'Paired'
+                            : ar ? 'غير مقترن' : 'Not paired'}
+                        </span>
+                        <i className={`presence ${device.online ? 'online' : ''}`} />
+                      </span>
+                      <code dir="ltr">{device.address}</code>
+                    </button>
 
-                  <button
-                    className="peer-pair text-button"
-                    disabled={!enabled || pending.includes('flow_pair_peer')}
-                    onClick={() =>
-                      runFlow(client.execute(device.trusted ? 'flow_revoke_peer' : 'flow_pair_peer', { peerId: device.id }))
-                    }
-                  >
-                    {device.trusted ? <Unplug size={13} /> : <Link2 size={13} />}
-                    <span>{device.trusted ? (ar ? 'إلغاء الاقتران' : 'Unpair') : ar ? 'بدء الاقتران' : 'Pair Device'}</span>
-                  </button>
-                </article>
-              ))}
-            </div>
-          ) : (
-            <div className="device-empty glass-panel">
-              <Cable size={24} />
-              <strong>{enabled ? (ar ? 'لم يتم العثور على أجهزة بعد' : 'Searching for local devices...') : ar ? 'المشاركة المحلية متوقفة' : 'Local Sharing is Off'}</strong>
-              <p>
-                {enabled
-                  ? ar
-                    ? 'تأكد من فتح تطبيق ARGON على الجهاز الآخر والاتصال بنفس الشبكة.'
-                    : 'Ensure ARGON is open on the target device and connected to the same LAN.'
-                  : ar
-                    ? 'اضغط "تشغيل المشاركة" أعلاه لبدء استقبال وإرسال الملفات بأمان.'
-                    : 'Click "Enable Sharing" above to securely send and receive files.'}
-              </p>
-            </div>
-          )}
+                    <button
+                      className="peer-pair text-button"
+                      disabled={!enabled || pending.includes('flow_pair_peer')}
+                      onClick={() =>
+                        runFlow(client.execute(device.trusted ? 'flow_revoke_peer' : 'flow_pair_peer', { peerId: device.id }))
+                      }
+                    >
+                      {device.trusted ? <Unplug size={13} /> : <Link2 size={13} />}
+                      <span>{device.trusted ? (ar ? 'إلغاء الاقتران' : 'Unpair') : ar ? 'بدء الاقتران' : 'Pair Device'}</span>
+                    </button>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <div className="device-empty glass-panel">
+                <Cable size={24} />
+                <strong>{enabled ? (ar ? 'لم يتم العثور على أجهزة بعد' : 'Searching for local devices...') : ar ? 'المشاركة المحلية متوقفة' : 'Local Sharing is Off'}</strong>
+                <p>
+                  {enabled
+                    ? ar
+                      ? 'تأكد من فتح تطبيق ARGON على الجهاز الآخر والاتصال بنفس الشبكة.'
+                      : 'Ensure ARGON is open on the target device and connected to the same LAN.'
+                    : ar
+                      ? 'اضغط "تشغيل المشاركة" أعلاه لبدء استقبال وإرسال الملفات بأمان.'
+                      : 'Click "Enable Sharing" above to securely send and receive files.'}
+                </p>
+              </div>
+            )}
 
-          {enabled && (
-            <>
+            {enabled && (
               <div className="manual-connect">
                 <label htmlFor="flow-address">{ar ? 'اتصال مباشر بعنوان IP' : 'Direct IP Connect'}</label>
                 <div>
@@ -260,10 +262,26 @@ export function SharingView({ lang, onSwitchTab }: { lang: FlowLang; onSwitchTab
                   </button>
                 </div>
               </div>
+            )}
 
+            <p className="privacy-caption" style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              <ShieldCheck size={14} className="status-ok" />
+              <span>
+                {ar
+                  ? 'تشفير محلي مباشر عبر Noise XX مع تحقق SHA-256 ورمز تأكيد من 6 أرقام — بدون خوادم وسيطة.'
+                  : 'Direct local Noise XX encryption with SHA-256 verification and a 6-digit confirmation code — no relay servers.'}
+              </span>
+            </p>
+          </section>
+        </div>
+
+        {hasRailContent && (
+        <aside className="sharing-rail">
+          {enabled && (
+            <>
               <PairingQr lang={lang} />
 
-              <div className="send-drop glass-panel">
+              <div className="send-drop glass-panel" style={{ marginTop: 0 }}>
                 <div>
                   <h2>{peer ? (ar ? `إرسال إلى: ${peer.name}` : `Target: ${peer.name}`) : ar ? 'إرسال ملفات' : 'Send Files'}</h2>
                   <p>
@@ -289,11 +307,11 @@ export function SharingView({ lang, onSwitchTab }: { lang: FlowLang; onSwitchTab
           )}
 
           {selectedFiles.length > 0 && (
-            <div className="glass-panel" style={{ marginTop: 14, padding: 16 }}>
+            <div className="glass-panel" style={{ padding: 16 }}>
               <div className="section-title">
                 <h2>{ar ? 'الملفات المحددة' : 'Staged Files'}</h2>
-                <span>
-                  {selectedFiles.length} · {formatBytes(selectedFiles.reduce((sum, f) => sum + f.size, 0))}
+                <span className="tabular-nums">
+                  <bdi dir="ltr">{selectedFiles.length} · {formatBytes(selectedFiles.reduce((sum, f) => sum + f.size, 0))}</bdi>
                 </span>
               </div>
 
@@ -312,9 +330,9 @@ export function SharingView({ lang, onSwitchTab }: { lang: FlowLang; onSwitchTab
                   >
                     <FileText size={15} className="accent-text" />
                     <span dir="auto" style={{ flex: 1, fontSize: 12.5 }}>
-                      {file.name}
+                      <bdi dir="auto">{file.name}</bdi>
                     </span>
-                    <small dir="ltr" style={{ color: 'var(--argon-subtle)', fontFamily: 'monospace' }}>
+                    <small dir="ltr" style={{ color: 'var(--argon-subtle)', fontFamily: 'var(--font-mono)', fontVariantNumeric: 'tabular-nums' }}>
                       {formatBytes(file.size)}
                     </small>
                     <button className="icon-button" aria-label={ar ? 'إزالة' : 'Remove'} onClick={() => client.removeSelected(file.id)}>
@@ -324,7 +342,7 @@ export function SharingView({ lang, onSwitchTab }: { lang: FlowLang; onSwitchTab
                 ))}
               </div>
 
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: 10, borderTop: '1px solid var(--argon-border)' }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap', paddingTop: 10, borderTop: '1px solid var(--argon-border)' }}>
                 <span style={{ fontSize: 11.5, color: 'var(--argon-subtle)' }}>
                   {peer?.trusted
                     ? ar ? 'سيتلقى الطرف الآخر طلب قبول قبل الحفظ.' : 'Receiver must confirm prompt before transfer.'
@@ -347,7 +365,7 @@ export function SharingView({ lang, onSwitchTab }: { lang: FlowLang; onSwitchTab
             <div className="sharing-transfers-note">
               <span>
                 {ar
-                  ? `عمليات نقل Flow (${snapshot?.transfers.length}) تُعرض الآن مباشرةً داخل قائمة التنزيلات مع خيارات التحديد والتنظيف.`
+                  ? <>عمليات نقل Flow (<bdi dir="ltr">{snapshot?.transfers.length}</bdi>) تُعرض الآن مباشرةً داخل قائمة التنزيلات مع خيارات التحديد والتنظيف.</>
                   : `Flow transfers (${snapshot?.transfers.length}) appear directly inside Downloads with selection and cleanup.`}
               </span>
               {onSwitchTab && (
@@ -357,16 +375,8 @@ export function SharingView({ lang, onSwitchTab }: { lang: FlowLang; onSwitchTab
               )}
             </div>
           )}
-
-          <p className="privacy-caption" style={{ display: 'flex', alignItems: 'center', gap: 6, marginTop: 18 }}>
-            <ShieldCheck size={14} className="status-ok" />
-            <span>
-              {ar
-                ? 'تشفير محلي مباشر عبر Noise XX مع تحقق SHA-256 ورمز تأكيد من 6 أرقام — بدون خوادم وسيطة.'
-                : 'Direct local Noise XX encryption with SHA-256 verification and a 6-digit confirmation code — no relay servers.'}
-            </span>
-          </p>
-        </section>
+        </aside>
+        )}
       </div>
     </div>
   );

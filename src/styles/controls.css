@@ -1,18 +1,42 @@
+/* Native progress element — monochrome obsidian accent */
+progress {
+  accent-color: var(--argon-accent);
+}
+
+/* Utility classes */
+.ellipsis {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@keyframes argon-spin {
+  to { transform: rotate(360deg); }
+}
+.spin {
+  animation: argon-spin 0.9s linear infinite;
+}
+
 /* Buttons & Controls */
 .action-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 7px;
-  min-height: 36px;
-  padding: 7px 13px;
+  gap: 8px;
+  min-height: 40px;
+  padding: 8px 14px;
   border: 1px solid var(--argon-border);
   border-radius: var(--argon-radius-sm);
   background: var(--argon-surface);
   color: var(--argon-text);
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
+  line-height: 1.2;
   white-space: nowrap;
+}
+.action-button svg,
+.text-button svg {
+  flex-shrink: 0;
+  display: block;
 }
 .action-button:hover:not(:disabled) {
   background: var(--argon-surface-hover);
@@ -85,8 +109,9 @@
   padding: 5px 6px;
   border-radius: var(--argon-radius-sm);
   color: var(--argon-muted);
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 500;
+  line-height: 1.2;
 }
 .text-button:hover, .text-button[aria-pressed=true] {
   color: var(--argon-accent);
@@ -106,8 +131,9 @@
   border: 1px solid var(--argon-border);
   border-radius: var(--argon-radius-sm);
   color: var(--argon-bright);
+  min-height: 40px;
   padding: 8px 12px;
-  font-size: 12.5px;
+  font-size: 13.5px;
   min-width: 0;
   box-shadow: var(--argon-input-shadow);
   transition: border-color .15s ease, box-shadow .15s ease;
@@ -123,23 +149,23 @@
   align-items: center;
   gap: 10px;
   padding: 10px 14px;
-  border: 1px solid rgba(245, 158, 11, 0.32);
+  border: 1px solid var(--argon-border-hover);
   border-radius: var(--argon-radius-sm);
-  background: rgba(245, 158, 11, 0.08);
-  color: var(--argon-amber);
-  font-size: 12.5px;
+  background: var(--argon-accent-soft);
+  color: var(--argon-amber-text);
+  font-size: 13px;
   margin-bottom: 16px;
 }
 .runtime-notice svg { flex-shrink: 0; }
 
 /* Empty States */
 .download-empty {
-  min-height: 240px;
-  border: 0;
-  border-radius: 0;
+  min-height: 280px;
+  border: 1px solid var(--argon-border);
+  border-radius: var(--argon-radius);
   padding: 56px 20px 36px;
   text-align: center;
-  background: transparent;
+  background: var(--argon-panel);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -184,8 +210,8 @@ kbd {
   align-items: center;
   gap: 10px;
   color: var(--argon-rose);
-  background: rgba(239, 68, 68, 0.08);
-  border: 1px solid rgba(239, 68, 68, 0.32);
+  background: var(--argon-danger-bg);
+  border: 1px solid var(--argon-danger-border);
   padding: 11px 14px;
   margin: 14px 28px 0;
   border-radius: var(--argon-radius-sm);
@@ -238,7 +264,7 @@ kbd {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(15, 16, 20, 0.05) 50%,
+    rgba(20, 20, 20, 0.05) 50%,
     transparent 100%
   );
 }
@@ -289,7 +315,7 @@ kbd {
 /* Transient connectivity / engine status pill */
 .status-banner-pill {
   position: fixed;
-  top: 58px;
+  top: calc(var(--argon-topbar-height, 60px) + 8px);
   left: 50%;
   transform: translateX(-50%);
   z-index: 85;
@@ -316,7 +342,7 @@ kbd {
   color: var(--argon-danger-text);
 }
 .status-banner-pill.is-restored {
-  border-color: rgba(16, 185, 129, 0.36);
+  border-color: var(--argon-border-active);
   background: var(--argon-panel);
   color: var(--argon-telemetry);
 }
@@ -376,10 +402,9 @@ kbd {
   gap: 10px;
   padding: 10px 12px;
   border-radius: var(--argon-radius);
-  background: var(--argon-hero-bg);
+  background: var(--argon-panel);
   border: 1px solid var(--argon-border-active);
-  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55), 0 0 0 1px var(--argon-border-hover);
-  backdrop-filter: blur(12px);
+  box-shadow: var(--argon-shadow);
   animation: argon-row-enter 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 .clipboard-toast-icon {

@@ -1,15 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Sliders, Cpu, Shield } from 'lucide-react';
+import { Sliders, Cpu, Film, Shield } from 'lucide-react';
 import { downloadManager } from '../core/downloadManager';
 import { UpdatesPanel } from './UpdatesPanel';
 import { SharingSettings } from './FlowPanels';
 import { CookieModal } from './CookieModal';
 import { GeneralSettingsTab } from './settings/GeneralSettingsTab';
 import { EngineSettingsTab } from './settings/EngineSettingsTab';
+import { MediaToolsSettingsBlock } from './settings/MediaToolsSettingsBlock';
 import { isAndroidRuntime } from '../core/safeArea';
 import type { AppSettings, MediaToolsStatus } from '../types/downloader';
 
-export type SettingsTab = 'general' | 'engine' | 'updates';
+export type SettingsTab = 'general' | 'engine' | 'media' | 'updates';
 
 interface SettingsViewProps {
   lang: 'ar' | 'en';
@@ -21,8 +22,10 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ lang, requestedTab, 
   const ar = lang === 'ar';
   const android = isAndroidRuntime();
 
+  const resolveTab = (next: SettingsTab): SettingsTab => (android && next === 'media' ? 'engine' : next);
+
   const [s, setS] = useState<AppSettings>(() => downloadManager.getSettings());
-  const [tab, setTab] = useState<SettingsTab>(requestedTab?.tab ?? 'general');
+  const [tab, setTab] = useState<SettingsTab>(() => resolveTab(requestedTab?.tab ?? 'general'));
   const [directoryDraft, setDirectoryDraft] = useState(s.defaultDirectory);
   const [directoryDirty, setDirectoryDirty] = useState(false);
   const [debridKeyDraft, setDebridKeyDraft] = useState(s.debridApiKey ?? '');
@@ -51,8 +54,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ lang, requestedTab, 
   }, []);
 
   useEffect(() => {
-    if (requestedTab) setTab(requestedTab.tab);
-  }, [requestedTab]);
+    if (requestedTab) setTab(resolveTab(requestedTab.tab));
+  }, [requestedTab, android]);
 
   useEffect(() => {
     return downloadManager.subscribe(() => {
@@ -87,6 +90,8 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ lang, requestedTab, 
     return downloadManager.updateSettings(next);
   };
 
+  const activeTab: SettingsTab = resolveTab(tab);
+
   return (
     <div className="settings-shell">
       <div className="view-header" style={{ marginBottom: 4 }}>
@@ -95,66 +100,84 @@ export const SettingsView: React.FC<SettingsViewProps> = ({ lang, requestedTab, 
         </div>
       </div>
 
-      <div className="settings-tabs" role="tablist" aria-label={ar ? 'أقسام الإعدادات' : 'Settings sections'}>
-        <button type="button" role="tab" aria-selected={tab === 'general'} onClick={() => setTab('general')}>
-          <Sliders size={14} style={{ display: 'inline', marginInlineEnd: 6 }} />
-          {ar ? 'عام' : 'General'}
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'engine'} onClick={() => setTab('engine')}>
-          <Cpu size={14} style={{ display: 'inline', marginInlineEnd: 6 }} />
-          {ar ? 'التحميل' : 'Downloads'}
-        </button>
-        <button type="button" role="tab" aria-selected={tab === 'updates'} onClick={() => setTab('updates')}>
-          <Shield size={14} style={{ display: 'inline', marginInlineEnd: 6 }} />
-          {ar ? 'التحديثات' : 'Updates'}
-        </button>
-      </div>
-
-      {tab === 'general' && (
-        <div style={{ display: 'grid', gap: 16 }}>
-          <GeneralSettingsTab
-            lang={lang}
-            android={android}
-            s={s}
-            directoryDraft={directoryDraft}
-            onDirectoryDraftChange={(val) => {
-              setDirectoryDirty(true);
-              setDirectoryDraft(val);
-            }}
-            onDirectorySaved={() => setDirectoryDirty(false)}
-            patch={patch}
-            onToggleLang={onToggleLang}
-          />
-          <SharingSettings lang={lang} />
+      <div className="settings-layout">
+        <div className="settings-tabs" role="tablist" aria-label={ar ? 'أقسام الإعدادات' : 'Settings sections'}>
+          <button type="button" role="tab" aria-selected={activeTab === 'general'} onClick={() => setTab('general')}>
+            <Sliders size={14} />
+            <span>{ar ? 'عام' : 'General'}</span>
+          </button>
+          <button type="button" role="tab" aria-selected={activeTab === 'engine'} onClick={() => setTab('engine')}>
+            <Cpu size={14} />
+            <span>{ar ? 'التحميل' : 'Downloads'}</span>
+          </button>
+          {!android && (
+            <button type="button" role="tab" aria-selected={activeTab === 'media'} onClick={() => setTab('media')}>
+              <Film size={14} />
+              <span>{ar ? 'أدوات الوسائط' : 'Media Tools'}</span>
+            </button>
+          )}
+          <button type="button" role="tab" aria-selected={activeTab === 'updates'} onClick={() => setTab('updates')}>
+            <Shield size={14} />
+            <span>{ar ? 'التحديثات' : 'Updates'}</span>
+          </button>
         </div>
-      )}
 
-      {tab === 'engine' && (
-        <EngineSettingsTab
-          lang={lang}
-          android={android}
-          s={s}
-          debridKeyDraft={debridKeyDraft}
-          onDebridKeyChange={(val) => {
-            setDebridDirty(true);
-            setDebridKeyDraft(val);
-            patchDebounced('debridApiKey', { debridApiKey: val.trim() });
-          }}
-          mediaTools={mediaTools}
-          toolBusy={toolBusy}
-          toolProgress={toolProgress}
-          toolMessage={toolMessage}
-          onSetMediaTools={setMediaTools}
-          onSetToolBusy={setToolBusy}
-          onSetToolProgress={setToolProgress}
-          onSetToolMessage={setToolMessage}
-          onOpenCookieModal={() => setShowCookieModal(true)}
-          patch={patch}
-          patchDebounced={patchDebounced}
-        />
-      )}
+        <div className="settings-content">
+          {activeTab === 'general' && (
+            <div style={{ display: 'grid', gap: 16 }}>
+              <GeneralSettingsTab
+                lang={lang}
+                android={android}
+                s={s}
+                directoryDraft={directoryDraft}
+                onDirectoryDraftChange={(val) => {
+                  setDirectoryDirty(true);
+                  setDirectoryDraft(val);
+                }}
+                onDirectorySaved={() => setDirectoryDirty(false)}
+                patch={patch}
+                onToggleLang={onToggleLang}
+              />
+              <SharingSettings lang={lang} />
+            </div>
+          )}
 
-      {tab === 'updates' && <UpdatesPanel lang={lang} />}
+          {activeTab === 'engine' && (
+            <EngineSettingsTab
+              lang={lang}
+              android={android}
+              s={s}
+              debridKeyDraft={debridKeyDraft}
+              onDebridKeyChange={(val) => {
+                setDebridDirty(true);
+                setDebridKeyDraft(val);
+                patchDebounced('debridApiKey', { debridApiKey: val.trim() });
+              }}
+              patch={patch}
+              patchDebounced={patchDebounced}
+            />
+          )}
+
+          {!android && activeTab === 'media' && (
+            <section className="settings-card">
+              <MediaToolsSettingsBlock
+                lang={lang}
+                mediaTools={mediaTools}
+                toolBusy={toolBusy}
+                toolProgress={toolProgress}
+                toolMessage={toolMessage}
+                onSetMediaTools={setMediaTools}
+                onSetToolBusy={setToolBusy}
+                onSetToolProgress={setToolProgress}
+                onSetToolMessage={setToolMessage}
+                onOpenCookieModal={() => setShowCookieModal(true)}
+              />
+            </section>
+          )}
+
+          {activeTab === 'updates' && <UpdatesPanel lang={lang} />}
+        </div>
+      </div>
 
       <CookieModal open={showCookieModal} lang={lang} onClose={() => setShowCookieModal(false)} />
     </div>

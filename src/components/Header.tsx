@@ -64,7 +64,7 @@ export const Header = memo(function Header({ lang, activeTab, onTabChange, activ
     <aside className="argon-sidebar">
       <div className="argon-brand" dir={ar ? 'rtl' : 'ltr'}>
         <div className="argon-brand-text">
-          <strong>{ar ? 'آرغون' : 'ARGON'}</strong>
+          <strong dir="ltr">ARGON</strong>
         </div>
       </div>
 

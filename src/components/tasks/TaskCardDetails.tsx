@@ -59,22 +59,22 @@ export function TaskCardDetails({
       <dl>
         <div>
           <dt>{ar ? 'الرابط' : 'Source'}</dt>
-          <dd dir="ltr">{task.originalUrl || task.url}</dd>
+          <dd style={{ fontFamily: 'var(--font-mono)' }}><bdi dir="ltr">{task.originalUrl || task.url}</bdi></dd>
         </div>
         {task.savePath && (
           <div>
             <dt>{ar ? 'المسار' : 'Saved to'}</dt>
-            <dd dir="ltr">{task.savePath}</dd>
+            <dd style={{ fontFamily: 'var(--font-mono)' }}><bdi dir="ltr">{task.savePath}</bdi></dd>
           </div>
         )}
         {task.probed && (
           <div>
             <dt>{ar ? 'الاتصالات' : 'Streams'}</dt>
             <dd>
-              {task.chunks.length}
+              <bdi dir="ltr" className="tabular-nums">{task.chunks.length}</bdi>
               {task.acceptRanges === false ? (ar ? ' · لا يدعم الاستئناف' : ' · Single stream') : ''}
-              {task.method && task.method !== 'GET' ? ` · ${task.method}` : ''}
-              {task.retryCount && task.retryCount > 0 ? (ar ? ` · محاولة ${task.retryCount}` : ` · Retry #${task.retryCount}`) : ''}
+              {task.method && task.method !== 'GET' ? <> · <bdi dir="ltr">{task.method}</bdi></> : ''}
+              {task.retryCount && task.retryCount > 0 ? (ar ? <> · محاولة <bdi dir="ltr" className="tabular-nums">{task.retryCount}</bdi></> : <> · Retry #<bdi dir="ltr" className="tabular-nums">{task.retryCount}</bdi></>) : ''}
             </dd>
           </div>
         )}
@@ -245,11 +245,13 @@ export function TaskCardDetails({
               }
               title={ar ? 'اضغط لنسخ البصمة' : 'Click to copy full hash'}
             >
-              <span className="hash-value">
-                SHA-256: {task.checksum.actual.slice(0, 14)}…{task.checksum.actual.slice(-8)}
-                {task.checksum.verified ? ' · ✓' : ''}
+              <span className="hash-value" style={{ fontFamily: 'var(--font-mono)' }}>
+                <bdi dir="ltr">
+                  SHA-256: {task.checksum.actual.slice(0, 14)}…{task.checksum.actual.slice(-8)}
+                  {task.checksum.verified ? ' · ✓' : ''}
+                </bdi>
               </span>
-              {hashCopied ? <Check size={12} style={{ color: 'var(--argon-emerald)' }} /> : <Copy size={12} />}
+              {hashCopied ? <Check size={12} className="status-ok" /> : <Copy size={12} />}
             </button>
           ) : (
             <button

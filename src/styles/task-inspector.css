@@ -1,8 +1,8 @@
 /* Task Inspector Side Panel */
 .task-inspector {
   position: sticky;
-  top: 64px;
-  max-height: calc(100dvh - 80px);
+  top: calc(var(--argon-topbar-height, 60px) + 16px);
+  max-height: calc(100dvh - var(--argon-topbar-height, 60px) - 32px);
   overflow-y: auto;
   overflow-x: hidden;
   scrollbar-width: thin;
@@ -42,7 +42,12 @@
   align-items: center;
   gap: 6px;
   font-weight: 600;
+  line-height: 1.2;
   color: var(--argon-bright);
+}
+.inspector-section-label svg {
+  flex-shrink: 0;
+  display: block;
 }
 .inspector-grid {
   display: grid;

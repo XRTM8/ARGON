@@ -54,7 +54,7 @@
 .dialog-peer { font-size: 13px; margin: 8px 0; color: var(--argon-accent); font-weight: 600; }
 .dialog-caption { font-size: 12px; color: var(--argon-muted); line-height: 1.6; }
 .pairing-code {
-  font-family: 'Plus Jakarta Sans Variable', monospace;
+  font-family: var(--font-mono);
   font-size: 36px;
   font-weight: 700;
   color: var(--argon-bright);
@@ -63,7 +63,7 @@
   font-variant-numeric: tabular-nums;
 }
 .pairing-code > span { color: var(--argon-accent); }
-.fingerprint { font-family: monospace; font-size: 10px; color: var(--argon-subtle); word-break: break-all; }
+.fingerprint { font-family: var(--font-mono); font-size: 10px; color: var(--argon-subtle); word-break: break-all; }
 .dialog-buttons { display: flex; gap: 10px; margin-top: 18px; }
 .dialog-buttons button { flex: 1; }
 
@@ -133,12 +133,18 @@
 .command-item-meta { display: flex; align-items: center; gap: 9px; }
 
 /* Activity / History */
+.history-view {
+  width: 100%;
+  display: grid;
+  gap: 20px;
+}
 .history-row {
   display: grid;
-  grid-template-columns: 34px minmax(0, 1fr) auto 34px;
-  gap: 12px;
+  grid-template-columns: 42px minmax(0, 1fr) 130px 40px;
+  gap: 14px;
+  min-height: 72px;
   align-items: center;
-  padding: 13px 16px;
+  padding: 14px 16px;
   border-bottom: 1px solid var(--argon-border);
 }
 .history-row:last-child { border-bottom: none; }
@@ -229,23 +235,28 @@
 
 .mobile-fab-add { display: none; }
 
-@media (max-width: 1260px) {
-  .argon-app { grid-template-columns: 204px minmax(0, 1fr); }
-  .workspace-split.has-inspector { grid-template-columns: 1fr; }
+@media (min-width: 1180px) and (max-width: 1399px) {
+  .argon-main { padding: 24px 28px 40px; }
+}
+
+@media (max-width: 1179px) {
+  .argon-app { grid-template-columns: 216px minmax(0, 1fr); }
+  .workspace-split { grid-template-columns: minmax(0, 1fr); }
   .desktop-inspector-wrap { display: none; }
   .task-inspector { position: static; max-height: none; }
-  .argon-main { padding: 18px 18px 26px; }
-  .argon-topbar { padding-inline: 18px; }
-  .sharing-grid { grid-template-columns: 1fr; }
+  .argon-main { padding: 20px 24px 32px; }
+  .argon-topbar { padding-inline: 24px; }
 }
 
 @media (max-width: 1000px) {
-  .download-row-main { grid-template-columns: 34px minmax(0, 1fr) 150px 78px; }
-  .download-table.is-select-mode .download-row-main { grid-template-columns: 16px 34px minmax(0, 1fr) 150px 78px; }
+  .download-row-main { grid-template-columns: 42px minmax(0, 1fr) 156px auto; gap: 12px; }
+  .download-table.is-select-mode .download-row-main { grid-template-columns: 16px 42px minmax(0, 1fr) 156px auto; }
+  .download-table.is-compact .download-row-main { grid-template-columns: 34px minmax(0, 1fr) 156px auto; }
+  .download-table.is-compact.is-select-mode .download-row-main { grid-template-columns: 16px 34px minmax(0, 1fr) 156px auto; }
   .download-rate { display: none; }
   .compact-rate { display: block; }
   .compact-rate:empty { display: none; }
-  .list-column-head { grid-template-columns: minmax(0, 1fr) 150px 78px; }
+  .list-column-head { grid-template-columns: minmax(0, 1fr) 156px minmax(72px, auto); gap: 12px; }
   .list-column-head > span:nth-child(3) { display: none; }
   .topbar-sparkline-pill { display: none; }
 }
@@ -266,7 +277,7 @@
   background: var(--argon-input-bg);
   border: 1px solid var(--argon-border);
   color: var(--argon-bright);
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
 }
 .settings-media-block {
@@ -319,7 +330,7 @@
 }
 .cookie-modal-textarea {
   width: 100%;
-  font-family: Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   line-height: 1.45;
   resize: vertical;
@@ -334,12 +345,14 @@
   font-size: 12px;
 }
 .cookie-modal-status.is-ok {
-  background: rgba(16, 185, 129, 0.14);
-  color: var(--argon-emerald);
+  background: var(--argon-accent-soft);
+  border: 1px solid var(--argon-border-active);
+  color: var(--argon-bright);
 }
 .cookie-modal-status.is-err {
-  background: rgba(244, 63, 94, 0.14);
-  color: var(--argon-rose);
+  background: var(--argon-danger-bg);
+  border: 1px solid var(--argon-danger-border);
+  color: var(--argon-danger-text);
 }
 .cookie-modal-foot {
   display: flex;

@@ -87,7 +87,7 @@ export function MediaProbePanel({
             >
               <Film size={13} />
               <span>{ar ? 'فيديو' : 'Video'}</span>
-              <span className="media-tab-count">{videoFormats.length}</span>
+              <bdi dir="ltr" className="media-tab-count tabular-nums">{videoFormats.length}</bdi>
             </button>
           )}
           {audioFormats.length > 0 && (
@@ -105,7 +105,7 @@ export function MediaProbePanel({
             >
               <Music size={13} />
               <span>{ar ? 'صوت' : 'Audio'}</span>
-              <span className="media-tab-count">{audioFormats.length}</span>
+              <bdi dir="ltr" className="media-tab-count tabular-nums">{audioFormats.length}</bdi>
             </button>
           )}
           {imageFormats.length > 0 && (
@@ -123,7 +123,7 @@ export function MediaProbePanel({
             >
               <ImageIcon size={13} />
               <span>{ar ? 'صور' : 'Images'}</span>
-              <span className="media-tab-count">{imageFormats.length}</span>
+              <bdi dir="ltr" className="media-tab-count tabular-nums">{imageFormats.length}</bdi>
             </button>
           )}
         </div>
@@ -147,8 +147,8 @@ export function MediaProbePanel({
               onClick={() => onSelectFormat(fmt.id)}
             >
               <div className="format-card-left">
-                <span className="format-res-badge">{resText}</span>
-                <span className="format-ext-badge">{fmt.ext.toUpperCase()}</span>
+                <bdi dir="ltr" className="format-res-badge">{resText}</bdi>
+                <bdi dir="ltr" className="format-ext-badge">{fmt.ext.toUpperCase()}</bdi>
                 {isBest && (
                   <span className="format-best-badge">
                     <span>{ar ? 'الأفضل' : 'Best'}</span>
@@ -162,7 +162,7 @@ export function MediaProbePanel({
               </div>
               <div className="format-card-right">
                 {fmt.filesize ? (
-                  <span className="format-filesize">{formatBytes(fmt.filesize, 1)}</span>
+                  <bdi dir="ltr" className="format-filesize tabular-nums">{formatBytes(fmt.filesize, 1)}</bdi>
                 ) : null}
               </div>
             </button>

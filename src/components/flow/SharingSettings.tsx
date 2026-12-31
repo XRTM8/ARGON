@@ -32,7 +32,7 @@ export function SharingSettings({ lang }: { lang: FlowLang }) {
             border: '1px solid var(--argon-border)',
             fontSize: 11.5,
             color: 'var(--argon-bright)',
-            fontFamily: 'monospace'
+            fontFamily: 'var(--font-mono)'
           }}
         >
           {readablePath(snapshot?.receiveDirectory || '—')}

@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { Cpu, Download, Loader2, X } from 'lucide-react';
 import { downloadManager } from '../core/downloadManager';
 import { formatBytes } from '../core/segmentation';
@@ -89,7 +90,7 @@ export function HuggingFaceModal({ open, lang, onClose, onQueueFiles }: Props) {
     onClose();
   };
 
-  return (
+  return createPortal(
     <div className="dialog-backdrop" onClick={onClose}>
       <div
         className="glass-panel cookie-modal-panel"
@@ -124,7 +125,7 @@ export function HuggingFaceModal({ open, lang, onClose, onQueueFiles }: Props) {
             }}
           />
           <button type="button" className="action-button primary" onClick={() => void handleFetch()} disabled={loading}>
-            {loading ? <Loader2 size={14} className="spin" /> : ar ? 'جلب الملفات' : 'Fetch'}
+            {loading ? <Loader2 size={14} className="animate-spin" /> : ar ? 'جلب الملفات' : 'Fetch'}
           </button>
         </div>
 
@@ -194,9 +195,9 @@ export function HuggingFaceModal({ open, lang, onClose, onQueueFiles }: Props) {
                     checked={selectedPaths.has(f.path)}
                     onChange={() => togglePath(f.path)}
                   />
-                  <span dir="ltr" className="ellipsis" style={{ flex: 1 }}>{f.path}</span>
-                  {f.sha256 && <span style={{ fontSize: 10, opacity: 0.6 }}>SHA-256</span>}
-                  <span dir="ltr" style={{ opacity: 0.8 }}>{formatBytes(f.size)}</span>
+                  <span dir="ltr" className="ellipsis" style={{ flex: 1, fontFamily: 'var(--font-mono)' }}>{f.path}</span>
+                  {f.sha256 && <span style={{ fontSize: 10, opacity: 0.6, fontFamily: 'var(--font-mono)' }}>SHA-256</span>}
+                  <span dir="ltr" style={{ opacity: 0.8, fontVariantNumeric: 'tabular-nums' }}>{formatBytes(f.size)}</span>
                 </label>
               ))}
             </div>
@@ -204,8 +205,8 @@ export function HuggingFaceModal({ open, lang, onClose, onQueueFiles }: Props) {
         )}
 
         <div className="cookie-modal-foot">
-          <span style={{ fontSize: 12, opacity: 0.75 }}>
-            {repo ? `${selectedPaths.size} ${ar ? 'ملفات محددة' : 'files selected'}` : ''}
+          <span className="tabular-nums" style={{ fontSize: 12, opacity: 0.75 }}>
+            {repo ? <><bdi dir="ltr">{selectedPaths.size}</bdi> {ar ? 'ملفات محددة' : 'files selected'}</> : ''}
           </span>
           <div style={{ display: 'flex', gap: 8 }}>
             <button type="button" className="action-button" onClick={onClose}>
@@ -223,6 +224,7 @@ export function HuggingFaceModal({ open, lang, onClose, onQueueFiles }: Props) {
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

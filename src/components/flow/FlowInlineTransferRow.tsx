@@ -50,12 +50,14 @@ export function FlowInlineTransferRow({
 
         <div className="download-identity">
           <h3 title={t.kind === 'file' ? t.name : undefined} dir={t.kind === 'file' ? 'auto' : undefined}>
-            {t.kind === 'text' ? (ar ? 'نص الحافظة' : 'Clipboard text') : formatDisplayFilename(t.name, 42)}
+            <bdi dir={t.kind === 'file' ? 'auto' : undefined}>
+              {t.kind === 'text' ? (ar ? 'نص الحافظة' : 'Clipboard text') : formatDisplayFilename(t.name, 42)}
+            </bdi>
           </h3>
           <div className="download-source">
             <span className="queue-pill is-flow">Flow</span>
             <span dir="auto">
-              {t.direction === 'send' ? (ar ? 'إلى' : 'To') : (ar ? 'من' : 'From')} {t.peerName}
+              {t.direction === 'send' ? (ar ? 'إلى' : 'To') : (ar ? 'من' : 'From')} <bdi dir="auto">{t.peerName}</bdi>
             </span>
           </div>
         </div>
@@ -65,6 +67,15 @@ export function FlowInlineTransferRow({
           <bdi className="transfer-numbers" dir="ltr">
             {formatBytes(t.bytes)}{t.total > 0 ? ` / ${formatBytes(t.total)}` : ''}
           </bdi>
+          <span className="compact-rate" dir="ltr">
+            {active && t.speed > 0
+              ? formatSpeed(t.speed)
+              : completed
+                ? '100%'
+                : t.total > 0
+                  ? `${Math.round(ratio * 100)}%`
+                  : ''}
+          </span>
         </div>
 
         <div className="download-rate" dir="ltr">
@@ -79,7 +90,7 @@ export function FlowInlineTransferRow({
           </strong>
           {completed && t.sha256 ? (
             <span className="flow-verified-label">
-              <ShieldCheck size={11} /> SHA-256
+              <ShieldCheck size={11} /> <bdi dir="ltr">SHA-256</bdi>
             </span>
           ) : <span />}
         </div>

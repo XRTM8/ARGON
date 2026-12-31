@@ -147,7 +147,7 @@ export const TaskCard = memo(function TaskCard({
             }
           }}
           onClick={() => {
-            if (typeof window !== 'undefined' && window.innerWidth <= 1260) {
+            if (typeof window !== 'undefined' && window.innerWidth < 1180) {
               setExpanded((prev) => !prev);
             } else if (onInspect) {
               onInspect(task.id);
@@ -156,16 +156,16 @@ export const TaskCard = memo(function TaskCard({
             }
           }}
         >
-          <h3 title={task.filename} dir="auto">{formatDisplayFilename(task.filename, 42)}</h3>
+          <h3 title={task.filename} dir="auto"><bdi dir="auto">{formatDisplayFilename(task.filename, 42)}</bdi></h3>
           <div className="download-source">
             <bdi dir="ltr">{downloadHost(task.originalUrl || task.url)}</bdi>
             {(task.torrentInfo || task.category === 'torrents') && (
               <span className="queue-pill is-torrent">
-                <Magnet size={10} style={{ display: 'inline', verticalAlign: 'middle', marginInlineEnd: 3 }} />
+                <Magnet size={10} />
                 Torrent
               </span>
             )}
-            {task.mediaInfo?.quality && <span className="queue-pill">{task.mediaInfo.quality}</span>}
+            {task.mediaInfo?.quality && <span className="queue-pill"><bdi dir="ltr">{task.mediaInfo.quality}</bdi></span>}
             {queueLabel && <span className="queue-pill">{queueLabel}</span>}
             {task.status === 'queued' && (task.queuePriority ?? 0) !== 0 && (
               <span
@@ -173,7 +173,7 @@ export const TaskCard = memo(function TaskCard({
                 title={ar ? `أولوية الطابور: ${task.queuePriority}` : `Queue priority: ${task.queuePriority}`}
               >
                 {(task.queuePriority ?? 0) > 0 ? '↑ ' : '↓ '}
-                {ar ? 'أولوية' : 'Priority'} {task.queuePriority! > 0 ? `+${task.queuePriority}` : task.queuePriority}
+                {ar ? 'أولوية' : 'Priority'} <bdi dir="ltr">{task.queuePriority! > 0 ? `+${task.queuePriority}` : task.queuePriority}</bdi>
               </span>
             )}
           </div>

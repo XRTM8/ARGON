@@ -16,6 +16,7 @@ import { SendDownloadDialog } from './components/flow/SendDownloadDialog';
 import { ClipboardToast } from './components/ClipboardToast';
 import { StatusBanner } from './components/StatusBanner';
 import { TaskInspector } from './components/TaskInspector';
+import { DownloadsSummaryRail } from './components/tasks/DownloadsSummaryRail';
 import { CommandPalette } from './components/CommandPalette';
 import { SettingsView, type SettingsTab } from './components/SettingsView';
 import { BrowserView } from './components/BrowserView';
@@ -23,6 +24,7 @@ import { HistoryView } from './components/HistoryView';
 import { MiniWidget } from './components/MiniWidget';
 import { SharingView } from './components/flow/SharingView';
 import { ClipboardView } from './components/flow/ClipboardView';
+import { runFlow } from './components/flow/flowHelpers';
 import { downloadManager } from './core/downloadManager';
 import { haptics } from './core/haptics';
 import { soundEngine } from './core/sound';
@@ -68,7 +70,7 @@ export function App() {
           await appWindow.setSize(new LogicalSize(380, 180));
           await appWindow.setAlwaysOnTop(true);
         } else {
-          await appWindow.setSize(new LogicalSize(1100, 720));
+          await appWindow.setSize(new LogicalSize(1180, 820));
           await appWindow.setAlwaysOnTop(false);
         }
       } catch {
@@ -172,6 +174,18 @@ export function App() {
       localStorage.setItem('argon_language', lang);
     } catch {}
   }, [lang, ar]);
+
+  useEffect(() => {
+    if (!inspectedId) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      if (paletteOpen || shareTask) return;
+      if (document.querySelector('[role="dialog"], .dialog-backdrop, .speed-limit-popover, .sort-dropdown-menu')) return;
+      setInspectedId(null);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [inspectedId, paletteOpen, shareTask]);
 
   const add = (
     url: string,
@@ -313,16 +327,16 @@ export function App() {
                 </div>
               )}
 
-              <QuickAddBar
-                lang={lang}
-                onAdd={add}
-                detectedClipboardUrl={clipboardUrl?.text}
-                intakeKey={clipboardUrl?.key}
-                onClearClipboardUrl={() => setClipboardUrl(null)}
-              />
-
               <div className={`workspace-split ${inspectedTask ? 'has-inspector' : ''}`}>
                 <div className="workspace-primary">
+                  <QuickAddBar
+                    lang={lang}
+                    onAdd={add}
+                    detectedClipboardUrl={clipboardUrl?.text}
+                    intakeKey={clipboardUrl?.key}
+                    onClearClipboardUrl={() => setClipboardUrl(null)}
+                  />
+
                   {tasks.length > 0 && (
                   <div className="download-toolbar">
                     <div className="stream-badge">
@@ -382,8 +396,8 @@ export function App() {
                   <TaskList {...taskProps} flowTransfers={flow.snapshot?.transfers ?? []} mode="all" />
                 </div>
 
-                {inspectedTask && (
-                  <div className="desktop-inspector-wrap">
+                <div className="desktop-inspector-wrap">
+                  {inspectedTask ? (
                     <TaskInspector
                       key={inspectedTask.id}
                       task={inspectedTask}
@@ -392,8 +406,22 @@ export function App() {
                       onOpenSharing={() => setActiveView('sharing')}
                       onOpenSettings={() => openSettingsTab('general')}
                     />
-                  </div>
-                )}
+                  ) : (
+                    <DownloadsSummaryRail
+                      lang={lang}
+                      stats={stats}
+                      speedHistory={speedHistory}
+                      tasks={tasks}
+                      flowSnapshot={flow.snapshot}
+                      onToggleFlow={() => runFlow(flow.client.execute(flow.snapshot?.enabled ? 'flow_stop' : 'flow_start'))}
+                      onOpenSharing={() => setActiveView('sharing')}
+                      onOpenSettings={() => openSettingsTab('general')}
+                      onFocusNewLink={() => document.getElementById('download-url')?.focus()}
+                      onPauseAll={() => downloadManager.pauseAll()}
+                      onResumeAll={() => downloadManager.resumeAll()}
+                    />
+                  )}
+                </div>
               </div>
             </>
           )}

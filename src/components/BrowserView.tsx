@@ -168,7 +168,7 @@ export function BrowserView({ lang }: { lang: 'ar' | 'en' }) {
               onChange={(e) => setSnifferUrl(e.target.value)}
               placeholder="https://..."
               className="argon-input"
-              style={{ flex: 1, fontFamily: 'monospace' }}
+              style={{ flex: 1, fontFamily: 'var(--font-mono)' }}
               dir="ltr"
             />
             <button
@@ -289,8 +289,8 @@ export function BrowserView({ lang }: { lang: 'ar' | 'en' }) {
                     {ar ? 'معرّف الإضافة غير المضغوطة (اختياري)' : 'Unpacked extension ID (optional)'}
                   </span>
                   {registeredExtCount > 0 && (
-                    <span className="queue-pill" style={{ color: 'var(--argon-emerald)' }}>
-                      {ar ? `${registeredExtCount} مسجّل` : `${registeredExtCount} registered`}
+                    <span className="queue-pill">
+                      <bdi dir="ltr">{registeredExtCount}</bdi> {ar ? 'مسجّل' : 'registered'}
                     </span>
                   )}
                 </div>
@@ -304,7 +304,7 @@ export function BrowserView({ lang }: { lang: 'ar' | 'en' }) {
                     type="text"
                     className="argon-input"
                     dir="ltr"
-                    style={{ flex: 1, minWidth: 220, fontFamily: 'monospace' }}
+                    style={{ flex: 1, minWidth: 220, fontFamily: 'var(--font-mono)' }}
                     value={customExtId}
                     onChange={(e) => setCustomExtId(e.target.value)}
                     placeholder={ar ? 'معرّف الإضافة (32 حرفاً a-p)' : 'Extension ID (32 chars a-p)'}

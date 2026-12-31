@@ -5,23 +5,49 @@ interface ThroughputSparklineProps {
   className?: string;
   width?: number;
   height?: number;
+  showBaseline?: boolean;
 }
 
 export const ThroughputSparkline: React.FC<ThroughputSparklineProps> = memo(({
   history,
   className = 'w-16 h-5',
   width = 64,
-  height = 20
+  height = 20,
+  showBaseline = false
 }) => {
   const gradId = useId();
   const len = history?.length || 0;
-  if (len < 2) return null;
 
-  let max = 1;
+  let max = 0;
   for (let i = 0; i < len; i++) {
     const v = Number.isFinite(history[i]) && history[i] > 0 ? history[i] : 0;
     if (v > max) max = v;
   }
+
+  if (len < 2 || max === 0) {
+    if (!showBaseline) return null;
+    const baseY = Math.max(2, height - 6);
+    return (
+      <svg
+        viewBox={`0 0 ${width} ${height}`}
+        className={className}
+        fill="none"
+        xmlns="http://www.w3.org/2000/svg"
+        aria-hidden="true"
+      >
+        <line
+          x1="0"
+          y1={baseY}
+          x2={width}
+          y2={baseY}
+          stroke="var(--argon-border-hover, #333333)"
+          strokeWidth="1"
+          strokeDasharray="4 4"
+        />
+      </svg>
+    );
+  }
+
   const usableHeight = height - 4;
   const invSpan = width / (len - 1);
   let pathD = '';

@@ -40,10 +40,11 @@
   background: var(--argon-accent-soft);
 }
 .connection-strip > div { display: flex; align-items: center; gap: 10px; font-size: 12.5px; color: var(--argon-bright); }
+.connection-strip > div svg { flex-shrink: 0; display: block; }
 .connection-strip code {
   color: var(--argon-accent-hover);
   font-size: 11.5px;
-  font-family: monospace;
+  font-family: var(--font-mono);
   padding: 2px 8px;
   border-radius: 6px;
   background: var(--argon-accent-soft);
@@ -54,8 +55,7 @@
 }
 
 .sharing-view {
-  max-width: 1120px;
-  margin: 0 auto;
+  width: 100%;
   display: grid;
   gap: 18px;
 }
@@ -69,10 +69,11 @@
   border-radius: var(--argon-radius);
   border: 1px solid var(--argon-border);
   background: var(--argon-panel);
+  width: 100%;
 }
 .sharing-hero-header h1 {
   margin: 0;
-  font-size: var(--text-xl, 26px);
+  font-size: var(--text-xl, 28px);
   font-weight: 700;
   color: var(--argon-bright);
 }
@@ -92,13 +93,33 @@
   align-items: start;
   width: 100%;
 }
+.sharing-primary,
+.sharing-rail {
+  min-width: 0;
+  display: grid;
+  gap: 16px;
+  align-content: start;
+}
+@media (min-width: 1060px) {
+  .sharing-grid {
+    grid-template-columns: minmax(0, 1fr) 360px;
+    gap: 20px;
+    align-items: start;
+  }
+}
+@media (min-width: 1400px) {
+  .sharing-grid {
+    grid-template-columns: minmax(0, 1fr) 380px;
+    gap: 24px;
+    align-items: start;
+  }
+}
 .sharing-transfers-note {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
   flex-wrap: wrap;
-  margin-top: 16px;
   padding: 14px 18px;
   border-radius: var(--argon-radius);
   border: 1px solid var(--argon-border);
@@ -107,7 +128,7 @@
   color: var(--argon-muted);
 }
 .sharing-workspace { min-width: 0; }
-.peer-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 14px; }
+.peer-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
 .peer-card {
   border: 1px solid var(--argon-border);
   background: var(--argon-panel);
@@ -137,9 +158,10 @@
 }
 .peer-select strong { font-size: 13.5px; font-weight: 700; color: var(--argon-bright); }
 .peer-status { font-size: 11.5px; display: flex; align-items: center; gap: 6px; color: var(--argon-muted); }
+.peer-status svg { flex-shrink: 0; display: block; }
 .peer-select code {
   font-size: 10.5px;
-  font-family: monospace;
+  font-family: var(--font-mono);
   color: var(--argon-subtle);
   padding: 1px 6px;
   border-radius: 4px;
@@ -171,6 +193,7 @@
 .manual-connect > div { display: flex; gap: 8px; }
 .manual-connect input, .compose-controls select {
   min-width: 0;
+  min-height: 40px;
   border: 1px solid var(--argon-border);
   border-radius: var(--argon-radius-sm);
   background: var(--argon-input-bg);
@@ -252,26 +275,59 @@
 .transfer-error { font-size: 11.5px; color: var(--argon-rose); margin: 4px 0 0; }
 
 /* Clipboard Compose */
+.clipboard-view {
+  width: 100%;
+  display: grid;
+  gap: 18px;
+}
+.clipboard-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
+  align-items: start;
+  width: 100%;
+}
+.clipboard-primary {
+  min-width: 0;
+  width: 100%;
+  max-width: 780px;
+  display: grid;
+  gap: 14px;
+}
+.clipboard-rail {
+  min-width: 0;
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+@media (min-width: 1060px) {
+  .clipboard-grid {
+    grid-template-columns: minmax(0, 1fr) minmax(340px, 420px);
+    gap: 20px;
+    align-items: start;
+  }
+}
 .clipboard-compose { padding: 18px; }
 .clipboard-compose textarea {
   display: block;
   width: 100%;
-  min-height: 130px;
+  min-height: 150px;
   background: var(--argon-input-bg);
   border: 1px solid var(--argon-border);
   border-radius: var(--argon-radius);
   padding: 12px;
   color: var(--argon-bright);
-  font-size: 13px;
+  font-size: 13.5px;
   line-height: 1.6;
   resize: vertical;
 }
 .clipboard-compose textarea:focus { border-color: var(--argon-accent); outline: none; }
 .compose-controls { display: flex; align-items: center; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 .privacy-caption { font-size: 11.5px; color: var(--argon-subtle); margin: 12px 0 0; }
+.privacy-caption svg { flex-shrink: 0; display: block; }
 .clean-preview { margin-top: 14px; border-top: 1px solid var(--argon-border); padding-top: 12px; }
 .clean-preview pre, .received-clip pre {
-  font-family: monospace;
+  font-family: var(--font-mono);
   font-size: 12px;
   color: var(--argon-text);
   line-height: 1.5;

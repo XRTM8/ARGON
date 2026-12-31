@@ -1,5 +1,4 @@
-import type { AppSettings, MediaToolsStatus } from '../../types/downloader';
-import { MediaToolsSettingsBlock } from './MediaToolsSettingsBlock';
+import type { AppSettings } from '../../types/downloader';
 import { DesktopEngineExtras } from './DesktopEngineExtras';
 
 interface Props {
@@ -8,15 +7,6 @@ interface Props {
   s: AppSettings;
   debridKeyDraft: string;
   onDebridKeyChange: (val: string) => void;
-  mediaTools: MediaToolsStatus | null;
-  toolBusy: 'ffmpeg' | 'yt-dlp' | null;
-  toolProgress: { downloaded: number; total?: number } | null;
-  toolMessage: string | null;
-  onSetMediaTools: (status: MediaToolsStatus) => void;
-  onSetToolBusy: (busy: 'ffmpeg' | 'yt-dlp' | null) => void;
-  onSetToolProgress: (progress: { downloaded: number; total?: number } | null) => void;
-  onSetToolMessage: (msg: string | null) => void;
-  onOpenCookieModal: () => void;
   patch: (next: Partial<AppSettings>) => Promise<unknown>;
   patchDebounced: (key: string, next: Partial<AppSettings>, delay?: number) => void;
 }
@@ -27,15 +17,6 @@ export function EngineSettingsTab({
   s,
   debridKeyDraft,
   onDebridKeyChange,
-  mediaTools,
-  toolBusy,
-  toolProgress,
-  toolMessage,
-  onSetMediaTools,
-  onSetToolBusy,
-  onSetToolProgress,
-  onSetToolMessage,
-  onOpenCookieModal,
   patch,
   patchDebounced
 }: Props) {
@@ -153,23 +134,6 @@ export function EngineSettingsTab({
           </div>
         </div>
       </section>
-
-      {!android && (
-        <section className="settings-card">
-          <MediaToolsSettingsBlock
-            lang={lang}
-            mediaTools={mediaTools}
-            toolBusy={toolBusy}
-            toolProgress={toolProgress}
-            toolMessage={toolMessage}
-            onSetMediaTools={onSetMediaTools}
-            onSetToolBusy={onSetToolBusy}
-            onSetToolProgress={onSetToolProgress}
-            onSetToolMessage={onSetToolMessage}
-            onOpenCookieModal={onOpenCookieModal}
-          />
-        </section>
-      )}
 
       <details className="settings-advanced">
         <summary>{ar ? 'إعدادات متقدمة' : 'Advanced Settings'}</summary>

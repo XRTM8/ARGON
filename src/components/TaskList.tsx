@@ -361,7 +361,7 @@ export const TaskList = memo(function TaskList({
                     onClick={() => setStatus(key)}
                   >
                     <span>{labels[key]}</span>
-                    {count > 0 && <b dir="ltr">{count}</b>}
+                    {count > 0 && <b dir="ltr" className="tabular-nums">{count}</b>}
                   </button>
                 );
               })}
@@ -389,7 +389,7 @@ export const TaskList = memo(function TaskList({
                   onClick={() => setCategory(category === key ? 'all' : key)}
                 >
                   <span>{categoryLabels[key] || key}</span>
-                  <b dir="ltr">{categoryCounts[key]}</b>
+                  <b dir="ltr" className="tabular-nums">{categoryCounts[key]}</b>
                 </button>
               ))}
             </div>
@@ -584,8 +584,8 @@ export const TaskList = memo(function TaskList({
         <div className="list-selection-bar" role="status">
           <span>
             {ar
-              ? `تم تحديد ${selectedFlowIds.size} من تحويلات Flow`
-              : `${selectedFlowIds.size} Flow transfer(s) selected`}
+              ? <>تم تحديد <bdi dir="ltr" className="tabular-nums">{selectedFlowIds.size}</bdi> من تحويلات Flow</>
+              : <><bdi dir="ltr" className="tabular-nums">{selectedFlowIds.size}</bdi> Flow transfer(s) selected</>}
           </span>
           <div className="list-selection-bar-actions">
             <button
@@ -688,8 +688,8 @@ export const TaskList = memo(function TaskList({
                 onClick={() => setVisibleLimit((prev) => prev + 50)}
               >
                 {ar
-                  ? `عرض المزيد (${filtered.length - visibleLimit} متبقية)`
-                  : `Show more (${filtered.length - visibleLimit} remaining)`}
+                  ? <>عرض المزيد (<bdi dir="ltr" className="tabular-nums">{filtered.length - visibleLimit}</bdi> متبقية)</>
+                  : <>Show more (<bdi dir="ltr" className="tabular-nums">{filtered.length - visibleLimit}</bdi> remaining)</>}
               </button>
             </div>
           )}

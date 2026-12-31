@@ -109,7 +109,7 @@ export function Topbar({
     <header className="argon-topbar">
       <div className="topbar-leading">
         <div className="mobile-brand-pill" dir={ar ? 'rtl' : 'ltr'}>
-          <span className="brand-title">{ar ? 'آرغون' : 'ARGON'}</span>
+          <span className="brand-title" dir="ltr">ARGON</span>
         </div>
         <div className="breadcrumb">
           <strong>{viewName}</strong>

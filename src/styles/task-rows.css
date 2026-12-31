@@ -1,28 +1,32 @@
 .download-row[data-status=completed] .file-tile {
-  color: var(--argon-emerald);
-  border-color: rgba(34, 197, 94, 0.3);
-  background: rgba(34, 197, 94, 0.08);
+  color: var(--argon-bright);
+  border-color: var(--argon-border-active);
+  background: var(--argon-accent-soft);
 }
 .download-row[data-status=error] .file-tile {
   color: var(--argon-rose);
-  border-color: rgba(239, 68, 68, 0.35);
-  background: rgba(239, 68, 68, 0.08);
+  border-color: var(--argon-danger-border);
+  background: var(--argon-danger-bg);
 }
 .download-row[data-status=paused] .file-tile {
-  color: var(--argon-amber);
-  border-color: rgba(245, 158, 11, 0.3);
-  background: rgba(245, 158, 11, 0.06);
+  color: var(--argon-muted);
+  border-color: var(--argon-border-hover);
+  background: var(--argon-surface);
 }
 .download-identity { min-width: 0; cursor: pointer; }
 .download-identity h3 {
-  font-size: 13.5px;
+  font-size: 14.5px;
   font-weight: 600;
   color: var(--argon-bright);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
   margin: 0;
-  letter-spacing: -0.2px;
+  letter-spacing: -0.015em;
+}
+:lang(ar) .download-identity h3 {
+  font-size: 15px;
+  letter-spacing: 0;
 }
 .download-source {
   display: flex;
@@ -36,19 +40,27 @@
   text-overflow: ellipsis;
 }
 .queue-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 2px 7px;
   border-radius: 6px;
   background: var(--argon-chip-bg);
   border: 1px solid var(--argon-border);
   font-size: 10px;
   font-weight: 600;
+  line-height: 1.2;
   font-family: var(--font-mono);
   color: var(--argon-muted);
 }
+.queue-pill svg {
+  flex-shrink: 0;
+  display: block;
+}
 .queue-pill.is-torrent {
-  border-color: rgba(245, 158, 11, 0.4);
-  background: rgba(245, 158, 11, 0.10);
-  color: var(--argon-amber-text);
+  border-color: var(--argon-border-hover);
+  background: var(--argon-accent-soft);
+  color: var(--argon-muted);
 }
 .queue-pill.is-priority-high {
   border-color: var(--argon-border-active);
@@ -76,19 +88,26 @@
   font-weight: 600;
 }
 .task-status i {
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
-  background: currentColor;
+  background: var(--argon-bright);
+  border: 0;
   flex-shrink: 0;
 }
 .download-row[data-status=downloading] .task-status i {
+  background: var(--argon-bright);
+  border: 0;
   animation: argon-pulse 1.8s ease-in-out infinite;
 }
-.download-row[data-status=completed] .task-status { color: var(--argon-emerald); }
-.download-row[data-status=paused] .task-status { color: var(--argon-amber); }
-.download-row[data-status=queued] .task-status { color: var(--argon-muted); }
+.download-row[data-status=completed] .task-status { color: var(--argon-muted); }
+.download-row[data-status=completed] .task-status i { background: var(--argon-muted); border: 0; }
+.download-row[data-status=paused] .task-status { color: var(--argon-muted); }
+.download-row[data-status=paused] .task-status i { background: transparent; border: 1.5px solid var(--argon-muted); }
+.download-row[data-status=queued] .task-status { color: var(--argon-subtle); }
+.download-row[data-status=queued] .task-status i { background: transparent; border: 1.5px solid var(--argon-subtle); }
 .download-row[data-status=error] .task-status { color: var(--argon-rose); }
+.download-row[data-status=error] .task-status i { background: var(--argon-rose); border: 0; }
 .transfer-numbers {
   font-size: 11px;
   color: var(--argon-muted);
@@ -115,6 +134,7 @@
   display: flex;
   justify-content: flex-end;
   gap: 3px;
+  min-width: 72px;
   opacity: 0.9;
   transition: opacity .14s ease;
 }
@@ -235,12 +255,12 @@
   font-size: 11.5px;
   margin-top: 12px;
 }
-.hash-value { word-break: break-all; user-select: all; font-family: monospace; }
+.hash-value { word-break: break-all; user-select: all; font-family: var(--font-mono); }
 .row-confirm {
   margin: 10px 16px 12px;
   padding: 11px 12px;
-  border: 1px solid rgba(245, 158, 11, 0.35);
-  background: rgba(245, 158, 11, 0.06);
+  border: 1px solid var(--argon-border-active);
+  background: var(--argon-accent-soft);
   border-radius: var(--argon-radius-sm);
   display: flex;
   align-items: center;

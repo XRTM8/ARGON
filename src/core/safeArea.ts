@@ -79,7 +79,7 @@ export function syncSystemBarTheme(theme: 'dark' | 'light'): void {
   if (typeof document !== 'undefined') {
     document.documentElement.dataset.theme = theme;
     const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) meta.setAttribute('content', theme === 'light' ? '#FFFFFF' : '#000000');
+    if (meta) meta.setAttribute('content', theme === 'light' ? '#FAFAFB' : '#050505');
   }
   try {
     window.ArgonNative?.setSystemBarTheme?.(theme === 'light');

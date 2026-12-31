@@ -61,7 +61,7 @@ export function GeneralSettingsTab({
                 placeholder={s.defaultDirectory || 'Downloads'}
                 onChange={(e) => onDirectoryDraftChange(e.target.value)}
                 className="argon-input"
-                style={{ flex: 1, minWidth: 200, fontFamily: 'monospace' }}
+                style={{ flex: 1, minWidth: 200, fontFamily: 'var(--font-mono)' }}
               />
               <button
                 className="action-button primary"

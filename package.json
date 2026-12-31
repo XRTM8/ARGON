@@ -20,7 +20,7 @@
   },
   "dependencies": {
     "@fontsource-variable/plus-jakarta-sans": "^5.3.0",
-    "@fontsource/tajawal": "^5.3.0",
+    "@fontsource/ibm-plex-sans-arabic": "^6.0.1",
     "@tauri-apps/api": "^2.12.4",
     "@tauri-apps/plugin-opener": "^2.7.2",
     "jsqr": "1.4.0",

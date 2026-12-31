@@ -23,8 +23,6 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
 }
 
 .mini-widget-header {
@@ -41,15 +39,20 @@
 }
 
 .mini-title {
-  font-size: 13px;
+  font-family: 'Plus Jakarta Sans Variable', var(--font-sans);
+  font-size: 14px;
   font-weight: 800;
-  letter-spacing: 1px;
+  letter-spacing: 0.14em;
   color: var(--argon-bright);
 }
 
 .mini-status-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
   font-size: 11px;
   font-weight: 600;
+  line-height: 1.2;
   color: var(--argon-accent);
   background: var(--argon-accent-soft);
   padding: 2px 7px;
@@ -125,17 +128,21 @@
   gap: 4px;
   color: var(--argon-accent);
   font-weight: 600;
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .mini-percentage {
   font-weight: 700;
   color: var(--argon-bright);
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 .mini-progress-track {
   width: 100%;
   height: 4px;
-  background: var(--argon-panel);
+  background: var(--argon-progress-track);
   border-radius: 999px;
   overflow: hidden;
 }

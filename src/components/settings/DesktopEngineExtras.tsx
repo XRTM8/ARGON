@@ -164,7 +164,7 @@ export function DesktopEngineExtras({ lang, s, patch, patchDebounced }: Props) {
         </div>
         <button
           type="button"
-          className="argon-btn-secondary"
+          className="action-button"
           onClick={async () => {
             try {
               const keys = await downloadManager.repairBrowserIntegration();

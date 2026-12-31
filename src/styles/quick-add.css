@@ -26,14 +26,19 @@
 .intake-mode-tabs button {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 6px;
   padding: 5px 12px;
   border-radius: 7px;
   border: 1px solid transparent;
   font-size: 12.5px;
   font-weight: 500;
+  line-height: 1.2;
   color: var(--argon-muted);
   transition: all .12s ease;
+}
+.intake-mode-tabs button svg {
+  flex-shrink: 0;
+  display: block;
 }
 .intake-mode-tabs button:hover {
   color: var(--argon-bright);
@@ -92,6 +97,11 @@
   color: var(--argon-accent-hover);
   font-size: 12px;
   font-weight: 600;
+  line-height: 1.2;
+}
+.media-pill-btn svg {
+  flex-shrink: 0;
+  display: block;
 }
 :root[data-theme="light"] .media-pill-btn {
   color: var(--argon-accent);
@@ -100,9 +110,9 @@
   background: var(--argon-surface-hover);
 }
 .media-pill-btn.is-torrent {
-  border-color: rgba(245, 158, 11, 0.45);
-  background: rgba(245, 158, 11, 0.12);
-  color: var(--argon-amber-text);
+  border-color: var(--argon-border-hover);
+  background: var(--argon-accent-soft);
+  color: var(--argon-muted);
   cursor: default;
   padding-inline: 10px;
 }
@@ -153,8 +163,13 @@
   color: var(--argon-muted);
   font-size: 12px;
   font-weight: 500;
+  line-height: 1.2;
   cursor: pointer;
   transition: all 0.15s ease;
+}
+.media-tab-btn svg {
+  flex-shrink: 0;
+  display: block;
 }
 .media-tab-btn:hover {
   color: var(--argon-bright);
@@ -238,11 +253,12 @@
   gap: 3px;
   font-size: 10.5px;
   font-weight: 700;
+  line-height: 1.2;
   padding: 2px 7px;
   border-radius: 10px;
-  background: rgba(245, 158, 11, 0.14);
-  color: var(--argon-amber-text);
-  border: 1px solid rgba(245, 158, 11, 0.30);
+  background: var(--argon-accent-soft);
+  color: var(--argon-bright);
+  border: 1px solid var(--argon-border-active);
 }
 .format-video-only-badge {
   font-size: 10px;
@@ -279,6 +295,7 @@
   background: var(--argon-input-bg);
   border: 1px solid var(--argon-border);
   border-radius: var(--argon-radius-sm);
+  min-height: 40px;
   padding: 8px 10px;
   width: 100%;
   color: var(--argon-bright);

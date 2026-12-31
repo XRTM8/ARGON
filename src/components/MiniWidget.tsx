@@ -53,11 +53,11 @@ export function MiniWidget({
   }, [firstActive?.id]);
 
   return (
-    <div className={`argon-root argon-mini-mode ${theme === 'light' ? 'light-mode' : ''}`} dir={ar ? 'rtl' : 'ltr'}>
+    <div className="argon-root argon-mini-mode" dir={ar ? 'rtl' : 'ltr'}>
       <div className="mini-widget">
         <div className="mini-widget-header">
           <div className="mini-brand">
-            <strong className="mini-title">ARGON</strong>
+            <strong className="mini-title" dir="ltr">ARGON</strong>
             {stats.activeCount > 0 && (
               <span className="mini-status-chip">
                 {ar ? `${stats.activeCount} نشط` : `${stats.activeCount} active`}
@@ -87,12 +87,12 @@ export function MiniWidget({
         <div className="mini-widget-body">
           {firstActive ? (
             <div className="mini-task-info">
-              <span className="mini-filename" title={firstActive.filename} dir="ltr">
-                {firstActive.filename}
+              <span className="mini-filename" title={firstActive.filename} dir="auto">
+                <bdi dir="ltr">{firstActive.filename}</bdi>
                 {activeTasks.length > 1 && (
-                  <span style={{ opacity: 0.65, fontSize: '0.85em', marginInlineStart: 6 }}>
+                  <bdi dir="ltr" style={{ opacity: 0.65, fontSize: '0.85em', marginInlineStart: 6 }}>
                     {ar ? `(+${activeTasks.length - 1} أخرى)` : `(+${activeTasks.length - 1} more)`}
-                  </span>
+                  </bdi>
                 )}
               </span>
               <div className="mini-stats-line">

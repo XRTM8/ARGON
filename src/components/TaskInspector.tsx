@@ -254,9 +254,9 @@ export function TaskInspector({ task: taskProp, lang, onClose, onOpenSharing, on
         </div>
 
         <div className="inspector-field">
-          <label htmlFor={`ins-spd-${task.id}`}>
-            <Gauge size={12} style={{ display: 'inline', marginInlineEnd: 4 }} />
-            {ar ? 'سقف سرعة المهمة' : 'Task speed cap'}
+          <label htmlFor={`ins-spd-${task.id}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+            <Gauge size={12} />
+            <span>{ar ? 'سقف سرعة المهمة' : 'Task speed cap'}</span>
           </label>
           <select
             id={`ins-spd-${task.id}`}
@@ -327,10 +327,10 @@ export function TaskInspector({ task: taskProp, lang, onClose, onOpenSharing, on
             <div className="inspector-meta-row">
               <dt>
                 <Magnet size={11} className="torrent-accent" />
-                BTIH
+                <bdi dir="ltr">BTIH</bdi>
               </dt>
               <dd className="torrent-accent inspector-meta-mono" dir="ltr">
-                {task.torrentInfo.infoHash}
+                <bdi dir="ltr">{task.torrentInfo.infoHash}</bdi>
               </dd>
             </div>
             {task.torrentInfo.files.length > 0 && (
@@ -583,10 +583,10 @@ export function TaskInspector({ task: taskProp, lang, onClose, onOpenSharing, on
                   .catch((e) => setActionError(String(e)));
               }}
             >
-              <span className="hash-value">
+              <span className="hash-value" style={{ fontFamily: 'var(--font-mono)' }}>
                 {hashCopied
                   ? (ar ? 'تم نسخ البصمة' : 'Copied SHA-256')
-                  : `SHA-256: ${task.checksum.actual.slice(0, 18)}…${task.checksum.actual.slice(-6)}${task.checksum.verified ? ' · ✓' : ''}`}
+                  : <bdi dir="ltr">{`SHA-256: ${task.checksum.actual.slice(0, 18)}…${task.checksum.actual.slice(-6)}${task.checksum.verified ? ' · ✓' : ''}`}</bdi>}
               </span>
               {hashCopied ? <Check size={12} className="status-ok" /> : <Copy size={12} />}
             </button>

@@ -32,8 +32,8 @@ export function InspectorZipExplorer({
           key={entry.index}
           style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, fontSize: 11, padding: '2px 0' }}
         >
-          <span dir="ltr" className="ellipsis" style={{ flex: 1 }}>{entry.path}</span>
-          <span dir="ltr" style={{ opacity: 0.7 }}>{formatBytes(entry.size)}</span>
+          <span dir="ltr" className="ellipsis" style={{ flex: 1, fontFamily: 'var(--font-mono)' }}>{entry.path}</span>
+          <span dir="ltr" style={{ opacity: 0.7, fontVariantNumeric: 'tabular-nums' }}>{formatBytes(entry.size)}</span>
           {entry.extractable && (
             <button
               type="button"

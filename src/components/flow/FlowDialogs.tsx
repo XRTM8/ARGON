@@ -48,7 +48,7 @@ export function FlowDialogs({ lang }: { lang: FlowLang }) {
             <strong dir="auto" style={{ fontSize: 13.5, display: 'block' }}>
               {incoming!.kind === 'text' ? (ar ? 'نص الحافظة' : 'Clipboard text') : incoming!.name}
             </strong>
-            <span dir="ltr" style={{ fontFamily: 'monospace', color: 'var(--argon-accent)', fontSize: 12 }}>
+            <span dir="ltr" style={{ fontFamily: 'var(--font-mono)', color: 'var(--argon-accent)', fontSize: 12, fontVariantNumeric: 'tabular-nums' }}>
               {formatBytes(incoming!.size)}
             </span>
           </div>

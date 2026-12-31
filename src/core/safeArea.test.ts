@@ -1,5 +1,5 @@
 import { describe, expect, it, vi, afterEach } from 'vitest';
-import { applyInsetsToDocument, initSafeAreaInsets } from './safeArea';
+import { applyInsetsToDocument, initSafeAreaInsets, syncSystemBarTheme } from './safeArea';
 
 describe('safeArea runtime insets', () => {
   afterEach(() => {
@@ -44,5 +44,29 @@ describe('safeArea runtime insets', () => {
     expect(vars.get('--native-sat')).toBe('44px');
     expect(vars.get('--native-sal')).toBe('12px');
     cleanup();
+  });
+
+  it('syncs meta theme-color to #FAFAFB in light mode and #050505 in dark mode', () => {
+    const dataset: Record<string, string> = {};
+    const attrs = new Map<string, string>();
+    const setSystemBarTheme = vi.fn();
+    vi.stubGlobal('document', {
+      documentElement: { dataset },
+      querySelector: (selector: string) =>
+        selector === 'meta[name="theme-color"]'
+          ? { setAttribute: (k: string, v: string) => attrs.set(k, v) }
+          : null
+    });
+    vi.stubGlobal('window', { ArgonNative: { setSystemBarTheme } });
+
+    syncSystemBarTheme('light');
+    expect(dataset.theme).toBe('light');
+    expect(attrs.get('content')).toBe('#FAFAFB');
+    expect(setSystemBarTheme).toHaveBeenCalledWith(true);
+
+    syncSystemBarTheme('dark');
+    expect(dataset.theme).toBe('dark');
+    expect(attrs.get('content')).toBe('#050505');
+    expect(setSystemBarTheme).toHaveBeenCalledWith(false);
   });
 });

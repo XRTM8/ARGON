@@ -69,13 +69,13 @@ export function HistoryView({ lang, tasks }: { lang: 'ar' | 'en'; tasks: Downloa
   ].filter((g) => g.items.length > 0);
 
   return (
-    <div>
+    <div className="history-view">
       <div className="view-header">
         <div className="view-header-title">
           <h1>{ar ? 'السجل' : 'History'}</h1>
         </div>
 
-        <div className="search-field" style={{ maxWidth: 260 }}>
+        <div className="search-field">
           <Search size={14} />
           <input
             type="text"
@@ -95,7 +95,7 @@ export function HistoryView({ lang, tasks }: { lang: 'ar' | 'en'; tasks: Downloa
         <div style={{ display: 'grid', gap: 18 }}>
           {grouped.map((group) => (
             <section key={group.label}>
-              <h2 style={{ fontSize: 12, fontWeight: 600, color: 'var(--argon-muted)', margin: '0 0 8px 4px' }}>
+              <h2 className="history-group-heading">
                 {group.label}
               </h2>
               <div className="glass-panel">
@@ -111,9 +111,9 @@ export function HistoryView({ lang, tasks }: { lang: 'ar' | 'en'; tasks: Downloa
                       )}
                     </div>
 
-                    <div>
-                      <strong title={entry.name} dir="auto">{formatDisplayFilename(entry.name, 46)}</strong>
-                      <span style={{ color: 'var(--argon-muted)' }}>
+                    <div className="history-identity">
+                      <h3 title={entry.name} dir="auto"><bdi dir="auto">{formatDisplayFilename(entry.name, 46)}</bdi></h3>
+                      <span className="history-meta">
                         {entry.kind === 'download'
                           ? ar ? 'تنزيل' : 'Download'
                           : <>{entry.kind === 'send' ? (ar ? 'إلى ' : 'To ') : ar ? 'من ' : 'From '}<bdi dir="auto">{entry.peer}</bdi></>}{' '}
@@ -127,7 +127,7 @@ export function HistoryView({ lang, tasks }: { lang: 'ar' | 'en'; tasks: Downloa
                       </span>
                     </div>
 
-                    <small className={entry.status === 'error' ? 'status-danger' : ''}>
+                    <small className={`history-status ${entry.status === 'error' ? 'status-danger' : ''}`}>
                       {entry.kind === 'download'
                         ? {
                             downloading: ar ? 'جارٍ التنزيل' : 'Downloading',
@@ -139,21 +139,23 @@ export function HistoryView({ lang, tasks }: { lang: 'ar' | 'en'; tasks: Downloa
                         : flowStatus(entry.status, lang)}
                     </small>
 
-                    {entry.status === 'completed' && entry.path ? (
-                      <button
-                        className="icon-button"
-                        onClick={() => {
-                          void downloadManager.openFolder(entry.path).catch((error) => setActionError(String(error)));
-                        }}
-                        aria-label={ar ? 'فتح المجلد' : 'Open folder'}
-                      >
-                        <FolderOpen size={15} />
-                      </button>
-                    ) : entry.status === 'completed' ? (
-                      <CheckCircle2 size={15} className="status-ok" />
-                    ) : (
-                      <span />
-                    )}
+                    <div className="row-actions">
+                      {entry.status === 'completed' && entry.path ? (
+                        <button
+                          className="icon-button"
+                          onClick={() => {
+                            void downloadManager.openFolder(entry.path).catch((error) => setActionError(String(error)));
+                          }}
+                          aria-label={ar ? 'فتح المجلد' : 'Open folder'}
+                        >
+                          <FolderOpen size={15} />
+                        </button>
+                      ) : entry.status === 'completed' ? (
+                        <CheckCircle2 size={15} className="status-ok" />
+                      ) : (
+                        <span />
+                      )}
+                    </div>
                   </article>
                 ))}
               </div>
