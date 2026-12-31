@@ -155,91 +155,161 @@
   position: absolute;
   top: calc(100% + 8px);
   inset-inline-end: 0;
-  width: 280px;
+  width: 300px;
   max-width: calc(100vw - 24px);
   box-sizing: border-box;
   padding: 14px;
-  border-radius: var(--argon-radius);
+  border-radius: 14px;
   border: 1px solid var(--argon-border-hover);
   background: var(--argon-panel);
   box-shadow: var(--argon-shadow);
   z-index: 60;
   display: grid;
-  gap: 10px;
+  gap: 12px;
   overflow: hidden;
   opacity: 1;
   animation: argon-panel-enter 0.14s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.speed-limit-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
 }
 .speed-limit-title {
   font-size: var(--text-sm, 13px);
   font-weight: 700;
   color: var(--argon-bright);
 }
+.speed-limit-badge {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--argon-muted);
+  background: var(--argon-surface);
+  border: 1px solid var(--argon-border);
+  border-radius: 999px;
+  padding: 2px 8px;
+}
 .speed-limit-form {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 74px auto;
+  grid-template-columns: minmax(0, 1fr) auto;
   gap: 8px;
   align-items: center;
   width: 100%;
   min-width: 0;
 }
-.speed-limit-form input,
-.speed-limit-form select {
-  box-sizing: border-box;
+.speed-limit-input-wrap {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 3px 3px 3px 10px;
+  border-radius: 9px;
   background: var(--argon-input-bg);
   border: 1px solid var(--argon-border);
-  border-radius: var(--argon-radius-sm);
-  color: var(--argon-bright);
-  font-size: 13px;
-  padding: 6px 8px;
-  width: 100%;
   min-width: 0;
-  height: 34px;
+  transition: border-color 0.12s ease, box-shadow 0.12s ease;
 }
-.speed-limit-form input {
+.speed-limit-input-wrap:focus-within {
+  border-color: var(--argon-border-active);
+  box-shadow: 0 0 0 1px var(--argon-border-active);
+}
+.speed-limit-input-wrap input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: var(--argon-bright);
   font-family: var(--font-mono);
+  font-size: 13.5px;
   font-variant-numeric: tabular-nums;
+  padding: 0;
+  appearance: textfield;
+  -moz-appearance: textfield;
 }
-.speed-limit-form select {
-  cursor: pointer;
+.speed-limit-input-wrap input:focus {
+  outline: none;
+}
+.speed-limit-input-wrap input::-webkit-outer-spin-button,
+.speed-limit-input-wrap input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+.speed-limit-units {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 6px;
+  background: var(--argon-surface);
+  border: 1px solid var(--argon-border);
+  flex-shrink: 0;
+}
+.speed-limit-units button {
+  height: 24px;
+  padding: 0 7px;
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--argon-muted);
+  transition: background 0.1s ease, color 0.1s ease;
+}
+.speed-limit-units button:hover {
+  color: var(--argon-bright);
+}
+.speed-limit-units button.is-active {
+  background: var(--argon-surface-hover);
+  color: var(--argon-bright);
 }
 .speed-limit-apply {
-  min-height: 34px;
-  padding: 4px 12px;
+  min-height: 36px;
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 9px;
   font-size: 12.5px;
   white-space: nowrap;
 }
 .speed-limit-presets {
   display: grid;
-  gap: 2px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
   border-top: 1px solid var(--argon-border);
-  padding-top: 8px;
+  padding-top: 12px;
   width: 100%;
 }
 .speed-limit-preset {
-  display: flex;
+  display: inline-flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px;
+  justify-content: center;
+  gap: 5px;
   width: 100%;
+  height: 34px;
   box-sizing: border-box;
-  padding: 8px 10px;
-  border-radius: 6px;
-  font-size: 13px;
+  padding: 0 10px;
+  border-radius: 8px;
+  border: 1px solid var(--argon-border);
+  background: var(--argon-surface);
+  font-size: 12.5px;
   font-variant-numeric: tabular-nums;
   color: var(--argon-muted);
-  text-align: start;
+  transition: background 0.1s ease, border-color 0.1s ease, color 0.1s ease;
 }
 .speed-limit-preset svg {
   flex-shrink: 0;
-  color: var(--argon-accent);
+  color: var(--argon-bright);
 }
 .speed-limit-preset:hover {
-  background: var(--argon-surface);
+  background: var(--argon-surface-hover);
+  border-color: var(--argon-border-hover);
   color: var(--argon-bright);
 }
 .speed-limit-preset.is-selected {
-  background: var(--argon-accent-soft);
+  background: var(--argon-surface-hover);
+  border-color: var(--argon-border-active);
   color: var(--argon-bright);
   font-weight: 600;
 }

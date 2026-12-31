@@ -161,30 +161,45 @@ export function Topbar({
               role="dialog"
               aria-label={ar ? 'تحديد سقف السرعة' : 'Set speed limit'}
             >
-              <strong className="speed-limit-title">
-                {ar ? 'سقف السرعة العام' : 'Global speed limit'}
-              </strong>
+              <div className="speed-limit-head">
+                <strong className="speed-limit-title">
+                  {ar ? 'سقف السرعة العام' : 'Global speed limit'}
+                </strong>
+                <span className="speed-limit-badge" dir="ltr">
+                  {limitLabel}
+                </span>
+              </div>
 
               <form className="speed-limit-form" onSubmit={submitCustom} dir="ltr">
-                <input
-                  ref={inputRef}
-                  type="number"
-                  min={0}
-                  step="any"
-                  inputMode="decimal"
-                  value={customValue}
-                  onChange={(e) => setCustomValue(e.target.value)}
-                  placeholder="0 = ∞"
-                  aria-label={ar ? 'قيمة سقف السرعة' : 'Custom speed limit value'}
-                />
-                <select
-                  value={customUnit}
-                  onChange={(e) => setCustomUnit(e.target.value === 'KB' ? 'KB' : 'MB')}
-                  aria-label={ar ? 'وحدة السرعة' : 'Speed limit unit'}
-                >
-                  <option value="KB">KB/s</option>
-                  <option value="MB">MB/s</option>
-                </select>
+                <div className="speed-limit-input-wrap">
+                  <input
+                    ref={inputRef}
+                    type="number"
+                    min={0}
+                    step="any"
+                    inputMode="decimal"
+                    value={customValue}
+                    onChange={(e) => setCustomValue(e.target.value)}
+                    placeholder="0 = ∞"
+                    aria-label={ar ? 'قيمة سقف السرعة' : 'Custom speed limit value'}
+                  />
+                  <div className="speed-limit-units" role="group" aria-label={ar ? 'وحدة السرعة' : 'Speed limit unit'}>
+                    <button
+                      type="button"
+                      className={customUnit === 'KB' ? 'is-active' : ''}
+                      onClick={() => setCustomUnit('KB')}
+                    >
+                      KB/s
+                    </button>
+                    <button
+                      type="button"
+                      className={customUnit === 'MB' ? 'is-active' : ''}
+                      onClick={() => setCustomUnit('MB')}
+                    >
+                      MB/s
+                    </button>
+                  </div>
+                </div>
                 <button type="submit" className="action-button primary speed-limit-apply">
                   {ar ? 'تطبيق' : 'Apply'}
                 </button>
@@ -203,8 +218,8 @@ export function Topbar({
                       className={`speed-limit-preset ${selected ? 'is-selected' : ''}`}
                       onClick={() => applyLimit(preset)}
                     >
+                      {selected && <Check size={12} />}
                       <span dir={preset === 0 ? undefined : 'ltr'}>{label}</span>
-                      {selected && <Check size={13} />}
                     </button>
                   );
                 })}
