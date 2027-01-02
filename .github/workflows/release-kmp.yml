@@ -58,7 +58,7 @@ jobs:
   android:
     uses: ./.github/workflows/_android-build.yml
     with:
-      version: '4.0.1'
+      version: '4.0.2'
       artifact_name: release-android-kmp
       output_dir: release-android-kmp
       generate_feed: false

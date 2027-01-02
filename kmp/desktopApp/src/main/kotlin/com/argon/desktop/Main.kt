@@ -143,6 +143,11 @@ internal fun buildHeadersJson(payload: BrowserDownloadPayload): String? {
 }
 
 fun main(args: Array<String>) {
+    Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+        val stack = throwable.stackTraceToString()
+        logDesktop("UNCAUGHT on thread '${thread.name}': $stack")
+    }
+
     val focusCallback = AtomicReference<(() -> Unit)?>(null)
     val deepLinkCallback = AtomicReference<((String) -> Unit)?>(null)
 
@@ -603,16 +608,21 @@ private fun WindowScope.DesktopRootContent(
                             onPairPeer = { id -> scope.launch { appStore.flow.pairPeer(id) } },
                             onRevokePeer = { id -> scope.launch { appStore.flow.revokePeer(id) } },
                             onSendFiles = { peerId ->
-                                val dialog = FileDialog(null as java.awt.Frame?, if (isArabic) "اختر ملفات للإرسال" else "Select files to send", FileDialog.LOAD).apply {
-                                    isMultipleMode = true
-                                    isVisible = true
-                                }
-                                val paths = dialog.files?.map { it.absolutePath }.orEmpty()
-                                if (paths.isNotEmpty()) {
-                                    scope.launch {
-                                        appStore.flow.sendFiles(peerId, paths)
-                                            .onFailure { err -> appStore.postNotice(err.message ?: fallbackError, isError = true) }
+                                runCatching {
+                                    val dialog = FileDialog(window as? java.awt.Frame, if (isArabic) "اختر ملفات للإرسال" else "Select files to send", FileDialog.LOAD).apply {
+                                        isMultipleMode = true
+                                        isVisible = true
                                     }
+                                    val paths = dialog.files?.map { it.absolutePath }.orEmpty()
+                                    if (paths.isNotEmpty()) {
+                                        scope.launch {
+                                            appStore.flow.sendFiles(peerId, paths)
+                                                .onFailure { err -> appStore.postNotice(err.message ?: fallbackError, isError = true) }
+                                        }
+                                    }
+                                }.onFailure { err ->
+                                    logDesktop("FileDialog failed: ${err.message}")
+                                    appStore.postNotice(err.message ?: fallbackError, isError = true)
                                 }
                             },
                             onSendText = { peerId, text ->
@@ -706,7 +716,7 @@ private fun WindowScope.DesktopRootContent(
                             strings = strings,
                             isArabic = isArabic,
                             isExpanded = true,
-                            currentVersion = "4.0.1",
+                            currentVersion = "4.0.2",
                             isCheckingUpdates = isCheckingUpdates,
                             lastCheckedLabel = lastCheckedLabel,
                             onUpdateSettings = { transform ->
@@ -737,33 +747,48 @@ private fun WindowScope.DesktopRootContent(
                                 if (!isCheckingUpdates) {
                                     isCheckingUpdates = true
                                     scope.launch {
-                                        val timeNow = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
-                                        DesktopUpdateChecker.checkLatest("4.0.1").fold(
-                                            onSuccess = { res ->
-                                                lastCheckedLabel = timeNow
-                                                if (res.updateAvailable) {
+                                        try {
+                                            val timeNow = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
+                                            DesktopUpdateChecker.checkLatest("4.0.2").fold(
+                                                onSuccess = { res ->
+                                                    lastCheckedLabel = timeNow
+                                                    if (res.updateAvailable) {
+                                                        appStore.postNotice(
+                                                            if (isArabic) "يتوفر تحديث جديد: v${res.latestVersion}"
+                                                            else "Update available: v${res.latestVersion}"
+                                                        )
+                                                        runCatching {
+                                                            if (Desktop.isDesktopSupported() && Desktop.getDesktop().isSupported(Desktop.Action.BROWSE)) {
+                                                                Desktop.getDesktop().browse(URI(res.releaseUrl))
+                                                            }
+                                                        }
+                                                    } else {
+                                                        appStore.postNotice(
+                                                            if (isArabic) "أنت على أحدث إصدار (v${res.currentVersion})."
+                                                            else "You are on the latest version (v${res.currentVersion})."
+                                                        )
+                                                    }
+                                                },
+                                                onFailure = { err ->
+                                                    lastCheckedLabel = timeNow
+                                                    logDesktop("Update check failed: ${err.stackTraceToString()}")
                                                     appStore.postNotice(
-                                                        if (isArabic) "يتوفر تحديث جديد: v${res.latestVersion}"
-                                                        else "Update available: v${res.latestVersion}"
-                                                    )
-                                                    runCatching { Desktop.getDesktop().browse(URI(res.releaseUrl)) }
-                                                } else {
-                                                    appStore.postNotice(
-                                                        if (isArabic) "أنت على أحدث إصدار (v${res.currentVersion})."
-                                                        else "You are on the latest version (v${res.currentVersion})."
+                                                        if (isArabic) "تعذّر فحص التحديثات: ${err.message}"
+                                                        else "Update check failed: ${err.message}",
+                                                        isError = true,
                                                     )
                                                 }
-                                            },
-                                            onFailure = { err ->
-                                                lastCheckedLabel = timeNow
-                                                appStore.postNotice(
-                                                    if (isArabic) "تعذّر فحص التحديثات: ${err.message}"
-                                                    else "Update check failed: ${err.message}",
-                                                    isError = true,
-                                                )
-                                            }
-                                        )
-                                        isCheckingUpdates = false
+                                            )
+                                        } catch (t: Throwable) {
+                                            logDesktop("Update check fatal error: ${t.stackTraceToString()}")
+                                            appStore.postNotice(
+                                                if (isArabic) "خطأ أثناء فحص التحديثات: ${t.message}"
+                                                else "Update check error: ${t.message}",
+                                                isError = true,
+                                            )
+                                        } finally {
+                                            isCheckingUpdates = false
+                                        }
                                     }
                                 }
                             },

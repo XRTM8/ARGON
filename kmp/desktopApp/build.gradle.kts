@@ -37,11 +37,11 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "ARGON"
-            packageVersion = "4.0.1"
+            packageVersion = "4.0.2"
             description = "ARGON Download Manager & Flow LAN Transfer"
             vendor = "ARGON"
             includeAllModules = false
-            modules("java.base", "java.desktop", "java.logging", "jdk.httpserver")
+            modules("java.base", "java.desktop", "java.logging", "java.net.http", "jdk.crypto.ec", "jdk.httpserver")
 
             val nativeResourcesDir = project.file("appResources")
             if (nativeResourcesDir.exists()) {
