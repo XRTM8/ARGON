@@ -262,7 +262,8 @@ pub fn build_http_client() -> Result<Client, String> {
 pub fn build_http_client_with_proxy(proxy_mode: &str, proxy_url: Option<&str>) -> Result<Client, String> {
     let mut builder = Client::builder()
         .user_agent(DEFAULT_USER_AGENT)
-        .redirect(reqwest::redirect::Policy::limited(15))
+        .cookie_store(true)
+        .redirect(reqwest::redirect::Policy::limited(20))
         .connect_timeout(Duration::from_secs(15))
         .tcp_keepalive(Some(Duration::from_secs(15)))
         .pool_max_idle_per_host(16)

@@ -71,10 +71,20 @@ import com.argon.core.model.AppLanguage
 import com.argon.core.model.AppThemeMode
 import com.argon.core.model.MainTab
 import com.argon.core.state.ArgonAppStore
+import com.argon.ui.browser.BrowserScreen
 import com.argon.ui.components.ArgonAppShell
 import com.argon.ui.components.ArgonLtrText
 import com.argon.ui.components.CommandPalette
 import com.argon.ui.components.CommandPaletteItem
+import com.argon.ui.downloads.DownloadsScreen
+import com.argon.ui.flow.FlowScreen
+import com.argon.ui.history.HistoryScreen
+import com.argon.ui.settings.SettingsScreen
+import java.awt.FileDialog
+import java.awt.Toolkit
+import java.awt.datatransfer.DataFlavor
+import java.awt.datatransfer.StringSelection
+import java.security.SecureRandom
 import com.argon.ui.theme.ArgonBackground
 import com.argon.ui.theme.ArgonBorder
 import com.argon.ui.theme.ArgonDanger
@@ -262,8 +272,8 @@ fun main(args: Array<String>) {
 
             DesktopRootContent(
                 appStore = appStore,
-                bridgePort = bridgeServer.boundPort,
-                bridgeListening = bridgeServer.isRunning,
+                bridgeServer = bridgeServer,
+                initialBridgeToken = bridgeToken,
                 isMaximized = windowState.placement == WindowPlacement.Maximized,
                 onMinimize = { windowState.isMinimized = true },
                 onToggleMaximize = {
@@ -284,8 +294,8 @@ fun main(args: Array<String>) {
 @Composable
 private fun WindowScope.DesktopRootContent(
     appStore: ArgonAppStore,
-    bridgePort: Int,
-    bridgeListening: Boolean,
+    bridgeServer: BrowserBridgeServer,
+    initialBridgeToken: String,
     isMaximized: Boolean,
     onMinimize: () -> Unit,
     onToggleMaximize: () -> Unit,
@@ -294,12 +304,29 @@ private fun WindowScope.DesktopRootContent(
     val scope = rememberCoroutineScope()
     val settings by appStore.settings.settings.collectAsState()
     val dlSnap by appStore.downloads.snapshot.collectAsState()
+    val dlFilter by appStore.downloads.filter.collectAsState()
+    val dlSearch by appStore.downloads.searchQuery.collectAsState()
+    val selectedTaskId by appStore.downloads.selectedTaskId.collectAsState()
     val flowSnap by appStore.flow.snapshot.collectAsState()
+    val hiddenFlowIds by appStore.flow.hiddenTransferIds.collectAsState()
+    val selectedFlowIds by appStore.flow.selectedTransferIds.collectAsState()
+    val historyEntries by appStore.history.entries.collectAsState()
+    val historyCategory by appStore.history.categoryFilter.collectAsState()
+    val historySearch by appStore.history.searchQuery.collectAsState()
     val activeTab by appStore.activeTab.collectAsState()
     val paletteOpen by appStore.commandPaletteOpen.collectAsState()
     val statusNotice by appStore.statusNotice.collectAsState()
 
+    var bridgeRunning by remember { mutableStateOf(bridgeServer.isRunning) }
+    var bridgePort by remember { mutableStateOf(bridgeServer.boundPort) }
+    var bridgeToken by remember { mutableStateOf(initialBridgeToken) }
+
+    val visibleFlowTransfers = remember(flowSnap.transfers, hiddenFlowIds) {
+        appStore.flow.visibleTransfers(flowSnap.transfers, hiddenFlowIds)
+    }
+
     val isArabic = settings.language == AppLanguage.AR
+    val fallbackError = if (isArabic) "حدث خطأ غير معروف" else "Unknown error"
     val isDark = settings.themeMode != AppThemeMode.LIGHT
     val strings = remember(settings.language) { argonStrings(settings.language) }
 
@@ -308,6 +335,23 @@ private fun WindowScope.DesktopRootContent(
         speedHistory.add(dlSnap.stats.totalSpeedBytesPerSec)
         if (speedHistory.size > 24) {
             speedHistory.removeAt(0)
+        }
+    }
+
+    val readClipboardText: () -> String = {
+        runCatching {
+            val cb = Toolkit.getDefaultToolkit().systemClipboard
+            if (cb.isDataFlavorAvailable(DataFlavor.stringFlavor)) {
+                (cb.getData(DataFlavor.stringFlavor) as? String).orEmpty()
+            } else {
+                ""
+            }
+        }.getOrDefault("")
+    }
+
+    val copyClipboardText: (String) -> Unit = { text ->
+        runCatching {
+            Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
         }
     }
 
@@ -346,15 +390,184 @@ private fun WindowScope.DesktopRootContent(
                     onOpenCommandPalette = { appStore.setCommandPaletteOpen(true) },
                     modifier = Modifier.weight(1f),
                 ) {
-                    DesktopTabContent(
-                        activeTab = activeTab,
-                        bridgePort = bridgePort,
-                        bridgeListening = bridgeListening,
-                        isArabic = isArabic,
-                        taskCount = dlSnap.tasks.size,
-                        peerCount = flowSnap.peers.size,
-                        strings = strings,
-                    )
+                    when (activeTab) {
+                        MainTab.DOWNLOADS -> DownloadsScreen(
+                            tasks = dlSnap.tasks,
+                            stats = dlSnap.stats,
+                            flowSnapshot = flowSnap,
+                            visibleFlowTransfers = visibleFlowTransfers,
+                            selectedFlowIds = selectedFlowIds,
+                            filter = dlFilter,
+                            searchQuery = dlSearch,
+                            selectedTaskId = selectedTaskId,
+                            globalSpeedLimitBytesPerSec = settings.speedLimitBytesPerSec,
+                            strings = strings,
+                            isArabic = isArabic,
+                            isExpanded = true,
+                            onFilterChange = appStore.downloads::setFilter,
+                            onSearchChange = appStore.downloads::setSearchQuery,
+                            onSelectTask = appStore.downloads::selectTask,
+                            onAddDownload = { url, segments, expectedSha256 ->
+                                scope.launch {
+                                    appStore.downloads.addDownload(url, null, segments, expectedSha256)
+                                        .onFailure { err ->
+                                            appStore.postNotice(err.message ?: fallbackError, isError = true)
+                                        }
+                                }
+                            },
+                            onPasteFromClipboard = readClipboardText,
+                            onPauseTask = { id -> scope.launch { appStore.downloads.pause(id) } },
+                            onResumeTask = { id -> scope.launch { appStore.downloads.resume(id) } },
+                            onRetryTask = { id -> scope.launch { appStore.downloads.retry(id) } },
+                            onDeleteTask = { id -> scope.launch { appStore.downloads.delete(id) } },
+                            onClearCompleted = { scope.launch { appStore.downloads.clearCompleted() } },
+                            onToggleFlowTransferSelect = appStore.flow::toggleTransferSelection,
+                            onRemoveSelectedFlowTransfers = appStore.flow::removeSelectedTransfers,
+                            onClearFinishedFlowTransfers = appStore.flow::clearFinishedTransfers,
+                            onCancelFlowTransfer = { id -> scope.launch { appStore.flow.cancelTransfer(id) } },
+                            onOpenFlowTab = { appStore.selectTab(MainTab.FLOW) },
+                            onOpenFile = { path ->
+                                DesktopPlatformAdapter.openFile(path, listOf(settings.downloadDirectory))
+                                    .onFailure { err -> appStore.postNotice(err.message ?: path, isError = true) }
+                            },
+                        )
+
+                        MainTab.FLOW -> FlowScreen(
+                            snapshot = flowSnap,
+                            visibleTransfers = visibleFlowTransfers,
+                            selectedTransferIds = selectedFlowIds,
+                            strings = strings,
+                            isArabic = isArabic,
+                            isExpanded = true,
+                            onToggleEnabled = { enabled ->
+                                scope.launch {
+                                    appStore.flow.setEnabled(enabled)
+                                        .onFailure { err -> appStore.postNotice(err.message ?: fallbackError, isError = true) }
+                                }
+                            },
+                            onPairPeer = { id -> scope.launch { appStore.flow.pairPeer(id) } },
+                            onRevokePeer = { id -> scope.launch { appStore.flow.revokePeer(id) } },
+                            onSendFiles = { peerId ->
+                                val dialog = FileDialog(null as java.awt.Frame?, if (isArabic) "اختر ملفات للإرسال" else "Select files to send", FileDialog.LOAD).apply {
+                                    isMultipleMode = true
+                                    isVisible = true
+                                }
+                                val paths = dialog.files?.map { it.absolutePath }.orEmpty()
+                                if (paths.isNotEmpty()) {
+                                    scope.launch {
+                                        appStore.flow.sendFiles(peerId, paths)
+                                            .onFailure { err -> appStore.postNotice(err.message ?: fallbackError, isError = true) }
+                                    }
+                                }
+                            },
+                            onSendText = { peerId, text ->
+                                scope.launch { appStore.flow.sendText(peerId, text) }
+                            },
+                            onConfirmPairing = { id, accept ->
+                                scope.launch { appStore.flow.confirmPairing(id, accept) }
+                            },
+                            onToggleTransferSelect = appStore.flow::toggleTransferSelection,
+                            onRemoveSelectedTransfers = appStore.flow::removeSelectedTransfers,
+                            onClearFinishedTransfers = appStore.flow::clearFinishedTransfers,
+                            onCancelTransfer = { id -> scope.launch { appStore.flow.cancelTransfer(id) } },
+                        )
+
+                        MainTab.HISTORY -> HistoryScreen(
+                            entries = historyEntries,
+                            categoryFilter = historyCategory,
+                            searchQuery = historySearch,
+                            strings = strings,
+                            isArabic = isArabic,
+                            isExpanded = true,
+                            onCategoryFilterChange = appStore.history::setCategoryFilter,
+                            onSearchChange = appStore.history::setSearchQuery,
+                            onOpenEntry = { entry ->
+                                if (entry.savePath.isNotBlank()) {
+                                    DesktopPlatformAdapter.openFile(entry.savePath, listOf(settings.downloadDirectory))
+                                }
+                            },
+                            onRemoveEntry = appStore.history::removeEntry,
+                            onClearAll = appStore.history::clearAll,
+                        )
+
+                        MainTab.BROWSER -> BrowserScreen(
+                            bridgeRunning = bridgeRunning,
+                            bridgeAddress = "http://127.0.0.1:$bridgePort",
+                            bridgeToken = bridgeToken,
+                            strings = strings,
+                            isArabic = isArabic,
+                            isExpanded = true,
+                            onRestartBridge = {
+                                runCatching {
+                                    bridgeServer.stop()
+                                    bridgePort = bridgeServer.start()
+                                    bridgeRunning = bridgeServer.isRunning
+                                    appStore.postNotice(if (isArabic) "تمت إعادة تشغيل جسر المتصفح." else "Browser bridge restarted.")
+                                }.onFailure { err ->
+                                    bridgeRunning = bridgeServer.isRunning
+                                    appStore.postNotice(
+                                        if (isArabic) "تعذّر تشغيل المنفذ $bridgePort (ربما مستخدم من نسخة أخرى)."
+                                        else "Could not bind port $bridgePort: ${err.message}",
+                                        isError = true,
+                                    )
+                                }
+                            },
+                            onCopyToken = {
+                                copyClipboardText(bridgeToken)
+                                appStore.postNotice(if (isArabic) "تم نسخ رمز الربط." else "Bridge token copied.")
+                            },
+                            onRegenerateToken = {
+                                val bytes = ByteArray(24).also { SecureRandom().nextBytes(it) }
+                                val next = "br" + bytes.joinToString("") { "%02x".format(it) }
+                                val tokenFile = DesktopPlatformAdapter.appDataDir().resolve("downloader-v2").resolve("bridge-token.txt")
+                                runCatching { DesktopPlatformAdapter.writeFileAtomic(tokenFile, next.toByteArray(Charsets.UTF_8)) }
+                                bridgeToken = next
+                                copyClipboardText(next)
+                                appStore.postNotice(if (isArabic) "تم تجديد ونسخ رمز الربط." else "Bridge token regenerated and copied.")
+                            },
+                            onOpenExtensionFolder = {
+                                val extDir = listOf(File("browser-extension"), File("../browser-extension")).firstOrNull { it.isDirectory }
+                                if (extDir != null) {
+                                    DesktopPlatformAdapter.revealInFolder(extDir.absolutePath, listOf(extDir.parentFile?.absolutePath ?: extDir.absolutePath))
+                                } else {
+                                    appStore.postNotice(if (isArabic) "مجلد browser-extension غير موجود هنا." else "browser-extension folder not found.", isError = true)
+                                }
+                            },
+                            onRepairIntegration = {
+                                val keys = NativeMessagingHost.register()
+                                appStore.postNotice(
+                                    if (keys.isNotEmpty()) {
+                                        if (isArabic) "تم تسجيل Native Messaging بنجاح (${keys.size})."
+                                        else "Registered native messaging host (${keys.size})."
+                                    } else {
+                                        if (isArabic) "تم تحديث ملفات البيان." else "Manifest files updated."
+                                    }
+                                )
+                            },
+                        )
+
+                        MainTab.SETTINGS -> SettingsScreen(
+                            settings = settings,
+                            strings = strings,
+                            isArabic = isArabic,
+                            isExpanded = true,
+                            currentVersion = "4.0.0-alpha",
+                            onUpdateSettings = { transform ->
+                                val prev = appStore.settings.settings.value
+                                appStore.settings.update(transform)
+                                val next = appStore.settings.settings.value
+                                if (next.speedLimitBytesPerSec != prev.speedLimitBytesPerSec) {
+                                    scope.launch { appStore.downloads.setSpeedLimit(next.speedLimitBytesPerSec) }
+                                }
+                                if (next.autostartEnabled != prev.autostartEnabled) {
+                                    DesktopPlatformAdapter.syncWindowsAutostart(next.autostartEnabled)
+                                }
+                            },
+                            onCheckUpdates = {
+                                appStore.postNotice(if (isArabic) "أنت على أحدث إصدار KMP معاينة." else "You are on the latest KMP preview build.")
+                            },
+                        )
+                    }
                 }
             }
 
@@ -520,66 +733,5 @@ private fun TitleBarButton(
             tint = ArgonMuted,
             modifier = Modifier.size(14.dp),
         )
-    }
-}
-
-@Composable
-private fun DesktopTabContent(
-    activeTab: MainTab,
-    bridgePort: Int,
-    bridgeListening: Boolean,
-    isArabic: Boolean,
-    taskCount: Int,
-    peerCount: Int,
-    strings: com.argon.core.i18n.ArgonStrings,
-) {
-    Surface(
-        color = ArgonPanel,
-        shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, ArgonBorder),
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-            val heading = when (activeTab) {
-                MainTab.DOWNLOADS -> strings.tabDownloads
-                MainTab.FLOW -> strings.tabFlow
-                MainTab.HISTORY -> strings.tabHistory
-                MainTab.BROWSER -> strings.tabBrowser
-                MainTab.SETTINGS -> strings.tabSettings
-            }
-            Text(
-                text = heading,
-                style = MaterialTheme.typography.titleMedium,
-                color = ArgonPrimary,
-                fontWeight = FontWeight.SemiBold,
-            )
-            Text(
-                text = when (activeTab) {
-                    MainTab.DOWNLOADS -> if (isArabic) "عدد المهام الجاهزة: $taskCount" else "Loaded tasks: $taskCount"
-                    MainTab.FLOW -> if (isArabic) "الأجهزة المكتشفة: $peerCount" else "Discovered peers: $peerCount"
-                    MainTab.BROWSER -> if (isArabic) {
-                        if (bridgeListening) "جسر المتصفح يعمل على" else "جسر المتصفح متوقف"
-                    } else {
-                        if (bridgeListening) "Browser bridge listening on" else "Browser bridge stopped"
-                    }
-                    else -> if (isArabic) "مضيف سطح المكتب جاهز" else "Desktop host ready"
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = ArgonMuted,
-            )
-            if (activeTab == MainTab.BROWSER && bridgeListening) {
-                Spacer(modifier = Modifier.height(4.dp))
-                ArgonLtrText(
-                    text = "http://127.0.0.1:$bridgePort",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = ArgonPrimary,
-                )
-            }
-        }
     }
 }
