@@ -37,7 +37,7 @@ compose.desktop {
         nativeDistributions {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe)
             packageName = "ARGON"
-            packageVersion = "4.0.0"
+            packageVersion = "4.0.1"
             description = "ARGON Download Manager & Flow LAN Transfer"
             vendor = "ARGON"
             includeAllModules = false

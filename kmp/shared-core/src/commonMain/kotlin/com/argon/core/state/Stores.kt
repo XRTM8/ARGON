@@ -71,7 +71,8 @@ class DownloadsStore(
         filename: String? = null,
         segments: Int = 8,
         expectedSha256: String? = null,
-    ): Result<String> = bridge.addDownload(url, filename, segments, expectedSha256)
+        headersJson: String? = null,
+    ): Result<String> = bridge.addDownload(url, filename, segments, expectedSha256, headersJson)
 
     suspend fun pause(id: String): Result<Unit> = bridge.pauseDownload(id)
     suspend fun resume(id: String): Result<Unit> = bridge.resumeDownload(id)

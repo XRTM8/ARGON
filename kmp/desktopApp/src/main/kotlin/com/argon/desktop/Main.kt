@@ -103,9 +103,44 @@ import com.argon.ui.theme.ArgonText
 import com.argon.ui.theme.ArgonTheme
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.encodeToString
+import kotlinx.serialization.json.Json
 import java.awt.Color as AwtColor
+import java.nio.charset.StandardCharsets
+import java.nio.file.Files
+import java.nio.file.StandardOpenOption
+import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.system.exitProcess
+
+private fun logDesktop(message: String) {
+    runCatching {
+        val logFile = DesktopPlatformAdapter.appDataDir().resolve("kmp-desktop.log")
+        Files.createDirectories(logFile.parent)
+        val line = "[${java.time.Instant.now()}] $message${System.lineSeparator()}"
+        Files.writeString(
+            logFile,
+            line,
+            StandardCharsets.UTF_8,
+            StandardOpenOption.CREATE,
+            StandardOpenOption.APPEND,
+        )
+    }
+    System.err.println("[ARGON] $message")
+}
+
+internal fun buildHeadersJson(payload: BrowserDownloadPayload): String? {
+    val merged = linkedMapOf<String, String>()
+    payload.headers?.forEach { (k, v) ->
+        if (k.isNotBlank() && v.isNotBlank()) merged[k] = v
+    }
+    val ref = payload.referer?.trim()
+    if (!ref.isNullOrBlank() && merged.keys.none { it.equals("Referer", ignoreCase = true) }) {
+        merged["Referer"] = ref
+    }
+    return if (merged.isEmpty()) null else Json.encodeToString(merged)
+}
 
 fun main(args: Array<String>) {
     val focusCallback = AtomicReference<(() -> Unit)?>(null)
@@ -123,66 +158,117 @@ fun main(args: Array<String>) {
         exitProcess(0)
     }
 
+    val initialSettings = DesktopStatePersistence.loadSettings()
+    val initialHistory = DesktopStatePersistence.loadHistory()
     val bridgeToken = DesktopPlatformAdapter.loadOrCreateBridgeToken()
+
+    var engineReady = false
+    var engineStartupError: String? = null
+    val realBridgeRef = AtomicReference<RealArgonEngineBridge?>(null)
+
     val engineBridge: ArgonEngineBridge = runCatching {
-        UniffiEngineAdapter.configureNativeLibraryPath()
-        val appData = File(
-            System.getenv("APPDATA")?.takeIf { it.isNotBlank() } ?: System.getProperty("user.home"),
-            "ARGON"
-        )
-        val downloads = File(System.getProperty("user.home"), "Downloads/ARGON")
+        val candidates = UniffiEngineAdapter.configureNativeLibraryPath()
+        logDesktop("Configured JNA paths: ${candidates.joinToString("; ")}")
+        val appData = DesktopPlatformAdapter.appDataDir().toFile()
+        val configuredDir = initialSettings.downloadDirectory.trim().takeIf { it.isNotBlank() }
+        val downloads = if (configuredDir != null && File(configuredDir).isAbsolute) {
+            File(configuredDir)
+        } else {
+            File(System.getProperty("user.home"), configuredDir ?: "Downloads/ARGON")
+        }
         val deviceName = runCatching { InetAddress.getLocalHost().hostName }.getOrDefault("ARGON Desktop")
-        var bridgeRef: RealArgonEngineBridge? = null
         val adapter = UniffiEngineAdapter(
             stateDir = File(appData, "state"),
             downloadDir = downloads,
             flowStorageDir = File(appData, "flow"),
             flowReceiveDir = File(downloads, "Flow"),
             deviceName = deviceName,
-            onDownloadsChanged = { bridgeRef?.refreshAllSync() },
-            onFlowChanged = { bridgeRef?.refreshAllSync() },
+            onDownloadsChanged = { realBridgeRef.get()?.refreshAllSync() },
+            onFlowChanged = { realBridgeRef.get()?.refreshAllSync() },
         )
-        RealArgonEngineBridge(adapter).also { bridgeRef = it }
+        RealArgonEngineBridge(adapter).also {
+            realBridgeRef.set(it)
+            engineReady = true
+            logDesktop("Loaded real Rust UniFFI engine successfully (downloadDir=${downloads.absolutePath}).")
+        }
     }.getOrElse { err ->
-        System.err.println("[ARGON] Falling back to FakeArgonEngineBridge: ${err.message}")
-        FakeArgonEngineBridge(preset = FakeBridgePreset.ACTIVE_SHOWCASE)
+        engineStartupError = "${err::class.simpleName}: ${err.message}"
+        logDesktop("FATAL: Failed to load real Rust engine: $engineStartupError")
+        FakeArgonEngineBridge(preset = FakeBridgePreset.EMPTY)
     }
-    val initialSettings = DesktopStatePersistence.loadSettings()
-    val initialHistory = DesktopStatePersistence.loadHistory()
+
     val appStore = ArgonAppStore(
         bridge = engineBridge,
         initialSettings = initialSettings,
         initialHistory = initialHistory,
     )
+    if (engineStartupError != null) {
+        val msg = if (initialSettings.language == AppLanguage.AR) {
+            "تعذّر تحميل محرك Rust ($engineStartupError). التفاصيل في kmp-desktop.log"
+        } else {
+            "Failed to load Rust engine ($engineStartupError). See kmp-desktop.log"
+        }
+        appStore.postNotice(msg, isError = true)
+    }
+
+    val handoffs = ConcurrentHashMap<String, BridgeAddResult>()
 
     val bridgeServer = BrowserBridgeServer(
         expectedToken = { bridgeToken },
         handler = object : BrowserBridgeHandler {
             override fun onAddDownload(payload: BrowserDownloadPayload): Result<BridgeAddResult> {
                 val segments = appStore.settings.settings.value.defaultSegments
+                val headersJson = buildHeadersJson(payload)
                 val result = runBlocking {
                     appStore.downloads.addDownload(
                         url = payload.url,
                         filename = payload.filename,
                         segments = segments,
+                        headersJson = headersJson,
                     )
                 }
                 return result.map { taskId ->
-                    appStore.postNotice("Captured from browser: ${payload.filename ?: payload.url}")
-                    BridgeAddResult(
+                    val addResult = BridgeAddResult(
                         taskId = taskId,
-                        awaitingBrowserCommit = payload.requestId != null
+                        awaitingBrowserCommit = payload.requestId != null,
                     )
+                    payload.requestId?.takeIf { it.isNotBlank() }?.let { reqId ->
+                        handoffs[reqId] = addResult
+                    }
+                    appStore.postNotice("Captured from browser: ${payload.filename ?: payload.url}")
+                    addResult
                 }
             }
 
             override fun onHandoff(requestId: String, action: String): Result<BridgeAddResult?> {
-                return Result.success(BridgeAddResult(taskId = requestId, awaitingBrowserCommit = action == "status"))
+                return when (action) {
+                    "status" -> Result.success(handoffs[requestId])
+                    "commit" -> {
+                        val existing = handoffs[requestId]
+                        if (existing == null) {
+                            Result.success(null)
+                        } else {
+                            val committed = existing.copy(awaitingBrowserCommit = false)
+                            handoffs[requestId] = committed
+                            Result.success(committed)
+                        }
+                    }
+                    "abort" -> {
+                        val removed = handoffs.remove(requestId)
+                        if (removed != null) {
+                            runBlocking { appStore.downloads.delete(removed.taskId, removeFile = false) }
+                        }
+                        Result.success(null)
+                    }
+                    else -> Result.success(null)
+                }
             }
         }
     )
 
     runCatching { bridgeServer.start() }
+        .onSuccess { port -> logDesktop("Browser bridge listening on http://127.0.0.1:$port") }
+        .onFailure { err -> logDesktop("Browser bridge failed to bind port 41523: ${err.message}") }
     runCatching { NativeMessagingHost.register() }
 
     val startMinimized = args.any { it == "--minimized" }
@@ -229,6 +315,7 @@ fun main(args: Array<String>) {
                 },
                 onQuit = {
                     bridgeServer.stop()
+                    realBridgeRef.get()?.close()
                     singleInstance.close()
                     exitApplication()
                 }
@@ -244,22 +331,34 @@ fun main(args: Array<String>) {
             )
         }
 
+        val trayInstalled = remember { AtomicBoolean(false) }
+
         DisposableEffect(Unit) {
-            trayController.install()
+            trayInstalled.set(trayController.install())
             clipboardWatcher.start(scope)
             onDispose {
                 clipboardWatcher.close()
                 trayController.close()
                 bridgeServer.close()
+                realBridgeRef.get()?.close()
                 singleInstance.close()
+            }
+        }
+
+        val handleWindowClose: () -> Unit = {
+            if (trayInstalled.get()) {
+                windowVisible = false
+            } else {
+                bridgeServer.stop()
+                realBridgeRef.get()?.close()
+                singleInstance.close()
+                exitApplication()
             }
         }
 
         Window(
             visible = windowVisible,
-            onCloseRequest = {
-                windowVisible = false
-            },
+            onCloseRequest = handleWindowClose,
             title = "ARGON",
             undecorated = true,
             transparent = false,
@@ -286,6 +385,8 @@ fun main(args: Array<String>) {
                 appStore = appStore,
                 bridgeServer = bridgeServer,
                 initialBridgeToken = bridgeToken,
+                engineReady = engineReady,
+                realBridge = realBridgeRef.get(),
                 isMaximized = windowState.placement == WindowPlacement.Maximized,
                 onMinimize = { windowState.isMinimized = true },
                 onToggleMaximize = {
@@ -295,9 +396,7 @@ fun main(args: Array<String>) {
                         WindowPlacement.Maximized
                     }
                 },
-                onClose = {
-                    windowVisible = false
-                }
+                onClose = handleWindowClose,
             )
         }
     }
@@ -308,6 +407,8 @@ private fun WindowScope.DesktopRootContent(
     appStore: ArgonAppStore,
     bridgeServer: BrowserBridgeServer,
     initialBridgeToken: String,
+    engineReady: Boolean,
+    realBridge: RealArgonEngineBridge?,
     isMaximized: Boolean,
     onMinimize: () -> Unit,
     onToggleMaximize: () -> Unit,
@@ -433,7 +534,7 @@ private fun WindowScope.DesktopRootContent(
                     totalSpeedBytesPerSec = dlSnap.stats.totalSpeedBytesPerSec,
                     speedHistory = speedHistory.toList(),
                     speedLimitBytesPerSec = settings.speedLimitBytesPerSec,
-                    engineReady = true,
+                    engineReady = engineReady,
                     flowBadgeCount = flowSnap.incomingRequests.size,
                     statusNotice = statusNotice,
                     onDismissNotice = appStore::dismissNotice,
@@ -605,15 +706,28 @@ private fun WindowScope.DesktopRootContent(
                             strings = strings,
                             isArabic = isArabic,
                             isExpanded = true,
-                            currentVersion = "4.0.0",
+                            currentVersion = "4.0.1",
                             isCheckingUpdates = isCheckingUpdates,
                             lastCheckedLabel = lastCheckedLabel,
                             onUpdateSettings = { transform ->
                                 val prev = appStore.settings.settings.value
                                 appStore.settings.update(transform)
                                 val next = appStore.settings.settings.value
-                                if (next.speedLimitBytesPerSec != prev.speedLimitBytesPerSec) {
-                                    scope.launch { appStore.downloads.setSpeedLimit(next.speedLimitBytesPerSec) }
+                                if (next.speedLimitBytesPerSec != prev.speedLimitBytesPerSec ||
+                                    next.downloadDirectory != prev.downloadDirectory ||
+                                    next.maxConcurrentDownloads != prev.maxConcurrentDownloads
+                                ) {
+                                    scope.launch {
+                                        if (realBridge != null) {
+                                            realBridge.syncEngineSettings(
+                                                downloadDirectory = next.downloadDirectory,
+                                                maxConcurrentDownloads = next.maxConcurrentDownloads,
+                                                globalSpeedLimitBytes = next.speedLimitBytesPerSec,
+                                            )
+                                        } else {
+                                            appStore.downloads.setSpeedLimit(next.speedLimitBytesPerSec)
+                                        }
+                                    }
                                 }
                                 if (next.autostartEnabled != prev.autostartEnabled) {
                                     DesktopPlatformAdapter.syncWindowsAutostart(next.autostartEnabled)
@@ -624,7 +738,7 @@ private fun WindowScope.DesktopRootContent(
                                     isCheckingUpdates = true
                                     scope.launch {
                                         val timeNow = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
-                                        DesktopUpdateChecker.checkLatest("4.0.0").fold(
+                                        DesktopUpdateChecker.checkLatest("4.0.1").fold(
                                             onSuccess = { res ->
                                                 lastCheckedLabel = timeNow
                                                 if (res.updateAvailable) {

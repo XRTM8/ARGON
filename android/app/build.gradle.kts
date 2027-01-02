@@ -16,9 +16,9 @@ val hasReleaseSigning = releaseKeystorePath != null &&
     !releaseKeyPassword.isNullOrEmpty()
 
 val releaseVersionName = providers.environmentVariable("ARGON_ANDROID_VERSION_NAME")
-    .orNull?.takeIf { it.isNotBlank() } ?: "4.0.0"
+    .orNull?.takeIf { it.isNotBlank() } ?: "4.0.1"
 val releaseVersionCode = providers.environmentVariable("ARGON_ANDROID_VERSION_CODE")
-    .orNull?.toIntOrNull() ?: 4000000
+    .orNull?.toIntOrNull() ?: 4000100
 
 android {
     namespace = "com.argon.mobile"

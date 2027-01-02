@@ -26,6 +26,7 @@ interface ArgonEngineBridge {
         filename: String? = null,
         segments: Int = 8,
         expectedSha256: String? = null,
+        headersJson: String? = null,
     ): Result<String>
 
     suspend fun pauseDownload(id: String): Result<Unit>
@@ -81,6 +82,7 @@ class FakeArgonEngineBridge(
         filename: String?,
         segments: Int,
         expectedSha256: String?,
+        headersJson: String?,
     ): Result<String> {
         val cleanUrl = url.trim()
         if (cleanUrl.isEmpty()) return Result.failure(IllegalArgumentException("URL is empty"))

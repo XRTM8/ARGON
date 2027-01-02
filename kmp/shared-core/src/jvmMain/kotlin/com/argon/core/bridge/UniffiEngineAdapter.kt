@@ -45,12 +45,13 @@ class UniffiEngineAdapter(
         filename: String?,
         segments: Int,
         expectedSha256: String?,
+        headersJson: String?,
     ): String = engine.addDownloadAdvanced(
         url = url,
         filename = filename,
         segmentCount = segments.coerceIn(1, 32).toUInt(),
         expectedSha256 = expectedSha256,
-        headersJson = null,
+        headersJson = headersJson,
     )
 
     override fun pauseDownload(id: String) = engine.pauseDownload(id)
@@ -91,23 +92,36 @@ class UniffiEngineAdapter(
     companion object {
         /**
          * Configures JNA's `jna.library.path` so UniFFI can locate `argon_mobile_core.dll`
-         * / `libargon_mobile_core.so` from Compose Desktop `appResources` or dev checkout.
+         * / `libargon_mobile_core.so` from Compose Desktop `appResources`, packaged `app/resources`,
+         * executable directory, or dev checkout. Returns the candidate directories added.
          */
-        fun configureNativeLibraryPath() {
+        fun configureNativeLibraryPath(): List<String> {
+            val resDir = System.getProperty("compose.application.resources.dir", "")
+            val appDir = System.getProperty("user.dir", "")
+            val exeDir = runCatching {
+                ProcessHandle.current().info().command().orElse("")
+                    .takeIf { it.isNotBlank() }?.let { File(it).parentFile?.absolutePath }.orEmpty()
+            }.getOrDefault("")
             val candidates = listOf(
-                File(System.getProperty("compose.application.resources.dir", "")),
+                File(resDir),
+                File(resDir, "windows-x64"),
+                File(exeDir, "app/resources"),
+                File(exeDir, "resources"),
+                File(exeDir),
+                File(appDir, "app/resources"),
                 File("appResources/windows-x64"),
                 File("desktopApp/appResources/windows-x64"),
                 File("kmp/desktopApp/appResources/windows-x64"),
-            ).filter { it.path.isNotBlank() && it.isDirectory }
+            ).filter { it.path.isNotBlank() && it.isDirectory }.map { it.absolutePath }.distinct()
 
             if (candidates.isNotEmpty()) {
                 val existing = System.getProperty("jna.library.path").orEmpty()
-                val joined = (candidates.map { it.absolutePath } + existing.split(File.pathSeparator).filter { it.isNotBlank() })
+                val joined = (candidates + existing.split(File.pathSeparator).filter { it.isNotBlank() })
                     .distinct()
                     .joinToString(File.pathSeparator)
                 System.setProperty("jna.library.path", joined)
             }
+            return candidates
         }
     }
 }

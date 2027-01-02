@@ -14,6 +14,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
@@ -24,7 +26,13 @@ import kotlinx.serialization.json.put
  */
 interface ArgonNativeEngineAdapter {
     fun downloaderSnapshotJson(): String
-    fun addDownload(url: String, filename: String?, segments: Int, expectedSha256: String?): String
+    fun addDownload(
+        url: String,
+        filename: String?,
+        segments: Int,
+        expectedSha256: String?,
+        headersJson: String? = null,
+    ): String
     fun pauseDownload(id: String)
     fun resumeDownload(id: String, force: Boolean)
     fun removeDownload(id: String, deleteFile: Boolean)
@@ -58,6 +66,7 @@ class RealArgonEngineBridge(
 ) : ArgonEngineBridge {
 
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
+    private val refreshMutex = Mutex()
     private var pollJob: Job? = null
 
     private val _downloaderSnapshot = MutableStateFlow(DownloaderSnapshot())
@@ -89,20 +98,39 @@ class RealArgonEngineBridge(
     }
 
     fun refreshAllSync() {
-        runCatching {
-            val prevHistory = _downloaderSnapshot.value.stats.speedHistory
-            val snap = ArgonSnapshotParser.parseDownloaderSnapshot(native.downloaderSnapshotJson(), prevHistory)
-            _downloaderSnapshot.value = snap
-        }.onFailure { err ->
-            _downloaderSnapshot.value = _downloaderSnapshot.value.copy(lastError = err.message)
-        }
+        if (!refreshMutex.tryLock()) return
+        try {
+            runCatching {
+                val prevHistory = _downloaderSnapshot.value.stats.speedHistory
+                val snap = ArgonSnapshotParser.parseDownloaderSnapshot(native.downloaderSnapshotJson(), prevHistory)
+                _downloaderSnapshot.value = snap
+            }.onFailure { err ->
+                _downloaderSnapshot.value = _downloaderSnapshot.value.copy(lastError = err.message)
+            }
 
-        runCatching {
-            val snap = ArgonSnapshotParser.parseFlowSnapshot(native.flowSnapshotJson())
-            _flowSnapshot.value = snap
-        }.onFailure { err ->
-            _flowSnapshot.value = _flowSnapshot.value.copy(lastError = err.message)
+            runCatching {
+                val snap = ArgonSnapshotParser.parseFlowSnapshot(native.flowSnapshotJson())
+                _flowSnapshot.value = snap
+            }.onFailure { err ->
+                _flowSnapshot.value = _flowSnapshot.value.copy(lastError = err.message)
+            }
+        } finally {
+            refreshMutex.unlock()
         }
+    }
+
+    suspend fun syncEngineSettings(
+        downloadDirectory: String,
+        maxConcurrentDownloads: Int,
+        globalSpeedLimitBytes: Long,
+    ): Result<Unit> = runEngine {
+        val patch = buildJsonObject {
+            if (downloadDirectory.isNotBlank()) put("defaultDirectory", downloadDirectory.trim())
+            put("maxConcurrentDownloads", maxConcurrentDownloads.coerceIn(1, 16))
+            put("globalSpeedLimitBytes", globalSpeedLimitBytes.coerceAtLeast(0L))
+        }.toString()
+        native.updateSettingsJson(patch)
+        Unit
     }
 
     private suspend fun <T> runEngine(block: () -> T): Result<T> = withContext(ioDispatcher) {
@@ -118,8 +146,15 @@ class RealArgonEngineBridge(
         filename: String?,
         segments: Int,
         expectedSha256: String?,
+        headersJson: String?,
     ): Result<String> = runEngine {
-        native.addDownload(url.trim(), filename?.takeIf { it.isNotBlank() }, segments.coerceIn(1, 32), expectedSha256)
+        native.addDownload(
+            url = url.trim(),
+            filename = filename?.takeIf { it.isNotBlank() },
+            segments = segments.coerceIn(1, 32),
+            expectedSha256 = expectedSha256,
+            headersJson = headersJson?.takeIf { it.isNotBlank() },
+        )
     }
 
     override suspend fun pauseDownload(id: String): Result<Unit> = runEngine { native.pauseDownload(id) }
