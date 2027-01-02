@@ -69,7 +69,13 @@ import java.net.InetAddress
 import com.argon.core.i18n.argonStrings
 import com.argon.core.model.AppLanguage
 import com.argon.core.model.AppThemeMode
+import com.argon.core.model.DownloadStatus
+import com.argon.core.model.HistoryEntry
 import com.argon.core.model.MainTab
+import java.awt.Desktop
+import java.net.URI
+import java.time.LocalTime
+import java.time.format.DateTimeFormatter
 import com.argon.core.state.ArgonAppStore
 import com.argon.ui.browser.BrowserScreen
 import com.argon.ui.components.ArgonAppShell
@@ -141,7 +147,13 @@ fun main(args: Array<String>) {
         System.err.println("[ARGON] Falling back to FakeArgonEngineBridge: ${err.message}")
         FakeArgonEngineBridge(preset = FakeBridgePreset.ACTIVE_SHOWCASE)
     }
-    val appStore = ArgonAppStore(bridge = engineBridge)
+    val initialSettings = DesktopStatePersistence.loadSettings()
+    val initialHistory = DesktopStatePersistence.loadHistory()
+    val appStore = ArgonAppStore(
+        bridge = engineBridge,
+        initialSettings = initialSettings,
+        initialHistory = initialHistory,
+    )
 
     val bridgeServer = BrowserBridgeServer(
         expectedToken = { bridgeToken },
@@ -320,6 +332,48 @@ private fun WindowScope.DesktopRootContent(
     var bridgeRunning by remember { mutableStateOf(bridgeServer.isRunning) }
     var bridgePort by remember { mutableStateOf(bridgeServer.boundPort) }
     var bridgeToken by remember { mutableStateOf(initialBridgeToken) }
+    var isCheckingUpdates by remember { mutableStateOf(false) }
+    var lastCheckedLabel by remember { mutableStateOf("--") }
+
+    // Persist settings whenever they change.
+    LaunchedEffect(settings) {
+        DesktopStatePersistence.saveSettings(settings)
+    }
+
+    // Automatically record completed downloads in history and persist to disk.
+    LaunchedEffect(dlSnap.tasks) {
+        val completed = dlSnap.tasks.filter { it.status == DownloadStatus.COMPLETED }
+        if (completed.isNotEmpty()) {
+            val existingIds = appStore.history.entries.value.map { it.taskId }.toSet()
+            var added = false
+            completed.forEach { task ->
+                if (task.id !in existingIds) {
+                    appStore.history.addEntry(
+                        HistoryEntry(
+                            id = "hist_${task.id}",
+                            taskId = task.id,
+                            filename = task.filename,
+                            url = task.url,
+                            category = task.category,
+                            totalBytes = task.totalBytes,
+                            completedAtEpochMs = System.currentTimeMillis(),
+                            status = task.status,
+                            savePath = task.savePath,
+                        )
+                    )
+                    added = true
+                }
+            }
+            if (added) {
+                DesktopStatePersistence.saveHistory(appStore.history.entries.value)
+            }
+        }
+    }
+
+    // Persist history removals / clears.
+    LaunchedEffect(historyEntries) {
+        DesktopStatePersistence.saveHistory(historyEntries)
+    }
 
     val visibleFlowTransfers = remember(flowSnap.transfers, hiddenFlowIds) {
         appStore.flow.visibleTransfers(flowSnap.transfers, hiddenFlowIds)
@@ -551,7 +605,9 @@ private fun WindowScope.DesktopRootContent(
                             strings = strings,
                             isArabic = isArabic,
                             isExpanded = true,
-                            currentVersion = "4.0.0-alpha",
+                            currentVersion = "4.0.0",
+                            isCheckingUpdates = isCheckingUpdates,
+                            lastCheckedLabel = lastCheckedLabel,
                             onUpdateSettings = { transform ->
                                 val prev = appStore.settings.settings.value
                                 appStore.settings.update(transform)
@@ -564,7 +620,38 @@ private fun WindowScope.DesktopRootContent(
                                 }
                             },
                             onCheckUpdates = {
-                                appStore.postNotice(if (isArabic) "أنت على أحدث إصدار KMP معاينة." else "You are on the latest KMP preview build.")
+                                if (!isCheckingUpdates) {
+                                    isCheckingUpdates = true
+                                    scope.launch {
+                                        val timeNow = LocalTime.now().format(DateTimeFormatter.ofPattern("HH:mm"))
+                                        DesktopUpdateChecker.checkLatest("4.0.0").fold(
+                                            onSuccess = { res ->
+                                                lastCheckedLabel = timeNow
+                                                if (res.updateAvailable) {
+                                                    appStore.postNotice(
+                                                        if (isArabic) "يتوفر تحديث جديد: v${res.latestVersion}"
+                                                        else "Update available: v${res.latestVersion}"
+                                                    )
+                                                    runCatching { Desktop.getDesktop().browse(URI(res.releaseUrl)) }
+                                                } else {
+                                                    appStore.postNotice(
+                                                        if (isArabic) "أنت على أحدث إصدار (v${res.currentVersion})."
+                                                        else "You are on the latest version (v${res.currentVersion})."
+                                                    )
+                                                }
+                                            },
+                                            onFailure = { err ->
+                                                lastCheckedLabel = timeNow
+                                                appStore.postNotice(
+                                                    if (isArabic) "تعذّر فحص التحديثات: ${err.message}"
+                                                    else "Update check failed: ${err.message}",
+                                                    isError = true,
+                                                )
+                                            }
+                                        )
+                                        isCheckingUpdates = false
+                                    }
+                                }
                             },
                         )
                     }
